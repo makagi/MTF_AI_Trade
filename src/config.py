@@ -1,6 +1,6 @@
 """Configuration module for MTF_AI_Trade.
 
-Adheres to 02_SPECIFICATIONS/evaluation.md (SPEC-EVAL-001).
+Adheres to 02_SPECIFICATIONS/evaluation.md (SPEC-EVAL-001 v1.0.0 / SPEC-EVAL-002 Framework).
 Data path is dynamically resolved via MTF_DATA_DIR environment variable
 with automatic fallback to local directories.
 """
@@ -53,14 +53,28 @@ def get_symbol_dir(symbol: str, timeframe: str) -> Path:
 
 
 # ==============================================================================
-# 2. Data Partitioning (SPEC-EVAL-001 §2)
+# 2. Data Partitioning (SPEC-EVAL-001 §2, v1.0.0 Purged WF + Legacy Aliases)
 # ==============================================================================
 
+# Legacy single-split constants preserved for backward compatibility
 DISCOVERY_START = "2020-01-01"
 DISCOVERY_END = "2025-04-30"
 
 VALIDATION_START = "2025-05-01"
 VALIDATION_END = "2026-03-31"
+
+# Purged Walk-Forward Development Universe (SPEC-EVAL-001 v1.0.0 §2.2 / ADR D025)
+WF_DEV_START = "2020-01-01"
+WF_DEV_END = "2026-03-31"
+WF_DEFAULT_PURGE_HOURS = 168
+WF_DEV_BLOCKS = (
+    ("B1_HighVol_Bull", "2020-01-01", "2021-12-31"),
+    ("B2_HighVol_Bear", "2022-01-01", "2022-12-31"),
+    ("B3_Recovery_ETF", "2023-01-01", "2024-03-31"),
+    ("B4_PostHalving_ChopBull", "2024-04-01", "2025-04-30"),
+    ("B5_LowVol_Bull", "2025-05-01", "2025-10-31"),
+    ("B6_Sharp_Bear", "2025-11-01", "2026-03-31"),
+)
 
 HOLDOUT_START = "2026-04-01"  # STRICTLY SEALED
 
@@ -71,6 +85,7 @@ HOLDOUT_START = "2026-04-01"  # STRICTLY SEALED
 # ==============================================================================
 
 STANDARD_FRICTION_COST = 0.0040  # 0.40% Round-Trip (0.20% per side)
+STRESS_FRICTION_COST = 0.0060    # 0.60% Round-Trip Stress Test (0.30% per side)
 COMMISSION_COST = 0.0010         # 0.10% Round-Trip (0.05% per side)
 SPREAD_COST = 0.0010             # 0.10% Round-Trip (0.05% per side)
 SLIPPAGE_COST = 0.0020           # 0.20% Round-Trip (0.10% per side)
