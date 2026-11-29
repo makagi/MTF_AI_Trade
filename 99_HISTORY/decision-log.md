@@ -4,7 +4,7 @@
 **Version:** 0.3.0  
 **Status:** Accepted  
 **Owner:** @makagi  
-**Last Updated:** 2026-10-29  
+**Last Updated:** 2026-11-29  
 **Related Issues:** [#2](https://github.com/makagi/MTF_AI_Trade/issues/2), [#3](https://github.com/makagi/MTF_AI_Trade/issues/3), [#4](https://github.com/makagi/MTF_AI_Trade/issues/4), [#6](https://github.com/makagi/MTF_AI_Trade/issues/6), [#7](https://github.com/makagi/MTF_AI_Trade/issues/7), [#8](https://github.com/makagi/MTF_AI_Trade/issues/8), [#9](https://github.com/makagi/MTF_AI_Trade/issues/9), [#10](https://github.com/makagi/MTF_AI_Trade/issues/10), [#11](https://github.com/makagi/MTF_AI_Trade/issues/11), [#13](https://github.com/makagi/MTF_AI_Trade/issues/13), [#14](https://github.com/makagi/MTF_AI_Trade/issues/14), [#27](https://github.com/makagi/MTF_AI_Trade/issues/27), [#84](https://github.com/makagi/MTF_AI_Trade/issues/84)  
 **Related Docs:** [../00_GOVERNANCE/documentation-architecture.md](../00_GOVERNANCE/documentation-architecture.md), [../00_GOVERNANCE/issue-driven-workflow.md](../00_GOVERNANCE/issue-driven-workflow.md)  
 
@@ -517,4 +517,27 @@
   - **MRH (`K-110`)**: 無フィルタ `MRH` および `Mid BE` 引き上げを禁止し、直交 3 チャネル条件（`parent_mid_slope_atr >= 0.0` & `width_atr_kz <= 10.0` & `stoch_shear <= 0.15`）および 2D 高件数候補 `P2a_Watr10_StSh12` を `ModeB`/`VolCap` 前提の Validation 追試候補として正本登録する。
 - **結果・影響**:
   - `03_KNOWLEDGE/experiments/164-volcap-overlay-and-mtf-bb-forensics/` および `K-108..K-110` が正式統合され、次回以降の Validation 開門評価に向けた 3 階層体制（① 無改変ベース本線 ＋ Track Z-B1 ② Track 1 VolCap オーバーレイ ③ 3チャネル純化 MRH スリーブ）が完全因果保証のもと確定した。
+
+---
+
+### D024: Validation Gate 一発 OOS 全 19 構成反証 (`NO-GO` 確定)・旧系統探索の終了と Final Holdout (`>= 2026-04-01`) 完全封印維持
+- **日付**: 2026-11-29
+- **ステータス**: 採択 (Accepted)
+- **関連Issues**: [#166](https://github.com/makagi/MTF_AI_Trade/issues/166), [#145](https://github.com/makagi/MTF_AI_Trade/issues/145), [#156](https://github.com/makagi/MTF_AI_Trade/issues/156), [#162](https://github.com/makagi/MTF_AI_Trade/issues/162), [#164](https://github.com/makagi/MTF_AI_Trade/issues/164)
+- **文脈・課題**:
+  - `D023` に基づき凍結した全 19 構成（`EXP-145 Champion`、`Track Z-B1 D3`、`Track 1 VolCap`、`MRH P3a / P2a`）に対し、`SPEC-EVAL-001 §2.2` 準拠の Validation 期間（`2025-05-01..2026-03-31`, `BTC B&H -27.84%`）でパラメータ再調整ゼロの一発勝負 OOS 開門検証（`VAL-001`）を実行した。
+  - Pre-Gate Discovery 再現性（`6/6` 完全一致）および連続系列因果性（`max_ret_diff=0.00e+00`、境界トレード `0`）・1m データ整合性（`1H/1M` 最大誤差 `0.00`）はいずれも完璧に成立したものの、OOS 本番成績は **全 `19 / 19` 構成がマイナス**（`Tot -3.18%..-53.52%`, `PF 0.01..0.33`, `WR 12.50%..16.67%`）となった。
+  - 6 モジュール構成の本質原因解剖により、(a) Raw コア時点の OOS 失速（`L0 PF 0.39`, `M0 PF 0.37`）を覆い隠した多段フィルター過学習反転（`L0->L6`: Disc `PF 1.99->6.62` vs OOS `PF 0.39->0.02`）、(b) 硬直した超長期絶対条件による暴落ショート完全沈黙（`EngA=0`, `EA0` 単体は `2/PF 4.46/+8.66%`）、(c) `1h` 年率ボラの半減（`80.67%->34.24%`）に伴う `Fee/ATR` 倍増（`0.411x->0.865x`）と `1h` ヒゲストップ狩り（`EngB` 5/6 方向的中刈取り）が原因であると実証された。他方、日足トレンド追随の無調整ベンチマーク（`Trend_1d_Donch_55_20 +14.11%, PF 2.21` / `Trend_1d_SMA_20_50 +12.19%, PF 1.72`）は同じ OOS でプラス生存した。
+- **検討した選択肢**:
+  1. `2025-05..2026-03` の失敗要因を用いて `EXP-145 / Z-B1 / MRH` の閾値を再調整・再応募する（却下：`SPEC-EVAL-001 §2.2` 違反のデータスヌーピング／カーブフィッティングの延命であり科学的再現性がない）。
+  2. 直ちに `Final Holdout (>= 2026-04-01)` を開封し直近相場で再評価する（却下：OOS 全敗のまま最後の一度きりの最終関門を浪費する合理的根拠がない）。
+  3. **全 19 構成の昇格を公式に `NO-GO` 棄却し、旧系統の探索をここで公式終了する。`2025-05-01..2026-03-31` は既消費・汚染検証区間として正本記録（`K-111..K-113`）し、Final Holdout (`>= 2026-04-01`) は 100% 未開封・封印維持のまま、次期仕様改定を経て白紙（Clean-Slate）から再出発する**（採択）。
+- **決定内容**:
+  - 選択肢 3 を採択。
+  - `EXP-145 Champion`、`Track Z-B1 D3`、`Track 1 VolCap`、`MRH P3a / P2a` 全 19 構成を実運用昇格対象から正式除外（Refuted / `NO-GO`）とする。
+  - `2025-05-01..2026-03-31` を単一未見 Validation 区間として再利用することを永久禁止し、全分析対象期間 `2020-01-01..2026-03-31` を次期 ADR でパージ付き Walk-Forward 開発ユニバースへ再編する。
+  - `Final Holdout (>= 2026-04-01)` の厳格封印（`src/data_loader.py` 遮断維持）を堅持する。
+- **結果・影響**:
+  - `03_KNOWLEDGE/experiments/166-validation-gate-oos-refutation-and-postmortem/` および `K-111..K-113` をアーカイブ完了。
+  - 後続の仕様改定 ADR（`SPEC-EVAL-001 v1.0.0`）により、過学習を構造的に防ぐ 5 大関門下での白紙研究フェーズへ移行する。
 
