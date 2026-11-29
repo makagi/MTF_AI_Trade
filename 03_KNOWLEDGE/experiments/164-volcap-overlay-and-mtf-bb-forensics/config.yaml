@@ -1,0 +1,55 @@
+issue: 164
+related_issues: [145, 156, 162, 164]
+title: "EXP-164: Causal Vol-Target + GrossCap Overlay (Track 1), Adjacent Fibonacci MTF BB Triplet & 12-Scale (Range_k, Heading_k) Vector Field (Track 2), & MRH-Long 6-Channel Win-vs-Loss Composite Forensics"
+created_at: "2026-11-29"
+symbol: "BTCUSD"
+timeframe: "1h"
+execution_timeframe: "1m"
+dataset_partition: "Discovery (2020-01-01 to 2025-04-30)"
+holdout_partition: "Validation (2025-05-01 to 2026-03-31) & Final Holdout (>= 2026-04-01), strictly isolated"
+cost_model: "SPEC-EVAL-001 (0.40% round-trip friction standard + 0.60% stress, strictly additive net return)"
+baseline: "EXP-145 Champion (N=179, WR 55.87%, PF 6.90, +752.07%, MDD -9.30%, MG 10/10) + Track Z-B1 D3_L5_DualDef @0.75x Inc>6h (N=207, WR 54.59%, PF 6.75, +838.83%, ClosedMDD -9.30%, 1mMTM_MDD -58.63%, Calmar 14.3x, Era2 +211.1% [25.2%])"
+
+hypotheses:
+  - id: "K-108_TRACK1_VOLCAP"
+    name: "K-108: Rule-Unchanged Causal Volatility-Targeting + Gross Leverage Cap Overlay"
+    status: "Supported / Portfolio Overlay Candidate (Discovery Verified, 16/16 Plateau)"
+    description: "Applies causal 1h atr_pct_168h inverse-volatility sizing [0.50x..2.50x] paired with a causal concurrent Gross Leverage Cap [1.75x..2.50x] strictly outside frozen entry/exit rules. Uncapped vol-targeting inflates pyramided peak leverage (7.0x -> 10.7x, 1m MTM MDD -58.6% -> -115.6%); adding GrossCap recovers a 16/16 unconditional plateau where every cell improves both Era2 return (+277.0%..+402.0% vs +211.1%) and exact 1m MTM Calmar (19.4x..22.9x vs 14.3x; 1m MTM MDD -28.96%..-41.07% vs -58.63%, 60bps PF 4.89..5.23)."
+
+  - id: "K-109_MTF_BB_HEADING"
+    name: "K-109: Adjacent Fibonacci MTF BB Triplet Physics, 12-Scale (Range_k, Heading_k) Vector Field & Anti-Premature-TP Refutation"
+    status: "Supported Physics & Anti-Premature-TP Refutation (Discovery Verified)"
+    description: "Models S_12=[8..1597] SMA-BB and Log-ZL-BB adjacent triplets (k-1, k, k+1) and exact odd-symmetric 5-state Heading_k in {-2,-1,0,+1,+2} (SymErr=0.00, Zero-LA=0.0). Log-ZL-BB lifts Hit-Mid-First% by +10..16%pt over SMA-BB (93.7%..58.7% across k=13..89) and identifies T5/T4 structural bounces vs T3 cascade walk traps, while wider SMA-BB (+47% width) prevents negative skew on range entries. Multi-scale saturated ceilings (up_pull==0 & ch_dn>=3) cut trigger spam (85 -> 26) yet still clip 8/10 Mega-Runners (-68.8%) and erase 2024 H1 gains (+7.8% -> +0.0%), confirming EXP-145 downside cascade exits dominate ceiling TP."
+
+  - id: "K-110_MRH_FORENSICS"
+    name: "K-110: MRH-Long 6-Channel Win-vs-Loss Composite Forensics & 3-Channel Purification"
+    status: "Supported / Purified Niche Sleeve Candidate (SA N=59 < 100; 16/16 Plateau; Validation Gate Required)"
+    description: "Dissects Hybrid MRH-Long (E2_VacuumGrad_Trail: N=208, PF 1.14, +48.4%, MDD -75.42%, 60bps PF 1.02) across 77 causal 6-channel features. Proves Mid-touch BE exits destroy returns (X1..X3: -23.5%..-73.5%) and flags era-flipping blind spots (dn_pull_macro, c_zl_exp_38, e_dn_14, dwait). Combining three orthogonal physical gates — parent Mid(k+1) slope >= 0, non-panic band width width_atr(k_zone) <= 10.0, and non-overbought short-vs-macro cycle shear stoch_shear <= 0.15 — elevates SA to N=59, WR 61.0%, PF 2.49, +99.4% (E1 PF 2.38 / E2 PF 2.80), MDD -14.25%, 60bps PF 2.22, -Top3 PF 1.69, with 16/16 plateau Dual-Era PF>1.0 (15/16 >=1.5). At @0.75x Inc>6h vs EXP-145+D3, all 3 SPEC-EVAL-001 books improve (+886.2% / +708.1% / +427.0%) at unchanged -9.30% MDD (MG 10/10); VolCap 2.25x @0.50x raises Calmar 21.7x -> 24.0x (1m MDD -34.52%). Caveat: SA N=59 < 100 and @0.50x ModeA FIFO (-4.5% block)."
+
+parameters:
+  friction_bps_std: 0.0040
+  friction_bps_stress: 0.0060
+  return_accounting: "additive_sum_pct"
+  hardcoded_whitelist_count: 0
+  external_data_count: 0
+  scales_12: [8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597]
+  scales_11_interior_triplets: [13, 21, 34, 55, 89, 144, 233, 377, 610, 987]
+  lag_ratio: 0.15
+  vol_target_grosscap:
+    vol_feature: "atr_pct_168h"
+    target_atr_pct_center: 0.0120
+    target_atr_pct_grid: [0.0090, 0.0105, 0.0120, 0.0135]
+    gross_cap_grid: [1.75, 2.00, 2.25, 2.50]
+    w_min: 0.50
+    w_max: 2.50
+    min_take_weight: 0.05
+  mrh_composite_gate:
+    zone_scales: [55, 89, 144, 233]
+    lookback_h: 18
+    min_width_pct: 4.0
+    dn_pull_max: 3
+    up_depth_min: 3
+    parent_mid_slope_atr_min: 0.0
+    width_atr_max: 10.0
+    stoch_shear_max: 0.15
+    stop_cap_pct: 0.043
