@@ -6,6 +6,12 @@ from src.config import (
     VALIDATION_START,
     VALIDATION_END,
     HOLDOUT_START,
+    WF_DEV_START,
+    WF_DEV_END,
+    WF_DEFAULT_PURGE_HOURS,
+    WF_DEV_BLOCKS,
+    STANDARD_FRICTION_COST,
+    STRESS_FRICTION_COST,
 )
 from src.data_loader import load_ohlcv
 
@@ -16,6 +22,23 @@ def test_partitioning_constants():
     assert VALIDATION_START == "2025-05-01"
     assert VALIDATION_END == "2026-03-31"
     assert HOLDOUT_START == "2026-04-01"
+
+
+def test_wf_dev_universe_and_holdout_seal_v1():
+    assert WF_DEV_START == "2020-01-01"
+    assert WF_DEV_END == "2026-03-31"
+    assert WF_DEFAULT_PURGE_HOURS == 168
+    assert STANDARD_FRICTION_COST == 0.0040
+    assert STRESS_FRICTION_COST == 0.0060
+    assert pd.Timestamp(WF_DEV_END) < pd.Timestamp(HOLDOUT_START)
+
+    assert len(WF_DEV_BLOCKS) == 6
+    assert WF_DEV_BLOCKS[0][1] == WF_DEV_START
+    assert WF_DEV_BLOCKS[-1][2] == WF_DEV_END
+    for i in range(len(WF_DEV_BLOCKS) - 1):
+        end_cur = pd.Timestamp(WF_DEV_BLOCKS[i][2])
+        start_next = pd.Timestamp(WF_DEV_BLOCKS[i + 1][1])
+        assert end_cur + pd.Timedelta(days=1) == start_next, "WF blocks must be contiguous and non-overlapping"
 
 
 def test_load_ohlcv_multi_file(tmp_path, monkeypatch):
