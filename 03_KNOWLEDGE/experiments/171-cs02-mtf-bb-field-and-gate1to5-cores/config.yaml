@@ -1,0 +1,61 @@
+issue: 171
+related_issues: [166, 168]
+experiment_id: "CS-02"
+verdict: "SUPPORTED / GATE 1-5 PROMOTED"
+title: "CS-02: Clean-Slate Gate 1-5 Core Evolution (TSMOM Deadzone / Hybrid Donch-Chandelier) & 8-Scale Log-Symmetric MTF BB Field Library"
+created_at: "2026-12-01"
+symbol: "BTCUSD"
+timeframe: "1d"
+execution_timeframe: "1m"
+dataset_partition: "SPEC-EVAL-001 v1.0.0 6-Block Purged WF Development Universe (2020-01-01 to 2026-03-31, N_1h=54767, N_1m=3284343, purge>=168h)"
+holdout_partition: "Final Holdout (>= 2026-04-01), strictly sealed & untouched"
+cost_model: "SPEC-EVAL-001 v1.0.0 (0.40% standard + 0.60% stress, additive net return, compounding=false)"
+library_module: "src/mtf_bb_field.py"
+
+hypotheses:
+  - id: "K-114_CS2_E3_TSMOM_DEADZONE_AND_A3_HYBRID"
+    name: "K-114: Clean-Slate Gate 1-5 Champion CS2_E3_TSMOM_Deadzone & Low-DD Complement CS2_A3_D55_Hybrid_D20_Ch45"
+    status: "Supported / Gate 1-5 Candidate"
+    description: "Pre-registered N_trials=11 log-symmetric zero/low-complexity cores under SPEC-EVAL-001 v1.0.0 yield one full Gate 1-5 winner CS2_E3_TSMOM_Deadzone (N=43, WR=44.2%, PF=3.53, Tot40=+447.68%, Tot60=+439.08%, 1mDD=-151.18%, Calmar=2.96 > BM1 2.90, 5/6 blocks [Purged 5/6], B5=+3.03%, B6=+36.55%, WinX=35.2x, p=0.0415) by filtering +-1/3 TSMOM chop via unanimity entry [21,55,89] and majority-loss exit, alongside high-Calmar low-DD complement CS2_A3_D55_Hybrid_D20_Ch45 (1mDD=-61.59%, Calmar=3.36, WR=57.1%, PF=2.52, Tot40=+207.08%, Purged=5/6, p=0.0485)."
+
+  - id: "K-115_8SCALE_LOG_SYMMETRIC_MTF_BB_FIELD"
+    name: "K-115: 8-Scale Timeframe-Agnostic Log-Symmetric MTF BB Space-Time Field Tensor (5..144d) & B4/B5 Regime Diagnostics"
+    status: "Supported Market Physics & Library"
+    description: "Two-pass centered 8-scale Fibonacci BB field tensor across (5,8,13,21,34,55,89,144) bars satisfies strict causality (0.00e+00), exact dual log-symmetry (even_err=4.86e-12, odd_err=1.33e-12, up/lo_swap_err=2.45e-13, mode_mismatch=0), and cleanly diagnoses B4 (Slp21=-0.005, Slp55=+0.005 flat chop) and B5 (Sq55=0.35 squeeze-grind with |Pos|21=0.48 lowest across all 6 blocks)."
+
+  - id: "K-116_SQUEEZE_BREAK_PARADOX_AND_WALK_CONFIRMATION"
+    name: "K-116: Early Squeeze Breakout (S1) Negative Drift vs Established Parallel Walk (S3) Forward Edge & Cross-Scale Curvature Hierarchy"
+    status: "Supported Physics / Constrained"
+    description: "S1_Squeeze_Break_Up (Sq%<0.35 & Pos>+0.75 & Exp>0, n=33) suffers -4.16% (10d) and -7.75% (20d, Hit20=30.3%) post-break reversal, whereas S3_Parallel_Bull_Walk (>=3 parallel up-walk scales & curv>=-0.05, n=101) produces +3.53% (10d) and +6.79% (20d, Hit20=67.3%). Uniform multi-scale averaging of curvature across (13..55) yielded n=0 for S5_Curv_Exhaust_Pinch because fast-scale negative rollovers (5d..13d curv -0.07..-0.12) cancel mid-scale positive curvature, establishing the need for fast-vs-mid curvature hierarchy."
+
+parameters:
+  n_trials: 11
+  anchors: 4
+  total_strategies_evaluated: 15
+  friction_bps_std: 0.0040
+  friction_bps_stress: 0.0060
+  compounding: false
+  holdout_start_sealed: "2026-04-01"
+  mtf_bb_scales: [5, 8, 13, 21, 34, 55, 89, 144]
+  mtf_bb_ribbon_plot_scales: [13, 34, 89]
+  core_bb_scales: [13, 21, 34, 55, 89]
+  strategies:
+    anchors:
+      - "BM1_1d_Donch_55_20"
+      - "BM2_1d_SMA_20_50"
+      - "RC_A1_1d_Donch55_Chand30A"
+      - "RC_E1_1d_TSMOM_EqualWt"
+    axis1_donch_chand_volnorm:
+      - "CS2_A1_D55_Chand45A"
+      - "CS2_A2_D55_Chand60A"
+      - "CS2_A3_D55_Hybrid_D20_Ch45"
+      - "CS2_A4_VolNorm_D55_D20"
+      - "CS2_A5_VolNorm_D55_Ch45"
+    axis2_tsmom_fib5_hysteresis:
+      - "CS2_E3_TSMOM_Deadzone"
+      - "CS2_E4_TSMOM_Deadzone_VolNorm"
+      - "CS2_B3_Fib5_SMA_VolNorm"
+      - "CS2_B4_Fib5_SMA_Ch45"
+    axis3_mtf_bb_field_core:
+      - "CS2_F1_MTF_BB_Field_Core"
+      - "CS2_F2_MTF_BB_Field_VolNorm"
