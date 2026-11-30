@@ -362,6 +362,13 @@ graph TD
     K111 --> K113["K-113: BTC構造的低ボラ・摩擦圧縮(Fee/ATR 0.41x->0.87x)と1hノイズ崩壊 vs 無調整日足トレンド生存境界則<br/>(Supported Market Physics 🔬)"]:::supported
     VAL001 --> K112
     VAL001 --> K113
+    CS02["CS-02 (#171): 171-cs02-mtf-bb-field-and-gate1to5-cores"]
+    K113 --> K114["K-114: Clean-Slate Gate 1-5全突破CS2_E3_TSMOM_Deadzone(Tot+447.68%/Calmar 2.96/p=0.0415)&極低DD CS2_A3(MDD -61.59%/Cal 3.36)<br/>(Supported / Gate 1-5 Candidate 🏆)"]:::supported
+    K113 --> K115["K-115: 8スケール対数対称MTF BB時空間テンソル(5..144/src/mtf_bb_field.py)&B4/B5レジーム構造診断(Sq55=0.35/|Pos|=0.48)<br/>(Supported Market Physics & Library 🔬)"]:::supported
+    K113 --> K116["K-116: スクイーズ初動上放れS1負期待値(-7.75%/30.3%) vs 並行ウォークS3順行(+6.79%/67.3%)＆短期-中期曲率階層差則<br/>(Supported Physics / Constrained 🔬🛡️)"]:::supported
+    CS02 --> K114
+    CS02 --> K115
+    CS02 --> K116
 ```
 
 ---
@@ -1817,6 +1824,50 @@ graph TD
 
 ---
 
+### K-114: Clean-Slate Gate 1–5 全突破コア `CS2_E3_TSMOM_Deadzone` と極低DDハイブリッド補完 `CS2_A3_D55_Hybrid_D20_Ch45`
+
+* **発見元**: `CS-02` ([#171](https://github.com/makagi/MTF_AI_Trade/issues/171))
+* **ステータス**: **支持・Gate 1–5 通過候補 (Supported / Gate 1–5 Candidate 🏆)**
+* **概要**: `SPEC-EVAL-001 v1.0.0`（`2020-01-01..2026-03-31` 6ブロック Purged WF、事前登録 `N_trials=11` 新規候補 + `4` 基準コア、`40/60 bps` 単利加算・厳密双対対数対称・厳密因果）の検証において、2つのクリーン・コアを確立した：
+  1. **唯一の Gate 1–5 完全達成チャンピオン (`CS2_E3_TSMOM_Deadzone`)**: `[21d, 55d, 89d]` 3ホライズン TSMOM で全一致 (`|score| == 1.0`) のみ新規参入し `score * pos <= 0`（方向過半数喪失）まで保持する単純ヒステリシスにより、`RC_E1` の `±1/3` チャーンを完全に除去（`N=43, WR 44.2%, PF 3.53, Tot40 +447.68%, Tot60 +439.08%, 1mDD -151.18%, Calmar 2.96 > BM1 2.90, Blks 5/6 [Purged 5/6], B5 +3.03%, B6 +36.55%, WinX 35.2x, p=0.0415, rBM1 +0.93`）。
+  2. **Entry-Only VolNorm 版 (`CS2_E4`) との境界**: エントリー時のみ `w_vol(t0) = clip(0.45 / ann_vol_20d, 0.35, 1.50)` を乗じる `CS2_E4` は総収益 `+635.96%` (`PF 5.16, B6 +42.46%, p=0.0415`) へ到達したが、最大DD `-219.19%` (`Calmar 2.90`) 拡大のため Gate 4 Calmar 上回りは僅差で同値に留まった。
+  3. **極低DDハイブリッド補完枠 (`CS2_A3_D55_Hybrid_D20_Ch45`)**: 日足 Donchian(55) エントリーに「20日逆チャネル抜け OR 1m 4.5 ATR Chandelier」を組み合わせ、**`1mDD -61.59%, Calmar 3.36, WR 57.1%, PF 2.52, Tot40 +207.08%, Tot60 +200.08%, Purged 5/6, B6 +17.24%, WinX 27.3x, p=0.0485`** を記録した。
+* **有効境界・無効化基準**: トレード途中のレバレッジ再調整チャーンおよび `> 3` 条件のフィルター積み増しを行わない（`Holdout >= 2026-04-01` 封印維持）。
+* **実験条件**: BTCUSD `2020-01-01..2026-03-31` (`1D` シグナル・`1m` MTM 厳密執行)、`40/60 bps` RT、因果性 `0.00e+00`、対称誤差 `0` 不一致
+* **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/171-cs02-mtf-bb-field-and-gate1to5-cores/record.md`](experiments/171-cs02-mtf-bb-field-and-gate1to5-cores/record.md) ([#171](https://github.com/makagi/MTF_AI_Trade/issues/171))
+* **仕様への影響**: 次世代戦略仕様（`SPEC-STRAT`）における無調整ベンチマーク超え日足コア第一候補として登録。
+
+---
+
+### K-115: 8スケール対数対称 MTF BB 時空間場テンソル (`5..144d`) と `B4`/`B5` レジーム構造診断則
+
+* **発見元**: `CS-02` Part B & `src/mtf_bb_field.py` ([#171](https://github.com/makagi/MTF_AI_Trade/issues/171))
+* **ステータス**: **支持・市場物理＆汎用ライブラリ基盤 (Supported Market Physics & Library 🔬)**
+* **概要**: 8つのフィボナッチ期間 `S = (5, 8, 13, 21, 34, 55, 89, 144)` を対数価格空間で 2パス中心化計算し、時間足非依存ライブラリ [`src/mtf_bb_field.py`](../../src/mtf_bb_field.py)（5チャネル: `width_norm`, `sq_pct`/`exp_rate`, `pos`, `slope_mid/up/lo`, `curv_mid` ＋ `mode`）を実装した。全8スケールで厳密因果 (`0.00e+00`) と厳密対数対称（Even `4.86e-12`, Odd `1.33e-12`, Up/Lo入替 `2.45e-13`, Mode不一致 `0`）を満たし、過去ブロック比較から `B4`/`B5` 難局の正体を数値特定した：
+  1. **`B4_PostHalving_ChopBull` の水平無方向往来**: `Slp21 = -0.005`, `Slp55 = +0.005` と傾きが完全ゼロ近傍で `BullW 10.9% / BearW 8.8%` が相殺。
+  2. **`B5_LowVol_Bull` の「低拡大・帯中央ジリ上げ」**: BTC 現物が `+16%` 上昇する裏で **`Sq55 = 0.35`（55日幅が過去最小圏）**・**`|Pos|21 = 0.48`（全6ブロック最小の中央滞留）** となり、バンド拡大に賭ける `CS2_F1/F2`（`B5 -18.68% / -29.98%`）が反復ダマシに遭った。
+* **有効境界・無効化基準**: 2パス中心化標準偏差を使用し、単一パス `E[X^2]-E[X]^2` による対数反転時桁落ちを禁止する。`.bfill()` およびウィンドウなし `.quantile()` は禁止。
+* **実験条件**: BTCUSD `2020-01-01..2026-03-31` 全 `2,282` 日足バー、8スケール `5..144d`
+* **証拠・出典リンク**: [`src/mtf_bb_field.py`](../../src/mtf_bb_field.py) | [`03_KNOWLEDGE/experiments/171-cs02-mtf-bb-field-and-gate1to5-cores/record.md`](experiments/171-cs02-mtf-bb-field-and-gate1to5-cores/record.md) ([#171](https://github.com/makagi/MTF_AI_Trade/issues/171))
+* **仕様への影響**: 今後の日足・4H・1H MTF BB 状態空間観測および特徴量計算の SSOT ライブラリとして採用。
+
+---
+
+### K-116: スクイーズ初動上放れ (`S1`) 負期待値 vs 並行ウォーク確立 (`S3`) 順行逆説と短期-中期曲率階層差則
+
+* **発見元**: `CS-02` Part B2/B3 ([#171](https://github.com/makagi/MTF_AI_Trade/issues/171))
+* **ステータス**: **支持物理・構造制約知見 (Supported Physics / Constrained 🔬🛡️)**
+* **概要**: MTF BB 空間状態の条件別 10d/20d フォワード期待値および勝敗プロファイル解剖により、従来の「スクイーズからの初回上抜け＝大相場初動」仮説と矛盾する非自明な構造を発見した：
+  1. **`S1_Squeeze_Break_Up` の明確な逆行バイアス**: `Sq%_{13..55} < 0.35 & Pos > +0.75 & Exp > 0` (`n=33`) は **10日後 `-4.16%`, 20日後 `-7.75%`（20d順行率 `30.3%`, `VolExp = 0.89x`）** と大きく押し戻された（`B1..B4` でも `-8.28%`）。
+  2. **`S3_Parallel_Bull_Walk` の確立後エッジ**: `>= 3` 本並列上昇ウォークかつ `Curv >= -0.05` (`n=101`) は **10日後 `+3.53%`, 20日後 `+6.79%`（20d順行率 `67.3%`）** と優位に順行する（ただし低ボラ・ベア期 `B5..B6` では `n=7, -0.25%` へ鈍化）。
+  3. **多スケール曲率一様平均の相殺制約**: `S5_Curv_Exhaust_Pinch` が事前定義閾値で `n=0` となった事実は、Case 1 (`2024-07-29`) の 8スケールベクトルが示す通り、短期 `5d..13d` 負曲率（`-0.07..-0.12`）と中期 `21d..34d` 正曲率の平均化相殺が原因であり、曲率は短期 vs 中期の階層差で扱う必要がある。また勝敗解剖でも `CS2_A3` 勝者 (`Exp=+0.276`) は敗者 (`+0.165`) より約 `1.67x` 強い拡大伴走を要した。
+* **有効境界・無効化基準**: 「狭スクイーズ初期の上下エッジ単独飛び乗り（`S1/S2`）」および「多スケール曲率の単純算術平均による過熱判定」を単独エントリー根拠に採用しない。
+* **実験条件**: BTCUSD `2020-01-01..2026-03-31`（5相互排他因果状態、`10d/20d` 対数フォワード計測）
+* **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/171-cs02-mtf-bb-field-and-gate1to5-cores/record.md`](experiments/171-cs02-mtf-bb-field-and-gate1to5-cores/record.md) ([#171](https://github.com/makagi/MTF_AI_Trade/issues/171))
+* **仕様への影響**: 次回 `MTF BB` 系コア再設計（`CS-03` 以降）の必須制約条件として登録。
+
+---
+
 ## 4. Change History
 
 | 日付 | Version | 変更概要 | 担当者 / PR |
@@ -1875,3 +1926,4 @@ graph TD
 | 2026-11-28 | 4.7.0 | EXP-158〜EXP-162 反映、下落相場非対称性(6h..168h減衰・Ceil_Z/Floor_Z分離)・拡張ピラミッド畳み込み(Shear_Phi/E_dn_14/C_Ov_macro・S2圧縮 vs 膨張180°反転)（K-104 Supported/Physics 🔬）、ゼロラグBB(Log-ZL-BB全17層正値安定・Z-AFS +11h/+24h先行・M1/M2/M4多チャネル2D)（K-105 Supported/Physics 🔬）、非対称ショート1m執行0/50反証＆EXP-145無改変防衛(A4 CF-SA限界)（K-106 Refuted/Constrained 🛡️）、およびTrack Z-B1弱気防衛(D1b T5Def -1.50% MDD -7.83%・D3 DualDef SA PF 5.86 MDD -6.50%・0.75x Inc>6h SPEC-EVAL-001 10/10 PASS Std_Iso +838.83% Calmar 90.22x・4x4プラトー全16セルPF 4.76..6.67/ZLExp<=0.05全4行Full 10/10)（K-107 Supported/Sleeve Upgrade 🏆）を登録・計107知見へ拡充 | @makagi / [#158](https://github.com/makagi/MTF_AI_Trade/issues/158)–[#162](https://github.com/makagi/MTF_AI_Trade/issues/162) |
 | 2026-11-29 | 4.8.0 | EXP-164 (研究EXP-163〜EXP-166) 反映、Track 1 ルール無改変・因果ボラターゲティング＆総レバ上限GrossCapオーバーレイ（K-108 Supported/Portfolio Overlay Candidate 🏆: target_atr×GrossCap 16/16全セルEra2 +277..+402% & 1m Calmar 19.4..22.9x改善）、Track 2 隣接フィボナッチMTF BB階層＆厳密奇対称12階層(Range_k, Heading_k)ベクトル場・飽和天井早期利確反証（K-109 Supported Physics & Refuted Ceiling Exit 🔬🛡️: SymErr=0.0・Sat_up0_dn3 8/10クリップ全+673.0%反証）、およびMRH-Long 6チャネル勝敗解剖・Blind Spots・Mid BE罠棄却＆3チャネル複合純化P3a(ParMid>=0 & Watr<=10 & StochShear<=0.15)（K-110 Supported/Purified Niche Sleeve 🏆: N=59 PF 2.49 +99.4% MDD -14.25% 16/16プラトー・@0.75x全3ブック+886.2/+708.1/+427.0% @-9.30%・VolCap 2.25x Calmar 24.0x）を登録・計110知見へ拡充 | @makagi / [#164](https://github.com/makagi/MTF_AI_Trade/issues/164) |
 | 2026-11-29 | 4.9.0 | VAL-001 反映、Validation Gate (2025-05-01..2026-03-31) 一発OOS全19構成反証 NO-GO (K-111 Refuted/NO-GO 🛑: EXP-145 -14.87%, T1_D3_SA -3.18%, VolCap_225 -35.89%, MRH_P3a_SA -21.03%..VolCap_P2a -53.52%, Discovery 6/6一致・連続乖離0.00・Holdout >=2026-04-01封印維持)、6モジュール本質解剖による多段フィルター過学習反転・EngA=0絶対尺度崩壊・EngB 5/6極小ストップ狩り特定 (K-112 Supported Forensics 🔬🛡️: Module 0欠損0・L0->L6 OOS PF 0.39->0.02逆転・EngA 15->0・Leg12 -35.52%未参戦)、およびBTC 1hボラ・摩擦構造圧縮 (80.67%->34.24%, Fee/ATR 0.411x->0.865x) vs 無調整日足トレンド生存境界 (K-113 Supported Physics 🔬: 1d_Donch_55_20 +14.11% PF 2.21 / 1d_SMA_20_50 +12.19% PF 1.72) を登録・計113知見へ拡充 | @makagi / [#166](https://github.com/makagi/MTF_AI_Trade/issues/166) |
+| 2026-12-01 | 5.0.0 | CS-02 (#171) 反映、Gate 1–5 全突破コア CS2_E3_TSMOM_Deadzone (Tot +447.68% / PF 3.53 / Calmar 2.96 / 5/6 Blks / p=0.0415) と極低DD補完 CS2_A3 (MDD -61.59% / Calmar 3.36 / WR 57.1%)（K-114 Supported Candidate 🏆）、時間足非依存 8スケール対数対称 MTF BB 時空間テンソルライブラリ `src/mtf_bb_field.py` (Causality 0.00 / Even 4.86e-12 / Odd 1.33e-12 / Mode 0) と B4/B5 レジーム指紋（K-115 Supported Physics & Library 🔬）、およびスクイーズ初動上放れ S1 負期待値 (-7.75%) vs 並行ウォーク S3 順行 (+6.79%) 逆説・曲率階層差則（K-116 Supported Physics/Constrained 🔬🛡️）を登録・計116知見へ拡充 | @makagi / [#171](https://github.com/makagi/MTF_AI_Trade/issues/171) |
