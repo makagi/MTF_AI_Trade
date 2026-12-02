@@ -369,6 +369,13 @@ graph TD
     CS02 --> K114
     CS02 --> K115
     CS02 --> K116
+    CS03["CS-03 (#173): 173-cs03-pyramid-convolution-and-core-evolution"]
+    K114 --> K117["K-117: 低相関50/50ブレンド CS3_M2 (Calmar 3.55/6of6 Purged/p=0.0330) & VolNorm Cap125 CS3_M1 (Tot+541.09%/Calmar 2.95/p=0.0390)<br/>(Supported / Gate 1-5 Champion 🏆)"]:::supported
+    K115 --> K118["K-118: 5層再帰ピラミッド呼吸シールド CS3_S1 (1mDD -71.32%/Calmar 3.78/B2制約) vs 純ピラミッド単独コアP1..P4のB5/ショート脆弱性<br/>(Supported Shield / Constrained Cores 🔬🛡️)"]:::supported
+    K116 --> K119["K-119: B1-B4階層平坦プラトー & P3確立ウォーク順行(+3.98%) vs P5局所スパイク(+0.14%) & P4同時発火不能(n=0)構造<br/>(Supported Physics / Open Challenges 🔬🛡️)"]:::supported
+    CS03 --> K117
+    CS03 --> K118
+    CS03 --> K119
 ```
 
 ---
@@ -1868,6 +1875,49 @@ graph TD
 
 ---
 
+### K-117: 低相関 50/50 ブレンド (`CS3_M2`) & 制御済み `Cap125` VolNorm (`CS3_M1`) による Gate 1–5 完全突破
+
+* **発見元**: `CS-03` ([#173](https://github.com/makagi/MTF_AI_Trade/issues/173))
+* **ステータス**: **支持・Gate 1–5 最有力候補 (Supported / Gate 1–5 Champion 🏆)**
+* **概要**: `CS-02` で確立した 2系統（方向多数決型 `CS2_E3` とハイブリッド追随型 `CS2_A3`、日次相関 `r = +0.66`）をそのまま無調整合成・サイズ制御することで、過学習なしにリスク効率と再現性を同時改善した：
+  1. **`CS3_M2_Blend_50E3_50A3`（最大レバ `<= 1.0x` 最強安定コア）**: `E3` と `A3` を各 `0.50` 倍重みで統合評価した結果、**`N=78, WR 50.0%, PF 3.09, Tot40 +327.38% (Tot60 +319.58%), 1mDD -92.35%, Calmar 3.55 > BM1 (2.90), Long +306.96% / Short +20.42%, Blks 5/6 [Purged 6/6 全ブロック黒字], B5 +3.46%, B6 +26.90%, WinX 30.7x, p=0.0330`** を達成した。
+  2. **`CS3_M1_E3_VolNorm_Cap125`（Gate 1–5 高収益版）**: `CS2_E4`（上限 `1.50`）で `1mDD -219.19% (Calmar 2.90)` に膨らんでいたエントリー逆ボラ重みを `[0.50, 1.25]` へ抑えることで、**`N=43, PF 4.49, Tot40 +541.09% (Tot60 +532.71%), 1mDD -183.41%, Calmar 2.95 > BM1 (2.90), Blks 5/6 (Purged 5/6), B5 +3.72%, B6 +41.98%, p=0.0390`** と総利益・Calmar 双方で `BM1` を上回った。
+* **有効境界・無効化基準**: レバ上限 `1.25` 超の単純増幅および事後重み最適化を行わない（`Holdout >= 2026-04-01` 封印厳守）。
+* **実験条件**: BTCUSD `2020-01-01..2026-03-31` (`1D/1M`)、`40/60 bps` RT 単利加算、因果性 `0.00e+00`、厳密双対反転
+* **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/173-cs03-pyramid-convolution-and-core-evolution/record.md`](experiments/173-cs03-pyramid-convolution-and-core-evolution/record.md) ([#173](https://github.com/makagi/MTF_AI_Trade/issues/173))
+* **仕様への影響**: 次世代ポートフォリオ中核（安定型 `CS3_M2` / 収益型 `CS3_M1`）として登録。
+
+---
+
+### K-118: 5層再帰ピラミッド呼吸シールド (`CS3_S1 Calmar 3.78`) と純ピラミッド単独コア制約則
+
+* **発見元**: `CS-03` & [`src/mtf_bb_field.py`](../../src/mtf_bb_field.py) ([#173](https://github.com/makagi/MTF_AI_Trade/issues/173))
+* **ステータス**: **支持シールド＆単独コア制約 (Supported Shield / Constrained Cores 🔬🛡️)**
+* **概要**: `S_9 = (3..144)` の `L0` テンソルへ `NaN` 耐性 3項カーネル `(0.30, 0.40, 0.30)` を再帰適用し 5層ピラミッド（`compute_mtf_bb_pyramid`, `L0[9]->L4 Root[1]`・`Continuum`・`Shear`）を実装。因果性 `0.00e+00`・双対対称（Odd `2.46e-12` / Even `4.59e-11`）の下で以下を確認・制約特定した：
+  1. **マクロ呼吸シールド `CS3_S1_E3_PyrShield_Ch45` の防御効果**: `Continuum C_curv[t-1] * pos > 0` の間は `1m 4.5 ATR` Chandelier を遮蔽し、`C_curv` 陰転時のみ解除した結果、`CS2_E3` の `1mDD` を `-151.18% -> -71.32%` へ半減させ、**全12戦略最高 `Calmar 3.78` (`N=60, PF 2.21, Tot40 +269.50%, B6 +36.55%, WinX 36.3x, p=0.0465`)** を記録した。ただし `B2` が `-3.9%`（`Blks 4/6, Purged 3/6`）かつショート `-32.21%` へ劣化する課題が残った。
+  2. **純ピラミッド単独コア (`CS3_P1..P4`) の反証・制約**: `P2` でも `Calmar 3.28 (+230.30%)` 一方、`B5_LowVol_Bull -20.28%`・`Blks 3/6`・`p=0.0685` に留まり、`P1..P4` 全般でショート側が `-22.47%..-61.36%` と構造的赤字となった。また `CS3_S3`（`D55` + `Root_slope`）は 35/35 全一致で冗長だった。
+* **有効境界・無効化基準**: 日足ピラミッド単体での高回転エントリーや同一時間軸 `D55` との重複確認を採用しない。次段階では `4H` 異時間軸結合で非冗長性を検証する。
+* **実験条件**: BTCUSD `2020-01-01..2026-03-31`、`S_9=(3..144)` 5層ピラミッド、`k=3 exp_rate` 丸め許容 `1e-10`
+* **証拠・出典リンク**: [`src/mtf_bb_field.py`](../../src/mtf_bb_field.py) | [`03_KNOWLEDGE/experiments/173-cs03-pyramid-convolution-and-core-evolution/record.md`](experiments/173-cs03-pyramid-convolution-and-core-evolution/record.md) ([#173](https://github.com/makagi/MTF_AI_Trade/issues/173))
+* **仕様への影響**: ピラミッド畳み込みのライブラリ正本を `src/mtf_bb_field.py` に固定し、活用用途をシールド・状態濾過・異時間軸統合へ限定。
+
+---
+
+### K-119: `B1..B4` 階層平坦プラトー・`P3` 確立ウォーク順行 (`+3.98%`) vs `P5` 局所スパイク無優位＆`P4` 複合閾値非発火課題
+
+* **発見元**: `CS-03` Part B1/B2 ([#173](https://github.com/makagi/MTF_AI_Trade/issues/173))
+* **ステータス**: **支持物理＆残存課題登録 (Supported Physics / Open Challenges 🔬🛡️)**
+* **概要**: ピラミッド各層（`L0_mean..L4_Root`, `Continuum`）の 20日後フォワード評価および 5相互排他状態解剖により、構造的優位と具体的課題を明確分離した：
+  1. **`B1..B4` 平坦プラトーと `B5..B6` レジーム反転**: `B1..B4` では全層で `Dir20d +2.46%..+3.14%`（`Continuum +2.77%`, 20d勝率 `52.7%..53.9%`）と層依存のない平坦性を維持したが、`B5..B6` 期は **`Bull20d -0.67%..-1.95%`** へ反転し、逆に **`Bear20d +1.35%..+1.82%`** が浮上した。
+  2. **`P3_Aligned_Pyramid_Walk` vs `P5_LocalSpike_NoMacroExp`**: `|Root_pos|>0.50 & Root_slope 同方向 & Macro_exp>0` (`P3`, `n=474`) は全期間 **`Dir20d +3.98% (Hit 55.5%)`**（`B1..B4 +4.59%`, `B5..B6 +1.28%`）と安定順行した一方、上位拡大なしの **`P5_LocalSpike_NoMacroExp` (`n=159`)** は `B1..B4` で **`+0.14%`** と優位性ゼロだった。また `P2_MacroBear_Bounce` は `B1..B4 -3.50%` に対し `B5..B6 +5.42% (Hit 81.8%)` と時代反転を示した。
+  3. **`P4_FastShear_Exhaustion` 複合定義の非発火 (`n=0`)**: `|Fast_pos|>0.85` かつ `sign*Shear_curv<-0.10` は同時成立 0 件（急騰中は `Fast_curv` も正連動するため。よって `CS3_S2` は `E3` と同一結果）。過熱捕捉には `|Root_pos|` 高水準とせん断転換の時系列分離が必要。
+* **有効境界・無効化基準**: 上位拡大 (`Macro_exp > 0`) を伴わない短期スパイク追随を禁止し、`P4` 型複合同時条件をそのまま使わない。
+* **実験条件**: BTCUSD `2020-01-01..2026-03-31`（6階層・5状態 `10d/20d` 対数フォワード計測）
+* **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/173-cs03-pyramid-convolution-and-core-evolution/record.md`](experiments/173-cs03-pyramid-convolution-and-core-evolution/record.md) ([#173](https://github.com/makagi/MTF_AI_Trade/issues/173))
+* **仕様への影響**: 次回 `CS-04`（`4H` 異時間軸ピラミッド展開・ショート/過熱再定式化）の入力仮説および制約条件として固定。
+
+---
+
 ## 4. Change History
 
 | 日付 | Version | 変更概要 | 担当者 / PR |
@@ -1927,3 +1977,4 @@ graph TD
 | 2026-11-29 | 4.8.0 | EXP-164 (研究EXP-163〜EXP-166) 反映、Track 1 ルール無改変・因果ボラターゲティング＆総レバ上限GrossCapオーバーレイ（K-108 Supported/Portfolio Overlay Candidate 🏆: target_atr×GrossCap 16/16全セルEra2 +277..+402% & 1m Calmar 19.4..22.9x改善）、Track 2 隣接フィボナッチMTF BB階層＆厳密奇対称12階層(Range_k, Heading_k)ベクトル場・飽和天井早期利確反証（K-109 Supported Physics & Refuted Ceiling Exit 🔬🛡️: SymErr=0.0・Sat_up0_dn3 8/10クリップ全+673.0%反証）、およびMRH-Long 6チャネル勝敗解剖・Blind Spots・Mid BE罠棄却＆3チャネル複合純化P3a(ParMid>=0 & Watr<=10 & StochShear<=0.15)（K-110 Supported/Purified Niche Sleeve 🏆: N=59 PF 2.49 +99.4% MDD -14.25% 16/16プラトー・@0.75x全3ブック+886.2/+708.1/+427.0% @-9.30%・VolCap 2.25x Calmar 24.0x）を登録・計110知見へ拡充 | @makagi / [#164](https://github.com/makagi/MTF_AI_Trade/issues/164) |
 | 2026-11-29 | 4.9.0 | VAL-001 反映、Validation Gate (2025-05-01..2026-03-31) 一発OOS全19構成反証 NO-GO (K-111 Refuted/NO-GO 🛑: EXP-145 -14.87%, T1_D3_SA -3.18%, VolCap_225 -35.89%, MRH_P3a_SA -21.03%..VolCap_P2a -53.52%, Discovery 6/6一致・連続乖離0.00・Holdout >=2026-04-01封印維持)、6モジュール本質解剖による多段フィルター過学習反転・EngA=0絶対尺度崩壊・EngB 5/6極小ストップ狩り特定 (K-112 Supported Forensics 🔬🛡️: Module 0欠損0・L0->L6 OOS PF 0.39->0.02逆転・EngA 15->0・Leg12 -35.52%未参戦)、およびBTC 1hボラ・摩擦構造圧縮 (80.67%->34.24%, Fee/ATR 0.411x->0.865x) vs 無調整日足トレンド生存境界 (K-113 Supported Physics 🔬: 1d_Donch_55_20 +14.11% PF 2.21 / 1d_SMA_20_50 +12.19% PF 1.72) を登録・計113知見へ拡充 | @makagi / [#166](https://github.com/makagi/MTF_AI_Trade/issues/166) |
 | 2026-12-01 | 5.0.0 | CS-02 (#171) 反映、Gate 1–5 全突破コア CS2_E3_TSMOM_Deadzone (Tot +447.68% / PF 3.53 / Calmar 2.96 / 5/6 Blks / p=0.0415) と極低DD補完 CS2_A3 (MDD -61.59% / Calmar 3.36 / WR 57.1%)（K-114 Supported Candidate 🏆）、時間足非依存 8スケール対数対称 MTF BB 時空間テンソルライブラリ `src/mtf_bb_field.py` (Causality 0.00 / Even 4.86e-12 / Odd 1.33e-12 / Mode 0) と B4/B5 レジーム指紋（K-115 Supported Physics & Library 🔬）、およびスクイーズ初動上放れ S1 負期待値 (-7.75%) vs 並行ウォーク S3 順行 (+6.79%) 逆説・曲率階層差則（K-116 Supported Physics/Constrained 🔬🛡️）を登録・計116知見へ拡充 | @makagi / [#171](https://github.com/makagi/MTF_AI_Trade/issues/171) |
+| 2026-12-02 | 5.1.0 | CS-03 (#173) 反映、低相関 50/50 ブレンド CS3_M2 (Calmar 3.55 / 1mDD -92.35% / 6of6 Purged / p=0.0330) ＆ Cap125 VolNorm CS3_M1 (Tot +541.09% / PF 4.49 / Calmar 2.95 / p=0.0390)（K-117 Supported Champion 🏆）、`src/mtf_bb_field.py` 5層再帰ピラミッド畳み込み `compute_mtf_bb_pyramid` と呼吸シールド CS3_S1 (Calmar 3.78 / 1mDD -71.32% vs B2制約＆P1..P4単独コア反証)（K-118 Supported Shield/Constrained 🔬🛡️）、および B1..B4 平坦プラトー・P3順行(+3.98%) vs P5局所スパイク(+0.14%)・P4 n=0課題（K-119 Supported Physics/Open Challenges 🔬🛡️）を登録・計119知見へ拡充 | @makagi / [#173](https://github.com/makagi/MTF_AI_Trade/issues/173) |

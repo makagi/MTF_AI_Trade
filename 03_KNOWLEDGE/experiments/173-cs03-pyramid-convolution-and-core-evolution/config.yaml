@@ -1,0 +1,47 @@
+issue: 173
+related_issues: [166, 168, 171]
+experiment_id: "CS-03"
+verdict: "SUPPORTED / GATE 1-5 PROMOTED WITH EXPLICIT CHALLENGES"
+title: "CS-03: 5-Layer Recursive Pyramid Convolution (L0[9]->L4[1]), Macro Respiration Shield & 50/50 Blend Gate 1-5 Promotion"
+created_at: "2026-12-02"
+symbol: "BTCUSD"
+timeframe: "1d"
+execution_timeframe: "1m"
+dataset_partition: "SPEC-EVAL-001 v1.0.0 6-Block Purged WF Development Universe (2020-01-01 to 2026-03-31, N_1h=54767, N_1m=3284343, purge>=168h)"
+holdout_partition: "Final Holdout (>= 2026-04-01), strictly sealed & untouched"
+cost_model: "SPEC-EVAL-001 v1.0.0 (0.40% standard + 0.60% stress, additive net return, compounding=false)"
+library_module: "src/mtf_bb_field.py"
+
+hypotheses:
+  - id: "K-117_CS3_M2_BLEND_AND_M1_CAP125"
+    name: "K-117: 50/50 Low-Correlation Blend (CS3_M2) & Controlled Cap125 VolNorm (CS3_M1) Clear Gate 1-5"
+    status: "Supported / Gate 1-5 Champion"
+    description: "Combining uncorrelated daily TSMOM Deadzone (CS2_E3) and Hybrid Donch-Chandelier (CS2_A3, r=+0.66) at 50/50 weights yields CS3_M2_Blend_50E3_50A3 (peak_lev<=1.0x, N=78, WR=50.0%, PF=3.09, Tot40=+327.38%, 1mDD=-92.35%, Calmar=3.55 > BM1 2.90, Blks=5/6, Purged=6/6 all blocks positive, p=0.0330). Capping entry VolNorm at 1.25 yields CS3_M1_E3_VolNorm_Cap125 (Tot40=+541.09%, PF=4.49, 1mDD=-183.41%, Calmar=2.95 > BM1 2.90, Blks=5/6, p=0.0390)."
+
+  - id: "K-118_PYRAMID_RESPIRATION_SHIELD_AND_CONTRAINTS"
+    name: "K-118: 5-Layer Recursive Pyramid Respiration Shield (CS3_S1 Calmar 3.78) vs Standalone Pyramid Core Constraints"
+    status: "Supported Shield / Constrained Standalone Cores"
+    description: "Convolving 9 Fibonacci scales (3..144) with convex kernel (0.30,0.40,0.30) to L4 Root produces CS3_S1_E3_PyrShield_Ch45 which shields 1m Chandelier exits while Continuum C_curv[t-1]*pos>0, halving E3 1mDD from -151.18% to -71.32% and reaching highest Calmar=3.78 (Tot40=+269.50%, B6=+36.55%, p=0.0465), though B2 drops to -3.9% (Blks=4/6). Standalone pyramid cores P1..P4 fail Gate 3/5 in B5_LowVol_Bull and Short leg."
+
+  - id: "K-119_PYRAMID_PLATEAU_ALIGNED_WALK_AND_CHALLENGES"
+    name: "K-119: B1-B4 Pyramid Plateau, P3 Aligned Walk (+3.98% / 55.5%) vs P5 Local Spike (+0.14%) & P4 Non-Trigger Finding"
+    status: "Supported Physics / Explicit Open Challenges"
+    description: "Across L0..L4 Root and Continuum, B1..B4 maintains a positive directional 20d plateau (+2.46%..+3.14%, hit 52.7..53.9%) that flips in B5..B6 (Bull20 -0.67%..-1.95%, Bear20 +1.35%..+1.82%). Mutually exclusive state P3_Aligned_Pyramid_Walk (n=474) achieves +3.98% 20d (55.5% hit, positive across eras) vs P5_LocalSpike_NoMacroExp (+0.14% in B1..B4). Pre-registered P4_FastShear_Exhaustion yielded n=0 because fast Pos spikes (+0.85) correlate positively with fast Curv rather than simultaneous negative shear."
+
+open_challenges:
+  - "Standalone pyramid cores (CS3_P1..P4) underperform in low-vol B5 and Short legs."
+  - "P4_FastShear_Exhaustion (|Fast_pos|>0.85 & sign*Shear_curv<-0.10) triggered n=0 -> CS3_S2 collapsed to CS2_E3."
+  - "CS3_S3_A3_PyrMacro_Confirm proved 100% redundant (35/35 D55 breakouts already satisfy Root_slope alignment)."
+  - "B5..B6 bull-trend regime compression flips L0..L4 Bull20 negative; shield overlay CS3_S1 drops B2 to -3.9%."
+  - "Smallest scale k=3 exp_rate dual symmetry roundoff reaches 4.59e-11 (< 1e-10, vs < 5e-12 on k>=5)."
+
+parameters:
+  n_trials: 9
+  anchors: 3
+  total_strategies_evaluated: 12
+  friction_bps_std: 0.0040
+  friction_bps_stress: 0.0060
+  compounding: false
+  holdout_start_sealed: "2026-04-01"
+  pyramid_scales: [3, 5, 8, 13, 21, 34, 55, 89, 144]
+  triad_kernel: [0.30, 0.40, 0.30]

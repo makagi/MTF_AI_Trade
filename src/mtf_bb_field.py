@@ -14,6 +14,9 @@ import numpy as np
 import pandas as pd
 
 DEFAULT_MTF_BB_SCALES: tuple[int, ...] = (5, 8, 13, 21, 34, 55, 89, 144)
+DEFAULT_PYRAMID_SCALES: tuple[int, ...] = (3, 5, 8, 13, 21, 34, 55, 89, 144)
+PYRAMID_CHANNELS: tuple[str, ...] = ("width_norm", "sq_pct", "exp_rate", "pos", "slope_mid", "curv_mid")
+TRIAD_KERNEL: tuple[float, float, float] = (0.30, 0.40, 0.30)
 
 
 def calc_log_atr(lh: np.ndarray, ll: np.ndarray, lc: np.ndarray, period: int = 20) -> np.ndarray:
@@ -216,4 +219,99 @@ def compute_mtf_bb_field_tensor(
         "lc": lc,
         "atr20": atr,
         "scales": scales_dict,
+    }
+
+
+def _safe_nanmean_rows(mat: np.ndarray) -> np.ndarray:
+    """Compute row-wise mean ignoring NaNs without RuntimeWarning on all-NaN rows."""
+    fin = np.isfinite(mat)
+    cnt = np.sum(fin, axis=1)
+    s = np.sum(np.where(fin, mat, 0.0), axis=1)
+    return np.where(cnt > 0, s / np.maximum(cnt, 1), np.nan)
+
+
+def convolve_triad_layer(
+    layer_prev: np.ndarray,
+    kernel: tuple[float, float, float] = TRIAD_KERNEL,
+) -> np.ndarray:
+    """Apply NaN-tolerant convex triad kernel across adjacent scale triplets."""
+    n_t, m = layer_prev.shape
+    if m < 3:
+        raise ValueError(f"Need at least 3 scale columns to convolve, got {m}")
+    w = np.asarray(kernel, dtype=float)
+    if len(w) != 3 or np.any(w < 0.0) or float(np.sum(w)) <= 0.0:
+        raise ValueError(f"Invalid convex 3-point triad kernel: {kernel}")
+
+    out = np.full((n_t, m - 2), np.nan, dtype=float)
+    for j in range(m - 2):
+        tri = layer_prev[:, j : j + 3]
+        fin = np.isfinite(tri)
+        w_eff = np.where(fin, w[None, :], 0.0)
+        w_sum = np.sum(w_eff, axis=1)
+        num = np.sum(np.where(fin, tri, 0.0) * w_eff, axis=1)
+        out[:, j] = np.where(w_sum > 0.0, num / np.maximum(w_sum, 1e-12), np.nan)
+    return out
+
+
+def compute_mtf_bb_pyramid(
+    df: pd.DataFrame,
+    scales: tuple[int, ...] = DEFAULT_PYRAMID_SCALES,
+    atr_period: int = 20,
+    band_sigma: float = 2.0,
+    channels: tuple[str, ...] = PYRAMID_CHANNELS,
+    kernel: tuple[float, float, float] = TRIAD_KERNEL,
+) -> dict[str, Any]:
+    """Compute strictly causal, log-symmetric recursive triad pyramid over MTF BB tensor.
+
+    Accepts any OHLC timeframe (`1D`, `4H`, `1H`, ...) and any odd scale count `>= 3`
+    so layers converge cleanly to a single Global Root node (`L_root` shape `(T, 1)`).
+    """
+    if len(scales) < 3 or len(scales) % 2 != 1:
+        raise ValueError(
+            f"Pyramid scales must have odd length >= 3 to converge to a single Root node; got {scales}"
+        )
+
+    base_tensor = compute_mtf_bb_field_tensor(
+        df, scales=scales, atr_period=atr_period, band_sigma=band_sigma
+    )
+    base_scales = base_tensor["scales"]
+
+    channels_out: dict[str, dict[str, Any]] = {}
+    for ch in channels:
+        l0 = np.column_stack([base_scales[k][ch] for k in scales])
+        layers = [l0]
+        cur = l0
+        while cur.shape[1] >= 3:
+            cur = convolve_triad_layer(cur, kernel=kernel)
+            layers.append(cur)
+
+        l_means = [_safe_nanmean_rows(ly) for ly in layers[:-1]] + [layers[-1][:, 0].copy()]
+        cont_mat = np.hstack(layers[1:])
+        continuum = _safe_nanmean_rows(cont_mat)
+        root = layers[-1][:, 0].copy()
+        fast = layers[1][:, 0].copy()
+        mid_layer_idx = max(1, (len(layers) - 1) // 2)
+        meso = layers[mid_layer_idx][:, layers[mid_layer_idx].shape[1] // 2].copy()
+        macro = layers[1][:, -1].copy()
+        shear = np.where(np.isfinite(fast) & np.isfinite(macro), fast - macro, np.nan)
+
+        channels_out[ch] = {
+            "layers": layers,
+            "layer_means": l_means,
+            "continuum": continuum,
+            "root": root,
+            "fast": fast,
+            "meso": meso,
+            "macro": macro,
+            "shear": shear,
+        }
+
+    return {
+        "index": base_tensor["index"],
+        "close": base_tensor["close"],
+        "lc": base_tensor["lc"],
+        "atr20": base_tensor["atr20"],
+        "scales": tuple(scales),
+        "base_scales": base_scales,
+        "channels": channels_out,
     }
