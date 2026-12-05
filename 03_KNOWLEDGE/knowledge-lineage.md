@@ -1,11 +1,11 @@
 # 知識の系譜 (Knowledge Lineage)
 
 **Doc ID:** KNOW-LIN-001  
-**Version:** 4.9.0  
+**Version:** 5.2.0  
 **Status:** Accepted  
 **Owner:** @makagi  
-**Last Updated:** 2026-11-29  
-**Related Issues:** [#4](https://github.com/makagi/MTF_AI_Trade/issues/4), [#6](https://github.com/makagi/MTF_AI_Trade/issues/6), [#9](https://github.com/makagi/MTF_AI_Trade/issues/9), [#41](https://github.com/makagi/MTF_AI_Trade/issues/41), [#43](https://github.com/makagi/MTF_AI_Trade/issues/43), [#45](https://github.com/makagi/MTF_AI_Trade/issues/45), [#47](https://github.com/makagi/MTF_AI_Trade/issues/47), [#49](https://github.com/makagi/MTF_AI_Trade/issues/49), [#51](https://github.com/makagi/MTF_AI_Trade/issues/51), [#53](https://github.com/makagi/MTF_AI_Trade/issues/53), [#55](https://github.com/makagi/MTF_AI_Trade/issues/55), [#58](https://github.com/makagi/MTF_AI_Trade/issues/58), [#61](https://github.com/makagi/MTF_AI_Trade/issues/61), [#65](https://github.com/makagi/MTF_AI_Trade/issues/65), [#68](https://github.com/makagi/MTF_AI_Trade/issues/68), [#69](https://github.com/makagi/MTF_AI_Trade/issues/69), [#71](https://github.com/makagi/MTF_AI_Trade/issues/71), [#73](https://github.com/makagi/MTF_AI_Trade/issues/73), [#74](https://github.com/makagi/MTF_AI_Trade/issues/74), [#76](https://github.com/makagi/MTF_AI_Trade/issues/76), [#77](https://github.com/makagi/MTF_AI_Trade/issues/77), [#81](https://github.com/makagi/MTF_AI_Trade/issues/81), [#84](https://github.com/makagi/MTF_AI_Trade/issues/84), [#86](https://github.com/makagi/MTF_AI_Trade/issues/86), [#89](https://github.com/makagi/MTF_AI_Trade/issues/89), [#91](https://github.com/makagi/MTF_AI_Trade/issues/91), [#93](https://github.com/makagi/MTF_AI_Trade/issues/93), [#95](https://github.com/makagi/MTF_AI_Trade/issues/95), [#99](https://github.com/makagi/MTF_AI_Trade/issues/99), [#103](https://github.com/makagi/MTF_AI_Trade/issues/103), [#107](https://github.com/makagi/MTF_AI_Trade/issues/107), [#109](https://github.com/makagi/MTF_AI_Trade/issues/109), [#111](https://github.com/makagi/MTF_AI_Trade/issues/111), [#113](https://github.com/makagi/MTF_AI_Trade/issues/113), [#115](https://github.com/makagi/MTF_AI_Trade/issues/115), [#117](https://github.com/makagi/MTF_AI_Trade/issues/117), [#119](https://github.com/makagi/MTF_AI_Trade/issues/119), [#121](https://github.com/makagi/MTF_AI_Trade/issues/121), [#123](https://github.com/makagi/MTF_AI_Trade/issues/123), [#125](https://github.com/makagi/MTF_AI_Trade/issues/125), [#127](https://github.com/makagi/MTF_AI_Trade/issues/127), [#129](https://github.com/makagi/MTF_AI_Trade/issues/129), [#131](https://github.com/makagi/MTF_AI_Trade/issues/131), [#133](https://github.com/makagi/MTF_AI_Trade/issues/133), [#135](https://github.com/makagi/MTF_AI_Trade/issues/135), [#137](https://github.com/makagi/MTF_AI_Trade/issues/137), [#139](https://github.com/makagi/MTF_AI_Trade/issues/139), [#141](https://github.com/makagi/MTF_AI_Trade/issues/141), [#143](https://github.com/makagi/MTF_AI_Trade/issues/143), [#145](https://github.com/makagi/MTF_AI_Trade/issues/145), [#147](https://github.com/makagi/MTF_AI_Trade/issues/147), [#149](https://github.com/makagi/MTF_AI_Trade/issues/149), [#150](https://github.com/makagi/MTF_AI_Trade/issues/150), [#151](https://github.com/makagi/MTF_AI_Trade/issues/151), [#152](https://github.com/makagi/MTF_AI_Trade/issues/152), [#153](https://github.com/makagi/MTF_AI_Trade/issues/153), [#154](https://github.com/makagi/MTF_AI_Trade/issues/154), [#155](https://github.com/makagi/MTF_AI_Trade/issues/155), [#156](https://github.com/makagi/MTF_AI_Trade/issues/156), [#164](https://github.com/makagi/MTF_AI_Trade/issues/164), [#166](https://github.com/makagi/MTF_AI_Trade/issues/166)  
+**Last Updated:** 2026-12-05  
+**Related Issues:** [#4](https://github.com/makagi/MTF_AI_Trade/issues/4), [#6](https://github.com/makagi/MTF_AI_Trade/issues/6), [#9](https://github.com/makagi/MTF_AI_Trade/issues/9), [#41](https://github.com/makagi/MTF_AI_Trade/issues/41), [#43](https://github.com/makagi/MTF_AI_Trade/issues/43), [#45](https://github.com/makagi/MTF_AI_Trade/issues/45), [#47](https://github.com/makagi/MTF_AI_Trade/issues/47), [#49](https://github.com/makagi/MTF_AI_Trade/issues/49), [#51](https://github.com/makagi/MTF_AI_Trade/issues/51), [#53](https://github.com/makagi/MTF_AI_Trade/issues/53), [#55](https://github.com/makagi/MTF_AI_Trade/issues/55), [#58](https://github.com/makagi/MTF_AI_Trade/issues/58), [#61](https://github.com/makagi/MTF_AI_Trade/issues/61), [#65](https://github.com/makagi/MTF_AI_Trade/issues/65), [#68](https://github.com/makagi/MTF_AI_Trade/issues/68), [#69](https://github.com/makagi/MTF_AI_Trade/issues/69), [#71](https://github.com/makagi/MTF_AI_Trade/issues/71), [#73](https://github.com/makagi/MTF_AI_Trade/issues/73), [#74](https://github.com/makagi/MTF_AI_Trade/issues/74), [#76](https://github.com/makagi/MTF_AI_Trade/issues/76), [#77](https://github.com/makagi/MTF_AI_Trade/issues/77), [#81](https://github.com/makagi/MTF_AI_Trade/issues/81), [#84](https://github.com/makagi/MTF_AI_Trade/issues/84), [#86](https://github.com/makagi/MTF_AI_Trade/issues/86), [#89](https://github.com/makagi/MTF_AI_Trade/issues/89), [#91](https://github.com/makagi/MTF_AI_Trade/issues/91), [#93](https://github.com/makagi/MTF_AI_Trade/issues/93), [#95](https://github.com/makagi/MTF_AI_Trade/issues/95), [#99](https://github.com/makagi/MTF_AI_Trade/issues/99), [#103](https://github.com/makagi/MTF_AI_Trade/issues/103), [#107](https://github.com/makagi/MTF_AI_Trade/issues/107), [#109](https://github.com/makagi/MTF_AI_Trade/issues/109), [#111](https://github.com/makagi/MTF_AI_Trade/issues/111), [#113](https://github.com/makagi/MTF_AI_Trade/issues/113), [#115](https://github.com/makagi/MTF_AI_Trade/issues/115), [#117](https://github.com/makagi/MTF_AI_Trade/issues/117), [#119](https://github.com/makagi/MTF_AI_Trade/issues/119), [#121](https://github.com/makagi/MTF_AI_Trade/issues/121), [#123](https://github.com/makagi/MTF_AI_Trade/issues/123), [#125](https://github.com/makagi/MTF_AI_Trade/issues/125), [#127](https://github.com/makagi/MTF_AI_Trade/issues/127), [#129](https://github.com/makagi/MTF_AI_Trade/issues/129), [#131](https://github.com/makagi/MTF_AI_Trade/issues/131), [#133](https://github.com/makagi/MTF_AI_Trade/issues/133), [#135](https://github.com/makagi/MTF_AI_Trade/issues/135), [#137](https://github.com/makagi/MTF_AI_Trade/issues/137), [#139](https://github.com/makagi/MTF_AI_Trade/issues/139), [#141](https://github.com/makagi/MTF_AI_Trade/issues/141), [#143](https://github.com/makagi/MTF_AI_Trade/issues/143), [#145](https://github.com/makagi/MTF_AI_Trade/issues/145), [#147](https://github.com/makagi/MTF_AI_Trade/issues/147), [#149](https://github.com/makagi/MTF_AI_Trade/issues/149), [#150](https://github.com/makagi/MTF_AI_Trade/issues/150), [#151](https://github.com/makagi/MTF_AI_Trade/issues/151), [#152](https://github.com/makagi/MTF_AI_Trade/issues/152), [#153](https://github.com/makagi/MTF_AI_Trade/issues/153), [#154](https://github.com/makagi/MTF_AI_Trade/issues/154), [#155](https://github.com/makagi/MTF_AI_Trade/issues/155), [#156](https://github.com/makagi/MTF_AI_Trade/issues/156), [#164](https://github.com/makagi/MTF_AI_Trade/issues/164), [#166](https://github.com/makagi/MTF_AI_Trade/issues/166), [#171](https://github.com/makagi/MTF_AI_Trade/issues/171), [#173](https://github.com/makagi/MTF_AI_Trade/issues/173), [#175](https://github.com/makagi/MTF_AI_Trade/issues/175)  
 **Related Docs:** [02_SPECIFICATIONS/evaluation.md](../02_SPECIFICATIONS/evaluation.md), [02_SPECIFICATIONS/features.md](../02_SPECIFICATIONS/features.md), [01_CONCEPTS/market-structure.md](../01_CONCEPTS/market-structure.md), [README.md](README.md), [01_CONCEPTS/glossary.md](../01_CONCEPTS/glossary.md)  
 
 ---
@@ -376,6 +376,13 @@ graph TD
     CS03 --> K117
     CS03 --> K118
     CS03 --> K119
+    CS05["CS-05 (#175): 175-cs05-4layer-situational-awareness-program"]
+    K119 --> CS05
+    CS05 --> K120["K-120: 1D/1H HAR-RV Scaled Conformal安全箱(1D +4.94%..+14.99%/1H +3.81%..+14.77%/99%正) vs 1D FS3過学習反証(-2.01%..-10.75%)<br/>(Supported Range Box / Refuted FS3 🔬🛡️)"]:::supported
+    CS05 --> K121["K-121: 4H Global_4H_FS5ボラ不変アンカー(k=21 +0.1023/k=34 +0.1250 5of5) & 因果4H→1D(+0.1073)/1H(+0.1077)射影<br/>(Supported Anchor 🔬)"]:::supported
+    CS05 --> K122["K-122: 1H時系列構造(Cascade/q90継続60.6%/L_dropout +13h変曲) & Blend_VolInter_Plus_4H全5ブロック高ボラ正転(+0.0445/+0.0773)<br/>(Supported Observatory 🔬)"]:::supported
+    CS05 --> K123["K-123: 4H反転階層 L_swing 4H SA整合リフト(47.10%->56.74%/1.185x) & delta_conf=0.25 ATR張り付き制約<br/>(Supported Level Hierarchy 🛡️)"]:::supported
+    CS05 --> K124["K-124: 1Mタッチ瞬間Hold vs ナイフ抜け(Unified_H4_Plus_M1 AUROC 0.5838/Q1 36.5%->Q5 59.6%) & h1_vol_z(-0.1436)警報ブレーキ<br/>(Supported Micro Filter 🎯)"]:::supported
 ```
 
 ---
@@ -1918,6 +1925,80 @@ graph TD
 
 ---
 
+### K-120: 1D & 1H `HAR-RV` Scaled Conformal 安全箱の優位性と 1D `FS3` Conformal 過学習反証
+
+* **発見元**: `CS-05` (`CS-05C / CS-05T`) ([#175](https://github.com/makagi/MTF_AI_Trade/issues/175))
+* **ステータス**: **支持レンジ箱・1D FS3 反証 (Supported Range Box / Refuted FS3 🔬🛡️)**
+* **概要**: 厳密偶対称な `HAR-RV`（`rv_1, rv_5, rv_21, parkinson_5, atr_log_14`）による Scaled Conformal 予測安全箱は、静的 ATR 分位ベースラインに対し 1D (`k=5..34d`)・1H (`k=5..89h`) の全ホライゾンで統計的有意に改善した：
+  1. **1D `HAR_RV_Scaled_Conformal` (`q90`)**: Pinball Skill **`+4.94%` (`k=5d, DM +4.39, BoxHit 77.62%, WidthRatio 0.9388`) 〜 `+14.48%` (`k=21d, DM +3.99, BoxHit 80.98%`) 〜 `+14.99%` (`k=34d, DM +2.79, BoxHit 81.41%, WidthRatio 0.9117`)**。
+  2. **1D `FS3_Scaled_Conformal` 反証**: 日足へ MTF BB 特徴を追加すると `k=13d (-2.01%)`・`k=21d (-2.68%)`・`k=34d (-10.75%)` へ過学習悪化し、幅が肥大 (`WidthRatio 1.1653..1.2592`) する。
+  3. **1H `HAR_RV_Scaled_Conformal` (`q90`)**: `k=5h..89h` で Pinball Skill **`+3.81%..+14.77%` (`DM t=+7.41..+12.04`, `BoxHit 79.72%..81.16%`)**、90日ローリング正値率 **`99.0%`**。
+* **有効境界・無効化基準**: レンジ幅予測は `HAR-RV` 偶対称特徴に限定し、1D Conformal へ多変数 MTF BB を混ぜない（`Holdout >= 2026-04-01` 封印厳守）。
+* **実験条件**: BTCUSD `2020-01-01..2026-03-31` (`1D/1H`)、Causality `0.0`、DualSym `4.83e-13`
+* **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/175-cs05-4layer-situational-awareness-program/record.md`](experiments/175-cs05-4layer-situational-awareness-program/record.md) ([#175](https://github.com/makagi/MTF_AI_Trade/issues/175))
+* **仕様への影響**: 4層状況把握のレンジ幅（安全範囲）モジュールとして確定。
+
+---
+
+### K-121: `4H Global_4H_FS5` ボラ不変アンカーと因果 `4H -> 1D / 1H` 方向射影則
+
+* **発見元**: `CS-05` (`CS-05C / CS-05T / CS-05E`) ([#175](https://github.com/makagi/MTF_AI_Trade/issues/175))
+* **ステータス**: **支持アンカー・因果射影 (Supported Macro-Meso Anchor 🔬)**
+* **概要**: `4H Global_4H_FS5` は Low/Mid/High の全ボラ三分位および全5 OOS ブロック (`B2..B6`) で一貫した方向予測力を持つ親アンカーとして機能する：
+  1. **ネイティブ 4H (`n_oos=9,285`)**: `k=21` **`IC=+0.1023 (t=+3.05, 5/5 blk+, Low +0.0877 / Mid +0.1682 / High +0.0547)`**、`k=34` **`IC=+0.1250 (t=+2.98, 5/5 blk+, Low +0.1150 / Mid +0.1819 / High +0.0810)`**。
+  2. **4H `VolInter` 非採用則**: 4H にボラ交互作用項を加えると `k=34` で `+0.1250 -> +0.0828 (3/5 blk+)` へ劣化する（`High_Vol` も `+0.0810 -> +0.0694`、FH勝率 `54.67% -> 49.42%`）。よって 4H は `Global_4H_FS5` 不変のままとする。
+  3. **因果 `4H -> 1D / 1H` 射影**: `1D k=5d` は `1D_Standalone_StochD (+0.0260, 2/5)` を `Proj_4H_Slp34` (**`+0.1073, t=+2.53, dj=+0.1040, 5/5`**) が大幅に上回り、`1H` も `k=55h (+0.0198 -> +0.0778)`・`k=89h (+0.0433 -> +0.1077, FH 54.60%)` へ強化される。
+* **有効境界・無効化基準**: 未完了 4H バーを参照しない完了 4H バー境界での因果射影のみ許可し、4H 層へは `VolInter` を適用しない。
+* **実験条件**: BTCUSD `2020-01-01..2026-03-31` (`4H/1D/1H`)、Causality `0.0`
+* **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/175-cs05-4layer-situational-awareness-program/record.md`](experiments/175-cs05-4layer-situational-awareness-program/record.md) ([#175](https://github.com/makagi/MTF_AI_Trade/issues/175))
+* **仕様への影響**: `1D / 1H / 1M` 全下位層の親方向場アンカーとして固定。
+
+---
+
+### K-122: `1H` 時系列構造・高ボラ反転解剖と `Blend_VolInter_Plus_4H` 全ブロック回復則
+
+* **発見元**: `CS-05` (`CS-05T / CS-05E`) ([#175](https://github.com/makagi/MTF_AI_Trade/issues/175))
+* **ステータス**: **支持・ボラ適応回復則 (Supported Observatory & Vol-Adaptive Core 🔬)**
+* **概要**: `1H` 時系列観測により高ボラ反転機構と回復手法および時間構造を特定した：
+  1. **高ボラ反転解剖 (`1H k=55h`)**: `Global_1H_FS5` は `Low (+0.0508)`・`Mid (+0.0465)` に対し **`High_Vol (-0.0487)`** へ反転する。サブ予測子分解では **`FS3_BB` (`+0.0263 -> -0.0379`)**・**`Stoch_d` (`+0.0032 -> -0.0295`)** が平均回帰反転する一方、**`AFS (+0.0455)`**・**`Dropout (+0.0331)`** は正値を保つ。
+  2. **`Blend_VolInter_Plus_4H` 回復**: `VolInter_1H_FS5` と完了 `4H` の無パラメータ等重み合成により、`k=55h` で **`IC=+0.0729 (t=+2.74, 5/5 blk+, High_Vol +0.0445, FH 54.93%)`**、`k=89h` で **`IC=+0.0927 (t=+3.07, 5/5 blk+, High_Vol +0.0773, FH 55.95%)`** と全5ブロック＆高ボラ正転を達成。
+  3. **時系列イベント則 (`CS-05T`)**: Cross-`k` Cascade `Full_Align (43.1%)` は `55h FH 55.54%`、`Short_Lead_Flip (14.4%)` は上位押し目順行 (`mean_signed_fut_slope_55 = +0.0926`)、`1H q90 Breach (n=475)` は `55h` 継続 **`60.56%`** (`FS5` 整合 `n=327` で **`62.71%`**)、`N=55 L_dropout` 崖 (`n=301`, `>=0.499 ATR`) は **`t=+13h` で `SMA(55)` 傾き正転 (`-6.538 -> +1.5497`)** を引き起こす。
+* **有効境界・無効化基準**: `1H` 単独線形モデルを高ボラレジームへ無補正で適用せず、必ず `VolInter` ＋完了 `4H` ブレンドを用いる。
+* **実験条件**: BTCUSD `2020-01-01..2026-03-31` (`N_1h=54,767`)、Causality `0.0`、`VolInter 1H DualSym 6.14e-12`
+* **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/175-cs05-4layer-situational-awareness-program/record.md`](experiments/175-cs05-4layer-situational-awareness-program/record.md) ([#175](https://github.com/makagi/MTF_AI_Trade/issues/175))
+* **仕様への影響**: `1H` 層の方向・レジーム標準出力を `Blend_VolInter_Plus_4H`＋`Cross-k Cascade` に置換。
+
+---
+
+### K-123: `4H` 反転レベル階層・`4H SA` 整合リフトと `delta_conf` 張り付き制約
+
+* **発見元**: `CS-05` (`CS-05C / CS-05C-Viz`) ([#175](https://github.com/makagi/MTF_AI_Trade/issues/175))
+* **ステータス**: **支持階層則・次段パラメータ課題 (Supported Level Hierarchy / Open Parameter Grid 🛡️)**
+* **概要**: `4H` 反転ライン候補の因果ブレイク・戻り執行評価において、レベル種別と上位 SA 整合で明確な優劣と制約を確認した：
+  1. **レベル構造階層**: `N55_L_dropout` 即時エントリー (`FP15 39.86%, MFE/MAE 0.828`) は構造的支持の **`N55_L_sma` (`50.29%, 1.064`)** および **`N55_L_swing` (`51.46%, 1.035`)** に大きく劣後する。
+  2. **`4H FS5` 整合リフト**: `N55_L_swing d50` を `4H Global_4H_FS5` で方向選別すると `SA_Opposed 47.10% (0.852x)` から **`SA_Aligned 56.74% (MFE/MAE 1.185x)`** へ急伸し、`N21_L_dropout d50` も `43.63% -> 53.42% (1.105x)` へ改善する。
+  3. **`delta_conf` 制約**: 確認抜け幅 `delta_conf = 0.25 ATR < d_trail = 0.50 ATR` ではトレール上限が反転レベル `L_rev` 未満に固定され約定率 `100.0%`・`entry_improv +0.201..+0.250 ATR` で `L_rev` に張り付く。
+* **有効境界・無効化基準**: 反転ライン即時突入を `N55_L_dropout` 単体で行わず、`delta_conf >= d_trail` 領域の検証 (`CS-05D`) を必須とする。
+* **実験条件**: BTCUSD `2020-01-01..2026-03-31` (`4H/1M`)、Event Mirror Mismatch `0`、SymErr `3.69e-12`
+* **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/175-cs05-4layer-situational-awareness-program/record.md`](experiments/175-cs05-4layer-situational-awareness-program/record.md) ([#175](https://github.com/makagi/MTF_AI_Trade/issues/175))
+* **仕様への影響**: 次期 `CS-05D` (`delta_conf ∈ {0.50, 0.75, 1.00} × d_trail ∈ {0.35, 0.50, 0.75}`) の設計基盤として固定。
+
+---
+
+### K-124: `1M` タッチ瞬間 Hold/Bounce vs ナイフ抜け分類と `h1_vol_z` 警報ブレーキ
+
+* **発見元**: `CS-05` (`CS-05C / CS-05E`) ([#175](https://github.com/makagi/MTF_AI_Trade/issues/175))
+* **ステータス**: **支持ミクロタイミング選別則 (Supported Micro-Timing Filter 🎯)**
+* **概要**: 重複排除済み `4H` 反転レベルへの `1M` タッチイベント (`n_dedup=1,033`, `n_oos=779` in `B3..B6`, `base_hold_rate=44.29%`) において、反発維持 (Hold) とナイフ貫通の事前分離能力を実証した：
+  1. **`Unified_H4_Plus_M1` (`18f`)**: `H4_SA_Only` (`AUROC 0.5357`) と `M1_Micro_Only` (`0.5730`) を上回る **`AUROC=0.5838, PR-AUC=0.5312, Brier Skill +2.03%, 4/4 WF blocks > 0.54 (B3 0.5706 / B4 0.6158 / B5 0.5798 / B6 0.5438)`** および単調五分位 Hold 率 **`Q1 36.5% -> Q5 59.6%`** を達成。
+  2. **主要特徴量と `h1_vol_z` ブレーキ**: 1位は `m1_pre_fill_impulse` (`rho=+0.1763`)、続いて `m1_wick_reject_1m` (`+0.0611`)・`m1_pullback_log_mins` (`+0.0525`)。全7個の `1H` 特徴を一括追加すると `B3` 小標本稀釈で全体 AUROC は `0.5754 / 0.5763` に微減する一方、`Unified_4Layer_Compact` は直近 `B5 (0.5843)`・`B6 (0.5719)` で最高性能を示し、**`h1_vol_z` (`logreg_w=-0.1436, rho=-0.0689`)** が全特徴中2位重みのナイフ抜け警告ブレーキとして機能した。
+* **有効境界・無効化基準**: `1H` 特徴全7個の無選別投入は避け、コンパクトな `Unified_H4_Plus_M1 + h1_vol_z` 構成を優先検証する。
+* **実験条件**: BTCUSD `2020-01-01..2026-03-31` (`4H/1H/1M`)、Event Mismatch `0`、Prob SymErr `3.59e-13 / 7.91e-13`
+* **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/175-cs05-4layer-situational-awareness-program/record.md`](experiments/175-cs05-4layer-situational-awareness-program/record.md) ([#175](https://github.com/makagi/MTF_AI_Trade/issues/175))
+* **仕様への影響**: `CS-05D` トレール執行ゲートへのミクロ反発品質スコア組み込み根拠として登録。
+
+---
+
 ## 4. Change History
 
 | 日付 | Version | 変更概要 | 担当者 / PR |
@@ -1978,3 +2059,4 @@ graph TD
 | 2026-11-29 | 4.9.0 | VAL-001 反映、Validation Gate (2025-05-01..2026-03-31) 一発OOS全19構成反証 NO-GO (K-111 Refuted/NO-GO 🛑: EXP-145 -14.87%, T1_D3_SA -3.18%, VolCap_225 -35.89%, MRH_P3a_SA -21.03%..VolCap_P2a -53.52%, Discovery 6/6一致・連続乖離0.00・Holdout >=2026-04-01封印維持)、6モジュール本質解剖による多段フィルター過学習反転・EngA=0絶対尺度崩壊・EngB 5/6極小ストップ狩り特定 (K-112 Supported Forensics 🔬🛡️: Module 0欠損0・L0->L6 OOS PF 0.39->0.02逆転・EngA 15->0・Leg12 -35.52%未参戦)、およびBTC 1hボラ・摩擦構造圧縮 (80.67%->34.24%, Fee/ATR 0.411x->0.865x) vs 無調整日足トレンド生存境界 (K-113 Supported Physics 🔬: 1d_Donch_55_20 +14.11% PF 2.21 / 1d_SMA_20_50 +12.19% PF 1.72) を登録・計113知見へ拡充 | @makagi / [#166](https://github.com/makagi/MTF_AI_Trade/issues/166) |
 | 2026-12-01 | 5.0.0 | CS-02 (#171) 反映、Gate 1–5 全突破コア CS2_E3_TSMOM_Deadzone (Tot +447.68% / PF 3.53 / Calmar 2.96 / 5/6 Blks / p=0.0415) と極低DD補完 CS2_A3 (MDD -61.59% / Calmar 3.36 / WR 57.1%)（K-114 Supported Candidate 🏆）、時間足非依存 8スケール対数対称 MTF BB 時空間テンソルライブラリ `src/mtf_bb_field.py` (Causality 0.00 / Even 4.86e-12 / Odd 1.33e-12 / Mode 0) と B4/B5 レジーム指紋（K-115 Supported Physics & Library 🔬）、およびスクイーズ初動上放れ S1 負期待値 (-7.75%) vs 並行ウォーク S3 順行 (+6.79%) 逆説・曲率階層差則（K-116 Supported Physics/Constrained 🔬🛡️）を登録・計116知見へ拡充 | @makagi / [#171](https://github.com/makagi/MTF_AI_Trade/issues/171) |
 | 2026-12-02 | 5.1.0 | CS-03 (#173) 反映、低相関 50/50 ブレンド CS3_M2 (Calmar 3.55 / 1mDD -92.35% / 6of6 Purged / p=0.0330) ＆ Cap125 VolNorm CS3_M1 (Tot +541.09% / PF 4.49 / Calmar 2.95 / p=0.0390)（K-117 Supported Champion 🏆）、`src/mtf_bb_field.py` 5層再帰ピラミッド畳み込み `compute_mtf_bb_pyramid` と呼吸シールド CS3_S1 (Calmar 3.78 / 1mDD -71.32% vs B2制約＆P1..P4単独コア反証)（K-118 Supported Shield/Constrained 🔬🛡️）、および B1..B4 平坦プラトー・P3順行(+3.98%) vs P5局所スパイク(+0.14%)・P4 n=0課題（K-119 Supported Physics/Open Challenges 🔬🛡️）を登録・計119知見へ拡充 | @makagi / [#173](https://github.com/makagi/MTF_AI_Trade/issues/173) |
+| 2026-12-05 | 5.2.0 | CS-05 (#175) 反映、4層状況把握プログラム（K-120: 1D/1H HAR-RV Scaled Conformal安全箱 +4.94%..+14.99% / +3.81%..+14.77% & 1D FS3過学習反証 -2.01%..-10.75%、K-121: 4H Global_4H_FS5ボラ不変アンカー k=21 +0.1023/k=34 +0.1250 5of5 & 因果4H→1D/1H射影、K-122: 1H高ボラ反転解剖 & Blend_VolInter_Plus_4H全5ブロック回復 +0.0729/+0.0927 & 時系列Cascade/q90/L_dropout変曲、K-123: 4H反転レベル階層 N55 L_swing SA整合リフト 56.74% & delta_conf制約、K-124: 1Mタッチ瞬間Hold vs ナイフ分類 AUROC 0.5838 & h1_vol_z警報ブレーキ）を登録・計124知見へ拡充 | @makagi / [#175](https://github.com/makagi/MTF_AI_Trade/issues/175) |

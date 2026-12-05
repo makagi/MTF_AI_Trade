@@ -1,0 +1,54 @@
+issue: 175
+related_issues: [166, 171, 173]
+experiment_id: "CS-05"
+verdict: "SUPPORTED / 4-LAYER SITUATIONAL AWARENESS ARCHITECTURE ESTABLISHED"
+title: "CS-05: 4-Layer (1D/4H/1H/1M) Situational Awareness Program (HAR-RV Conformal, 4H FS5 Anchor, 1H High-Vol Adaptation & 1M Micro-Timing)"
+created_at: "2026-12-05"
+symbol: "BTCUSD"
+timeframes: ["1d", "4h", "1h", "1m"]
+dataset_partition: "SPEC-EVAL-001 v1.0.0 6-Block Purged WF Development Universe (2020-01-01 to 2026-03-31, N_1h=54767, N_1m=3284343, purge>=168h)"
+holdout_partition: "Final Holdout (>= 2026-04-01), strictly sealed & untouched"
+program_stages: ["CS-05A", "CS-05B1", "CS-05B2", "CS-05R", "CS-05C", "CS-05C-Viz", "CS-05T", "CS-05E"]
+library_module: "src/mtf_bb_field.py"
+
+hypotheses:
+  - id: "K-120_HAR_RV_SCALED_CONFORMAL_BOXES"
+    name: "K-120: 1D & 1H HAR-RV Scaled Conformal Safe Boxes Clear All Horizons vs 1D FS3 Conformal Overfit Refutation"
+    status: "Supported Range Box / Refuted 1D FS3 Conformal"
+    description: "Using strictly even HAR-RV volatility features as scale+conformal predictors delivers strongly positive OOS q90 Pinball Skill across 1D k=5..34d (+4.94% to +14.99%, DM t=+2.79..+4.39, BoxHit 77.62%..81.41%, WidthRatio 0.9117..1.0078) and 1H k=5..89h (+3.81% to +14.77%, DM t=+7.41..+12.04, BoxHit 79.72%..81.16%, 90d rolling positive rate 99.0%). By contrast, 1D FS3_Scaled_Conformal overfits and turns negative on k=13..34d (-2.01% to -10.75%)."
+
+  - id: "K-121_4H_GLOBAL_FS5_ANCHOR_AND_PROJECTION"
+    name: "K-121: 4H Global FS5 Volatility-Invariant Core & Causal 4H->1D / 4H->1H Direction Projection"
+    status: "Supported Macro-Mesoscale Anchor"
+    description: "Native 4H Global_4H_FS5 achieves 5/5 positive WF blocks across Low/Mid/High volatility regimes (k=21 IC=+0.1023, t=+3.05; k=34 IC=+0.1250, t=+2.98, High_Vol +0.0547 / +0.0810). Adding VolInter to 4H degrades performance (k=34 +0.1250 -> +0.0828, 3/5 blk+), keeping Global_4H_FS5 unchanged. Causal 4H->1D projection dominates weak 1D standalone (+0.0260 vs +0.1073, t=+2.53, 5/5 blk+), and 4H->1H strengthens 1H k=55h (+0.0778) and k=89h (+0.1077, FH 54.60%)."
+
+  - id: "K-122_1H_TIMESERIES_AND_HIGH_VOL_RECOVERY"
+    name: "K-122: 1H Time-Series Structure, High-Vol Regime Inversion Anatomy & Blend_VolInter_Plus_4H Recovery"
+    status: "Supported Mesoscale Observatory & Vol-Adaptive Core"
+    description: "Native 1H Global_1H_FS5 (k=55h) collapses in High-Vol (Low +0.0508 / Mid +0.0465 / High -0.0487) because short/mid FS3_BB (+0.0263 -> -0.0379) and Stoch_d (+0.0032 -> -0.0295) mean-revert while AFS (+0.0455) and Dropout (+0.0331) retain positive momentum. Zero-parameter Blend_VolInter_Plus_4H recovers all 5 WF blocks at k=55h (IC=+0.0729, t=+2.74, High_Vol +0.0445, FH 54.93%) and k=89h (IC=+0.0927, t=+3.07, High_Vol +0.0773, FH 55.95%). Event studies quantify Cross-k Cascade (Full_Align 43.1% -> FH55 55.54%), 1H q90 Breach continuation (60.56%, FS5 aligned 62.71%), and N=55 L_dropout cliff slope inflection at exact t=+13h."
+
+  - id: "K-123_4H_REVERSAL_LEVEL_HIERARCHY_AND_DELTA_CONF"
+    name: "K-123: 4H Reversal Level Hierarchy (L_swing / L_sma > L_dropout), 4H SA Alignment Lift & delta_conf Pinning Constraint"
+    status: "Supported Level Hierarchy / Open Parameter Grid (CS-05D)"
+    description: "Immediate entry on N55 L_dropout underperforms (FP15 39.86%), whereas structural N55 L_sma (50.29%) and N55 L_swing (51.46%) exceed 50%. Conditioning N55 L_swing d50 on 4H Global_4H_FS5 alignment lifts FP15 win rate from SA_Opposed 47.10% (MFE/MAE 0.852) to SA_Aligned 56.74% (MFE/MAE 1.185); N21 L_dropout d50 improves 43.63% -> 53.42%. However, confirmation distance delta_conf=0.25 ATR < d_trail=0.50 ATR pins retrace fills near L_rev (100% fill), motivating CS-05D grid delta_conf >= 0.50 ATR."
+
+  - id: "K-124_1M_TOUCH_MOMENT_HOLD_AND_H1_VOL_BRAKE"
+    name: "K-124: 1M Touch-Moment Hold/Bounce vs Knife-Through Classification & h1_vol_z Brake"
+    status: "Supported Micro-Timing Filter"
+    description: "Unified_H4_Plus_M1 (18f, n_oos=779 in B3..B6) separates bounce-hold from knife-through at AUROC=0.5838, PR-AUC=0.5312, Brier Skill=+2.03%, with 4/4 WF blocks >0.54 and Q1 36.5% -> Q5 59.6% hold-rate monotonicity, led by m1_pre_fill_impulse (rho=+0.1763), pullback timing, and 1M rejection wick. Including all 7 1H features slightly lowers global AUROC (0.5754 / 0.5763) due to small-n B3, but Unified_4Layer_Compact leads recent B5 (0.5843) and B6 (0.5719) and exposes h1_vol_z (w=-0.1436, rho=-0.0689) as an actionable knife-through brake."
+
+open_challenges:
+  - "delta_conf = 0.25 ATR < d_trail = 0.50 ATR pins trailed retrace entry at L_rev (requires CS-05D grid delta_conf in {0.50, 0.75, 1.00} x d_trail in {0.35, 0.50, 0.75})."
+  - "Adding full 7-feature 1H context to 1M classifier slightly dilutes global AUROC (0.5838 -> 0.5763 / 0.5754) on small-n B3; compact h1_vol_z-only gating needs CS-05D ablation."
+  - "VolInter degrades 4H Global_4H_FS5 (k=34 +0.1250 -> +0.0828), so volatility interaction MUST remain restricted to 1H."
+  - "Standalone 1D FS3 conformal overfits (-2.01%..-10.75% on k=13..34d) and standalone 1D direction (+0.0260) is weak; 1D must use HAR-RV for range boxes and causal 4H->1D projection for direction."
+
+parameters:
+  holdout_start_sealed: "2026-04-01"
+  scales_1d: [5, 8, 13, 21, 34]
+  scales_4h: [8, 13, 21, 34, 55]
+  scales_1h: [5, 8, 13, 21, 34, 55, 89]
+  wf_blocks_dev: ["B1", "B2", "B3", "B4", "B5", "B6"]
+  cs05d_next_grid:
+    delta_conf_atr: [0.50, 0.75, 1.00]
+    d_trail_atr: [0.35, 0.50, 0.75]
