@@ -1,0 +1,37 @@
+issue: 177
+related_issues: [173, 175]
+experiment_id: "CS-05D"
+verdict: "SUPPORTED / UNPINNED N55 L_SWING PLATEAU & COMPACT 19F/20F BRAKE VERIFIED WITH GENERALIZATION SCOPE"
+title: "CS-05D: Dynamic Trail-Retrace Grid (delta_conf x d_trail) & Compact h1_vol_z Knife-Through Brake"
+created_at: "2026-12-05"
+symbol: "BTCUSD"
+timeframes: ["4h", "1h", "1m"]
+dataset_partition: "SPEC-EVAL-001 v1.0.0 6-Block Purged WF Development Universe (2020-01-01 to 2026-03-31, N_1h=54767, N_1m=3284343, purge>=168h)"
+holdout_partition: "Final Holdout (>= 2026-04-01), strictly sealed & untouched"
+
+hypotheses:
+  - id: "K-125_DYNAMIC_TRAIL_RETRACE_UNPINNING"
+    name: "K-125: Unpinning Trail-Retrace via delta_conf >= d_trail Isolates N55 L_swing Plateau & 4H+1H Alignment Lift"
+    status: "Supported Level/Grid Mechanics"
+    description: "Across the 36-cell scan (3 levels x 4 delta_conf in {0.25..1.00} x 3 d_trail in {0.35..0.75}, exact 24h confirm/retrace & 84h eval windows), setting delta_conf >= d_trail eliminates L_rev pinning (100.0% unpinned fills vs 55.5% at dc=0.25/dt=0.50) while retaining 99.5%..100.0% fill rates and +0.119..+0.398 ATR median price improvement vs immediate confirm. Structural N55 L_swing dominates under 4H Global_4H_FS5 alignment (54.37%..59.23% FP15, 1.017x..1.354x MFE/MAE across all dc>=0.50 cells), peaking at dc=1.00/dt=0.75 (59.23%, 1.354x, 5/5 blocks >= 50%, 4H+1H aligned 61.82%; dc=1.00/dt=0.50 4H+1H aligned 62.16%). N55 L_sma (43.28%..48.72% at dc>=0.75) and N21 L_dropout (45.70%..51.28%) fail to hold up at high confirmation."
+
+  - id: "K-126_COMPACT_4LAYER_VOLZ_BRAKE_AND_SCOPE"
+    name: "K-126: Compact 19f/20f (h1_vol_z + Blend) Clears All 4 WF Blocks on CS-05C Pool & Exposes Knife-Through Vol Brake (With Unpinned Pool Caveat)"
+    status: "Supported Compact Brake / Conditional Pool Scope"
+    description: "On the exact CS-05C/E n_oos=779 event pool, replacing noisy 7-feature 1H context (25f AUROC 0.5754) with Unified_H4_M1_Plus_VolZ (19f AUROC 0.5939, Brier +2.42%) and Unified_H4_M1_Plus_VolZ_Blend (20f AUROC 0.5947, PR-AUC 0.5368, Brier +2.51%, DM vs base +1.91) beats Unified_H4_Plus_M1 (18f 0.5838) across every WF block (B3 0.5849 / B4 0.6162 / B5 0.6050 / B6 0.5719). h1_vol_z stratifies knife-through risk monotonically (vol_z<=-0.5 Hold 46.65% vs vol_z>+0.5 Hold 37.04%; 4H-aligned vol_z>+0.5 Hold 36.67%), and 4-layer cascade gating lifts Hold rate from 44.29% to 52.07% (n=121). However, on the smaller dc=0.75/dt=0.50 unpinned pool (n_oos=508), 18f (0.5681) retains higher global AUROC than online-refit 19f/20f (0.5588/0.5564) due to B3 small-n variance, motivating thresholded h1_vol_z gating over naive LogReg feature addition on smaller pools."
+
+open_challenges:
+  - "Part 2B generalization on smaller unpinned pool (dc=0.75/dt=0.50, n_oos=508) shows 18f (0.5681) outscoring online-refit 19f/20f (0.5588/0.5564) in early B3 despite 19f/20f winning B5 (0.6079/0.6109); a fixed h1_vol_z brake rule should be tested vs LogReg weights in portfolio execution (CS-06)."
+  - "24h retrace horizon yields 99.5%..100.0% fills across dt<=0.75; tighter d_trail (<0.35) or shorter T_ret (<24h) sensitivity was outside the pre-registered grid."
+  - "CS-05D remains pure situational-awareness / entry-mechanics verification; end-to-end portfolio simulation & MOR 4+ ATR review belong to CS-06 execution integration."
+
+parameters:
+  holdout_start_sealed: "2026-04-01"
+  level_configs: ["N55_L_swing", "N55_L_sma", "N21_L_dropout"]
+  delta_conf_grid: [0.25, 0.50, 0.75, 1.00]
+  d_trail_grid: [0.35, 0.50, 0.75]
+  confirm_window_hours: 24
+  retrace_window_hours: 24
+  eval_window_hours: 84
+  hold_bounce_hours: 24
+  wf_blocks_dev: ["B1", "B2", "B3", "B4", "B5", "B6"]
