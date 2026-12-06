@@ -1,0 +1,45 @@
+issue: 181
+related_issues: [173, 175, 177, 179]
+experiment_id: "CS-06"
+title: "CS-06: End-to-End 4-Layer SA & Dynamic Trail-Retrace Portfolio Integration (CS3_M2/S1 + N55 L_swing + h1_vol_z Brake & MOR Review)"
+created_at: "2026-12-06"
+symbol: "BTCUSD"
+timeframe: "1h"
+timeframes: ["1d", "4h", "1h", "1m"]
+dataset_partition: "SPEC-EVAL-001 v1.0.0 6-Block Purged WF Development Universe (2020-01-01 to 2026-03-31, N_1h=54767, N_1m=3284343, purge>=168h)"
+holdout_start_sealed: "2026-04-01"
+holdout_partition: "Final Holdout (>= 2026-04-01), strictly sealed & untouched"
+cost_model:
+  standard_round_trip: 0.0040
+  stress_round_trip: 0.0060
+  compounding: false
+library_module: "src/mtf_bb_field.py"
+
+pre_registered_hypotheses:
+  - id: "CS6_H1_4H_SWING_TRAIL_SLEEVE"
+    description: "4H N55 L_swing dynamic trail-retrace (dc in {0.75, 1.00}, dt in {0.50, 0.75}) conditioned on causal 4H Global_4H_FS5 alignment provides an additive positive-EV reversal sleeve under 40bps/60bps costs."
+  - id: "CS6_H2_VOLZ_BRAKE_AND_4LAYER_GATING"
+    description: "Deterministic h1_vol_z <= +0.50 knife brake and causal 1H Blend + 19f LogReg gating improve risk-adjusted quality (PF / MDD / win rate) on 4H reversal entries vs unfiltered entries."
+  - id: "CS6_H3_HARRV_CORE_AND_UNIFIED_PORTFOLIO"
+    description: "Integrating 1D HAR-RV inverse-vol sizing / adaptive shield and 25% braked 4H N55 L_swing sleeve with CS3_M2 / CS3_S1 improves portfolio Calmar, 6/6 purged block robustness, or B5/B6 resilience."
+
+strategy_matrix:
+  anchors:
+    - "BM1_1d_Donch_55_20"
+    - "CS2_E3_TSMOM_Deadzone"
+    - "CS2_A3_D55_Hybrid_D20_Ch45"
+    - "CS3_S1_E3_PyrShield_Ch45"
+    - "CS3_M2_Blend_50E3_50A3"
+  group_a_4h_swing_sleeves:
+    - "CS6_R1_4HSwing_dc75_dt50_Raw"
+    - "CS6_R2_4HSwing_dc100_dt75_4H1H"
+    - "CS6_R3_4HSwing_dc75_dt50_VolZBrake"
+    - "CS6_R4_4HSwing_dc75_dt50_4LayerGate"
+  group_b_core_enhancements:
+    - "CS6_C1_M2_HarRv_VolSize"
+    - "CS6_C2_S1_HarRv_AdaptShield"
+    - "CS6_C3_M2_TrailRetrace_Entry"
+  group_c_unified_portfolios:
+    - "CS6_P1_Blend_M2_75_R2_25"
+    - "CS6_P2_Blend_M2_75_R3_25"
+    - "CS6_P3_4Layer_Unified_C1_S1_R3"
