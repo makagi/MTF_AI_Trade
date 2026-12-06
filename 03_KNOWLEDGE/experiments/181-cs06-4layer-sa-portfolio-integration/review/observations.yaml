@@ -1,0 +1,138 @@
+review_id: MOR-181-01
+experiment: EXP-181
+date: '2026-10-30'
+reviewer: '@makagi'
+cases:
+- case_id: 1
+  stage_a_call: skip
+  stage_a_rationale: 'Step1 unsure->Step2 skip: -2.1 ATR drop broke SMA233; 1m bounce
+    rejected at SMA233; SMA610 (-2.14 ATR) leaves room below without bottom trigger.'
+  stage_b_comment: True C2 (-3.70%, MAE -5.45 ATR). Higher-order check correctly flagged
+    falling-knife breakdown below SMA233 with room down to SMA610 (-2.14 ATR).
+  tags:
+  - c2_knife_avoided
+  - step2_correct
+  revealed_label: C2
+- case_id: 2
+  stage_a_call: skip
+  stage_a_rationale: 'Step1 skip: SMA55/233 clustered at +1.12..+1.25 ATR and SMA144/89
+    at +2.8..+2.9 ATR; no 3+ ATR vacuum; ultra-low BB width 1.29 ATR.'
+  stage_b_comment: Missed M1 (+9.78 ATR / +2.89%). Extreme BB compression (1.29 ATR)
+    at 30d range low (26.6%, d987=-19.4 ATR) overcame clustered SMA55/233 resistance.
+  tags:
+  - m1_squeeze_miss
+  - low_bb_width
+  revealed_label: M1
+- case_id: 3
+  stage_a_call: skip
+  stage_a_rationale: 'Step1 unsure->Step2 skip: Despite SMA987 support (-2.15 ATR),
+    triple cap SMA34/55/610 blocks +0.98..+2.68 ATR (<3 ATR); poor R:R.'
+  stage_b_comment: True C1 (-3.10%, MFE +0.39 ATR, matched M1=Case04). Triple SMA
+    cap (34/55/610 within +0.98..+2.68 ATR) choked the bounce exactly as diagnosed
+    in Step 2.
+  tags:
+  - c1_triple_cap
+  - step2_correct
+  revealed_label: C1
+- case_id: 4
+  stage_a_call: long
+  stage_a_rationale: 'Step1 unsure->Step2 long: 30d range bottom (10.5%) 16h base
+    + 1m breakout over SMA21; wide +3.8..+6.3 ATR vacuum above solo SMA34 toward SMA55..610.'
+  stage_b_comment: True M1 (+8.52 ATR / +6.43%). 30d range bottom (10.5%) + 16h base
+    + 3.8..6.3 ATR vacuum above solo SMA34 delivered a clean zero-MAE (+0.00 MAE)
+    breakout.
+  tags:
+  - m1_vacuum_breakout
+  - step2_correct
+  revealed_label: M1
+- case_id: 5
+  stage_a_call: long
+  stage_a_rationale: 'Step1 unsure->Step2 long: Rising SMA987 (-1.05 ATR) supports
+    36h box; past SMA34/55 (+0.06..+0.78 ATR) opens +3.4..+6.5 ATR vacuum to SMA610/377.'
+  stage_b_comment: True M1 (+12.82 ATR / +4.42%). Rising SMA987 (-1.05 ATR) acted
+    as floor under 36h box and price surged through the +3.4..+6.5 ATR vacuum.
+  tags:
+  - m1_sma987_floor
+  - step2_correct
+  revealed_label: M1
+- case_id: 6
+  stage_a_call: long
+  stage_a_rationale: 'Step1 long: Macro Age Ratio 6.18, bounce off SMA144 breaking
+    all main SMAs; zero overhead SMA resistance with 3-5+ ATR profit room.'
+  stage_b_comment: 'False-positive C1 (-3.84%, MFE +0.23 ATR, MAE -9.45 ATR, matched
+    M1=Case09). Step 1 missed extreme macro overextension: 30d pos=97.0% and +32.3
+    ATR above SMA987.'
+  tags:
+  - c1_overextension_trap
+  - d987_gt_30
+  revealed_label: C1
+- case_id: 7
+  stage_a_call: long
+  stage_a_rationale: 'Step1 long: Perfect bull SMA order (21>34>55>89>144>233), shallow
+    pullback re-emerging above all SMAs, low vol breakout.'
+  stage_b_comment: True M1 (+35.00 ATR / +22.08%). Tight bull order + low BBW (2.45
+    ATR) with moderate d987 (+19.2 ATR) launched +35 ATR expansion.
+  tags:
+  - m1_perfect_order
+  - step1_correct
+  revealed_label: M1
+- case_id: 8
+  stage_a_call: skip
+  stage_a_rationale: 'Step1 skip: Falling knife -1.86 ATR below SMA233, Macro Age
+    Ratio 0.22, AFS weak, 1m closing at lows with no support.'
+  stage_b_comment: True C2 (-4.33%, MFE +0.63 ATR). Correctly skipped falling knife
+    (-1.86 ATR below SMA233, Macro Age Ratio 0.22, weak AFS).
+  tags:
+  - c2_knife_avoided
+  - step1_correct
+  revealed_label: C2
+- case_id: 9
+  stage_a_call: long
+  stage_a_rationale: 'Step1 unsure->Step2 long: All 6 main SMAs below as support;
+    solo SMA377 (+0.55 ATR) followed by 6.34 ATR empty vacuum up to SMA610 (+6.89
+    ATR).'
+  stage_b_comment: True M1 (+4.68 ATR / +11.42%). All 6 main SMAs below + 6.34 ATR
+    vacuum above solo SMA377 to SMA610 delivered +6.04% with -0.01 ATR MAE.
+  tags:
+  - m1_vacuum_rally
+  - step2_correct
+  revealed_label: M1
+- case_id: 10
+  stage_a_call: long
+  stage_a_rationale: 'Step1 long: 40h tight-range breakout marubozu above all main
+    SMAs, AFS Score 3, 1m staircase uptrend, zero overhead SMA cap.'
+  stage_b_comment: 'False-positive C1 (-9.14%, MFE +0.68 ATR, MAE -17.01 ATR, matched
+    M1=Case07). Step 1 missed extreme macro overextension: 30d pos=96.6% and +33.0
+    ATR above SMA987.'
+  tags:
+  - c1_overextension_trap
+  - d987_gt_30
+  revealed_label: C1
+summary:
+  stage_a_accuracy_score: 0.7
+  candidate_hypotheses:
+  - id: MOR-181-H1
+    title: Extreme Macro Overextension Guard (30d pos > 90% & close - SMA987 > +25
+      ATR)
+    observation: 'Both false-positive Step-1 long calls (Case 06: pos720=97.0%, d987=+32.3
+      ATR, -3.84%; Case 10: pos720=96.6%, d987=+33.0 ATR, -9.14%) occurred when price
+      was > +30 ATR above SMA987, whereas Case 07 M1 succeeded at d987=+19.2 ATR.'
+    proposed_test: Pre-register an overextension guard / higher-order escalation trigger
+      for long entries when d_sma987 > +25 ATR and 30d range position > 90%.
+  - id: MOR-181-H2
+    title: Ultra-Compressed Range-Low Squeeze Exception (BBW < 1.5 ATR & 30d pos <
+      35%)
+    observation: Case 02 (missed M1, +9.78 ATR) compressed to BBW=1.29 ATR near 30d
+      range low (26.6%), allowing an explosive squeeze breakout despite overhead SMA55/233
+      at +1.2 ATR.
+    proposed_test: Test relaxing overhead SMA cluster veto when BBW < 1.5 ATR and
+      30d range position < 35%.
+  - id: MOR-181-H3
+    title: 4H Reversal Sleeve Falling-Knife Veto (1H SMA233 Rejection + Macro Age
+      < 0.50)
+    observation: 'Both C2 losses (Case 01: -3.70%; Case 08: -4.33%) entered during
+      1H breakdown below SMA233 without 1m bottom confirmation, which blind higher-order
+      review cleanly skipped.'
+    proposed_test: Evaluate adding a 1H SMA233 breakdown / 1H AFS confirmation veto
+      on top of h1_vol_z <= +0.50 for CS6_R3.
+  step2_escalated_accuracy: 5/5 (100.0%)
