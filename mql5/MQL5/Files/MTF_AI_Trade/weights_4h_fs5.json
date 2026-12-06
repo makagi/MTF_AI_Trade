@@ -1,0 +1,40 @@
+{
+  "schema_version": 1,
+  "model_name": "Global_4H_FS5",
+  "model_type": "MODEL_LINEAR_ODD",
+  "horizon_bars": 21,
+  "lambda": 10.0,
+  "holdout_sealed_after": "2026-04-01",
+  "train_start_utc": "2020-01-10 00:00:00",
+  "train_end_utc": "2026-03-28 08:00:00",
+  "n_samples": 13617,
+  "features": [
+    "pos_continuum",
+    "slope_mid_continuum",
+    "slope_mid_root",
+    "curv_mid_continuum",
+    "n55_d_dropout_norm"
+  ],
+  "intercept": 0.0,
+  "mu": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "scale": [
+    0.5771066286631855,
+    0.11711731413447667,
+    0.11725661218878085,
+    0.04783480533157534,
+    0.6545165149876728
+  ],
+  "w": [
+    -0.002445073275275668,
+    0.023485275425874055,
+    -0.01572043184627225,
+    -0.003071030867940072,
+    -0.0009926511868060019
+  ]
+}

@@ -141,6 +141,25 @@ private:
       return true;
      }
 
+   bool ExtractJsonStringValue(const string json_text, const string key, string &out_val) const
+     {
+      out_val = "";
+      int pos = StringFind(json_text, "\"" + key + "\"");
+      if(pos < 0)
+         return false;
+      int colon = StringFind(json_text, ":", pos);
+      if(colon < 0)
+         return false;
+      int q1 = StringFind(json_text, "\"", colon + 1);
+      if(q1 < 0)
+         return false;
+      int q2 = StringFind(json_text, "\"", q1 + 1);
+      if(q2 <= q1)
+         return false;
+      out_val = StringSubstr(json_text, q1 + 1, q2 - q1 - 1);
+      return true;
+     }
+
    bool ParseJsonModel(const int fh)
      {
       Clear();
@@ -148,7 +167,10 @@ private:
       while(!FileIsEnding(fh))
          content += FileReadString(fh) + "\n";
 
-      if(StringFind(content, "LOGREG") >= 0 || StringFind(content, "logreg") >= 0)
+      string explicit_type = "";
+      if(ExtractJsonStringValue(content, "model_type", explicit_type))
+         m_type = ParseModelType(explicit_type);
+      else if(StringFind(content, "LOGREG") >= 0 || StringFind(content, "logreg") >= 0)
          m_type = MODEL_LOGREG;
       else if(StringFind(content, "ODD") >= 0 || StringFind(content, "odd") >= 0)
          m_type = MODEL_LINEAR_ODD;
@@ -202,9 +224,10 @@ public:
       Clear();
      }
 
-   bool   IsLoaded()     const { return m_loaded; }
-   int    FeatureCount() const { return m_n_features; }
-   string ModeLabel()    const { return (m_loaded ? "WEIGHTS_LOADED" : "NO_WEIGHTS_GEOMETRIC_ONLY"); }
+   bool                   IsLoaded()     const { return m_loaded; }
+   int                    FeatureCount() const { return m_n_features; }
+   ENUM_LINEAR_MODEL_TYPE ModelType()    const { return m_type; }
+   string                 ModeLabel()    const { return (m_loaded ? "WEIGHTS_LOADED" : "NO_WEIGHTS_GEOMETRIC_ONLY"); }
 
    bool LoadFromFile(const string rel_path, const bool use_common = false)
      {
@@ -219,11 +242,15 @@ public:
       if(StringFind(full_rel, "MTF_AI_Trade") != 0)
          full_rel = "MTF_AI_Trade\\" + trimmed;
 
+      bool eff_common = use_common;
+      if(!eff_common && !FileIsExist(full_rel, 0) && FileIsExist(full_rel, FILE_COMMON))
+         eff_common = true;
+
       int flags = FILE_READ | FILE_TXT | FILE_ANSI;
-      if(use_common)
+      if(eff_common)
          flags |= FILE_COMMON;
 
-      if(!FileIsExist(full_rel, use_common ? FILE_COMMON : 0))
+      if(!FileIsExist(full_rel, eff_common ? FILE_COMMON : 0))
          return false;
 
       ResetLastError();

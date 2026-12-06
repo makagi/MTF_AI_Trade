@@ -1,17 +1,17 @@
 ﻿//+------------------------------------------------------------------+
 //|                                       MTF_SA_RegimeSubwindow.mq5 |
 //|   Subwindow: 1H h1_vol_z (+0.5 Knife Brake) + MTF BB Pyramid     |
-//|              Continuum Slope + N55 Dropout Distance + Alignment  |
+//|   Continuum Slope + N55 Dropout + 1H Blend SA (VolInter + 4H)    |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "1.00"
+#property version   "2.00"
 #property description "1H実現ボラZ(h1_vol_z: >+0.5赤警戒=ナイフ貫通ブレーキ)とFib最大17711ピラミッド連続体傾きを可視化。"
-#property description "N55脱落マージン(ATR正規化)とマルチスケール整合ヒストグラム(緑=強気/赤=弱気/橙=高ボラ警戒/灰=中立)を表示。"
-#property description "サブ窓タイトルに有効スケール到達範囲(例: valid<=17711 19/19 FULL / LOW_DATA)を表示しデータ不足を明示。"
+#property description "N55脱落マージン(ATR正規化)・マルチスケール整合ヒストグラム・1H Blend SA(VolInter+4H)オシレーターを表示。"
+#property description "サブ窓タイトルに有効スケール到達範囲(valid<=17711 FULL/LOW_DATA)と1H/4H重みロード状態を表示。"
 #property description "厳密因果(確定足同期・非リペイント)・O(N)ローリング計算。BTCUSD/BTCUSDs・M1/H1/H4全対応。"
 #property indicator_separate_window
-#property indicator_buffers 5
-#property indicator_plots   4
+#property indicator_buffers 6
+#property indicator_plots   5
 
 #property indicator_level1 -0.50
 #property indicator_level2  0.00
@@ -47,29 +47,50 @@
 #property indicator_style4  STYLE_SOLID
 #property indicator_width4  2
 
+//--- Plot 5: 1H Blend SA Oscillator (VolInter + 4H, clipped [-3, +3])
+#property indicator_label5  "1H Blend SA (VolInter+4H)"
+#property indicator_type5   DRAW_LINE
+#property indicator_color5  clrAqua
+#property indicator_style5  STYLE_SOLID
+#property indicator_width5  1
+
 #include <MTF_AI_Trade/Core/SymbolUtils.mqh>
 #include <MTF_AI_Trade/Core/CausalSync.mqh>
 #include <MTF_AI_Trade/Features/LogAtrAndHarRv.mqh>
 #include <MTF_AI_Trade/Features/MtfBbField.mqh>
 #include <MTF_AI_Trade/Features/DropoutAndSwingLevels.mqh>
+#include <MTF_AI_Trade/Models/LinearScoreLoader.mqh>
+#include <MTF_AI_Trade/Models/FourLayerScorer.mqh>
 
-input int             InpBrokerUtcOffsetHours = 0;          // Broker Server Time - UTC (hours)
-input int             InpVolZMinSamples        = 720;        // h1_vol_z Min Expanding Samples
-input double          InpKnifeBrakeVolZ        = 0.50;       // Knife Brake Threshold
-input ENUM_TIMEFRAMES InpPyramidTF             = PERIOD_H1;  // Pyramid Context Timeframe
-input int             InpMaxFibScale           = 17711;      // Max Fibonacci Scale (8..17711)
-input int             InpPyramidBars           = 26000;      // Pyramid History Bars
-input int             InpMaxBarsToProcess      = 15000;      // Max Chart Bars to Process
+input int             InpBrokerUtcOffsetHours = 0;                          // Broker Server Time - UTC (hours)
+input int             InpVolZMinSamples        = 720;                        // h1_vol_z Min Expanding Samples
+input double          InpKnifeBrakeVolZ        = 0.50;                       // Knife Brake Threshold
+input ENUM_TIMEFRAMES InpPyramidTF             = PERIOD_H1;                  // Pyramid Context Timeframe
+input int             InpMaxFibScale           = 17711;                      // Max Fibonacci Scale (8..17711)
+input int             InpPyramidBars           = 26000;                      // Pyramid History Bars
+input int             InpMaxBarsToProcess      = 15000;                      // Max Chart Bars to Process
+input string          InpWeights4HFile         = "weights_4h_fs5.json";      // 4H FS5 Weights (Files/MTF_AI_Trade/)
+input string          InpWeights1HFile         = "weights_1h_volinter.json"; // 1H VolInter Weights (Files/MTF_AI_Trade/)
 
 double BufVolZ[];
 double BufContSlope[];
 double BufDropDist[];
 double BufAlignHist[];
 double BufAlignColor[];
+double BufBlendSA[];
 
 MqlRates          g_h1_rates[];
 double            g_h1_vol_z[];
+double            g_h1_atr20[];
+double            g_h1_d_drop55[];
+CMtfBbFieldEngine g_h1_pyr_model;
 datetime          g_last_h1_time = 0;
+
+MqlRates          g_h4_rates[];
+SReversalLevels4H g_h4_levels[];
+CMtfBbFieldEngine g_h4_pyr;
+double            g_h4_sa_score[];
+datetime          g_last_h4_time = 0;
 
 MqlRates          g_pyr_rates[];
 CMtfBbFieldEngine g_pyr_engine;
@@ -78,22 +99,55 @@ double            g_pyr_drop55[];
 double            g_pyr_dist55[];
 datetime          g_last_pyr_time = 0;
 
+CLinearScoreModel g_model_4h;
+CLinearScoreModel g_model_1h;
+
 void RefreshSubwindowCaches(const datetime min_start_time, const datetime max_time)
   {
+   int h4_avail = Bars(_Symbol, PERIOD_H4);
+   datetime latest_h4 = (h4_avail > 0) ? iTime(_Symbol, PERIOD_H4, 0) : 0;
+   if(ArraySize(g_h4_rates) == 0 || latest_h4 != g_last_h4_time)
+     {
+      datetime h4_start = (datetime)((long)min_start_time - 320L * 14400L);
+      MqlRates tmp4[];
+      int c4 = CopyRatesChronologicalRange(_Symbol, PERIOD_H4, h4_start, max_time, tmp4);
+      if(c4 <= 0 && h4_avail > 0)
+         c4 = CopyRatesChronological(_Symbol, PERIOD_H4, 0, MathMin(600, h4_avail), tmp4);
+      if(c4 > 0)
+        {
+         ArrayCopy(g_h4_rates, tmp4);
+         ArraySetAsSeries(g_h4_rates, false);
+         Compute4HLevelsSeries(g_h4_rates, g_h4_levels, 55, 13, 21, 20);
+         g_h4_pyr.Compute(g_h4_rates, 20, 2.0, false, 144);
+         ArrayResize(g_h4_sa_score, c4);
+         ArraySetAsSeries(g_h4_sa_score, false);
+         for(int i = 0; i < c4; i++)
+            g_h4_sa_score[i] = Compute4HSaScore(g_model_4h, g_h4_pyr, g_h4_levels[i], i);
+         g_last_h4_time = g_h4_rates[c4 - 1].time;
+        }
+     }
+
    int h1_avail = Bars(_Symbol, PERIOD_H1);
    datetime latest_h1 = (h1_avail > 0) ? iTime(_Symbol, PERIOD_H1, 0) : 0;
    if(ArraySize(g_h1_rates) == 0 || latest_h1 != g_last_h1_time)
      {
-      datetime h1_start = (datetime)((long)min_start_time - 900L * 3600L);
+      datetime h1_start = (datetime)((long)min_start_time - 1050L * 3600L);
       MqlRates tmp1[];
       int c1 = CopyRatesChronologicalRange(_Symbol, PERIOD_H1, h1_start, max_time, tmp1);
-      if(c1 <= 0)
-         c1 = CopyRatesChronological(_Symbol, PERIOD_H1, 0, 1500, tmp1);
+      if(c1 <= 0 && h1_avail > 0)
+         c1 = CopyRatesChronological(_Symbol, PERIOD_H1, 0, MathMin(1500, h1_avail), tmp1);
       if(c1 > 0)
         {
          ArrayCopy(g_h1_rates, tmp1);
          ArraySetAsSeries(g_h1_rates, false);
          ComputeH1VolZSeries(g_h1_rates, g_h1_vol_z, 20, InpVolZMinSamples, 48, 3.0);
+         CalcLogAtrSeries(g_h1_rates, 20, g_h1_atr20);
+         g_h1_pyr_model.Compute(g_h1_rates, 20, 2.0, false, 144);
+         double lc1[], tmp_ld1[];
+         ArrayResize(lc1, c1);
+         for(int i = 0; i < c1; i++)
+            lc1[i] = MtfSafeLog(g_h1_rates[i].close);
+         ComputeDropoutLevelSeries(lc1, 55, tmp_ld1, g_h1_d_drop55);
          g_last_h1_time = g_h1_rates[c1 - 1].time;
         }
      }
@@ -102,7 +156,7 @@ void RefreshSubwindowCaches(const datetime min_start_time, const datetime max_ti
    datetime latest_pyr = (pyr_avail > 0) ? iTime(_Symbol, InpPyramidTF, 0) : 0;
    if(ArraySize(g_pyr_rates) == 0 || latest_pyr != g_last_pyr_time)
      {
-      int p_count = MathMax(300, InpPyramidBars);
+      int p_count = MathMin(MathMax(300, InpPyramidBars), MathMax(1, pyr_avail));
       MqlRates tmpp[];
       int cp = CopyRatesChronological(_Symbol, InpPyramidTF, 0, p_count, tmpp);
       if(cp > 0)
@@ -126,9 +180,10 @@ void RefreshSubwindowCaches(const datetime min_start_time, const datetime max_ti
          string cov = g_pyr_engine.IsDataInsufficient(latest_idx)
                       ? StringFormat("valid<=%d %d/%d LOW_DATA", v_max, v_cnt, c_cnt)
                       : StringFormat("valid<=%d %d/%d FULL", v_max, v_cnt, c_cnt);
+         string w_tag = (g_model_1h.IsLoaded() && g_model_4h.IsLoaded()) ? "SA:LOADED" : "SA:GEOM";
          IndicatorSetString(INDICATOR_SHORTNAME,
-                            StringFormat("MTF_SA_Regime(%s, Fib<=%d [%s])",
-                                         _Symbol, g_pyr_engine.MaxConfiguredScale(), cov));
+                            StringFormat("MTF_SA_Regime(%s, Fib<=%d [%s] | %s)",
+                                         _Symbol, g_pyr_engine.MaxConfiguredScale(), cov, w_tag));
         }
      }
   }
@@ -141,8 +196,9 @@ int OnInit()
    SetIndexBuffer(2, BufDropDist, INDICATOR_DATA);
    SetIndexBuffer(3, BufAlignHist, INDICATOR_DATA);
    SetIndexBuffer(4, BufAlignColor, INDICATOR_COLOR_INDEX);
+   SetIndexBuffer(5, BufBlendSA, INDICATOR_DATA);
 
-   for(int p = 0; p < 4; p++)
+   for(int p = 0; p < 5; p++)
       PlotIndexSetDouble(p, PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
    ArraySetAsSeries(BufVolZ, false);
@@ -150,6 +206,10 @@ int OnInit()
    ArraySetAsSeries(BufDropDist, false);
    ArraySetAsSeries(BufAlignHist, false);
    ArraySetAsSeries(BufAlignColor, false);
+   ArraySetAsSeries(BufBlendSA, false);
+
+   g_model_4h.LoadFromFile(InpWeights4HFile);
+   g_model_1h.LoadFromFile(InpWeights1HFile);
 
    IndicatorSetInteger(INDICATOR_DIGITS, 3);
    IndicatorSetString(INDICATOR_SHORTNAME,
@@ -177,11 +237,14 @@ int OnCalculate(const int rates_total,
    int calc_start  = rates_total - window_bars;
 
    datetime prev_h1  = g_last_h1_time;
+   datetime prev_h4  = g_last_h4_time;
    datetime prev_pyr = g_last_pyr_time;
    RefreshSubwindowCaches(time[calc_start], time[rates_total - 1]);
 
    bool full_rebuild = (prev_calculated == 0 || prev_calculated > rates_total ||
-                        g_last_h1_time != prev_h1 || g_last_pyr_time != prev_pyr);
+                        g_last_h1_time != prev_h1 ||
+                        g_last_h4_time != prev_h4 ||
+                        g_last_pyr_time != prev_pyr);
 
    int start_idx = full_rebuild ? 0 : MathMax(calc_start, prev_calculated - 1);
    if(full_rebuild)
@@ -193,6 +256,7 @@ int OnCalculate(const int rates_total,
          BufDropDist[i]   = EMPTY_VALUE;
          BufAlignHist[i]  = EMPTY_VALUE;
          BufAlignColor[i] = 0.0;
+         BufBlendSA[i]    = EMPTY_VALUE;
         }
       start_idx = calc_start;
      }
@@ -205,12 +269,22 @@ int OnCalculate(const int rates_total,
       BufDropDist[i]   = EMPTY_VALUE;
       BufAlignHist[i]  = EMPTY_VALUE;
       BufAlignColor[i] = 0.0;
+      BufBlendSA[i]    = EMPTY_VALUE;
 
       int h1_idx = FindLastClosedBarIndex(g_h1_rates, PERIOD_H1, time[i]);
       double vz = EMPTY_VALUE;
       if(h1_idx >= 0 && h1_idx < ArraySize(g_h1_vol_z))
          vz = g_h1_vol_z[h1_idx];
       BufVolZ[i] = vz;
+
+      int h4_idx = FindLastClosedBarIndex(g_h4_rates, PERIOD_H4, time[i]);
+      double h4_sa = (h4_idx >= 0 && h4_idx < ArraySize(g_h4_sa_score)) ? g_h4_sa_score[h4_idx] : EMPTY_VALUE;
+      if(h1_idx >= 0)
+        {
+         double b_sa = Compute1HBlendScore(g_model_1h, g_h1_pyr_model, g_h1_d_drop55, g_h1_atr20, g_h1_vol_z, h1_idx, h4_sa);
+         if(MtfIsValid(b_sa))
+            BufBlendSA[i] = MtfClip(b_sa, -3.0, 3.0);
+        }
 
       int p_idx = FindLastClosedBarIndex(g_pyr_rates, InpPyramidTF, time[i]);
       if(p_idx >= 0 && p_idx < g_pyr_engine.BarCount())

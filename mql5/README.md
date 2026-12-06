@@ -10,13 +10,19 @@
 mql5/
 ├── README.md                          # 本ガイド
 ├── scripts/
-│   └── link_mt5.ps1                   # MT5 Terminal Data\MQL5\ への Junction / SymLink 管理ツール
+│   ├── link_mt5.ps1                   # MT5 Terminal Data\MQL5\ への Junction / SymLink 管理ツール
+│   └── export_cs06_weights.py         # < 2026-04-01 Holdout封印済み 4H/1H/1M 重みJSONエクスポータ (Phase 4)
 └── MQL5/
-    ├── Include/MTF_AI_Trade/          # 拡張可能コアライブラリ (.mqh) [Phase 1]
-    ├── Indicators/MTF_AI_Trade/       # チャート可視化インジケーター (.mq5) [Phase 2]
-    ├── Experts/MTF_AI_Trade/          # 検証・戦略 EA (.mq5) [Phase 3 / 次期]
-    ├── Scripts/MTF_AI_Trade/          # Python パリティ検証用 CSV 出力スクリプト (.mq5) [Phase 3]
-    └── Files/MTF_AI_Trade/            # 学習済み重み・パリティ検証 CSV 入出力領域
+    ├── Include/MTF_AI_Trade/          # 拡張可能コアライブラリ (.mqh) [Phase 1 / Phase 4]
+    │   ├── Models/FourLayerScorer.mqh # 4H FS5 / 1H Blend / 1M 19f スコア推論ビルダー
+    │   └── Execution/DailyCoreSignals.mqh # 1D CS6_P3 コア (A3 Donch55/20, E3 TSMOM, S1 PyrShield, HAR-RV重み)
+    ├── Indicators/MTF_AI_Trade/       # チャート可視化インジケーター (.mq5) [Phase 2 / Phase 4]
+    ├── Experts/MTF_AI_Trade/          # 検証・戦略 EA (.mq5) [Phase 3 / Phase 4]
+    ├── Scripts/MTF_AI_Trade/          # Python パリティ検証用 CSV 出力スクリプト (.mq5) [Phase 3 / Phase 4]
+    └── Files/MTF_AI_Trade/            # 学習済み重みJSON・パリティ検証 CSV 入出力領域
+        ├── weights_4h_fs5.json        # Global_4H_FS5 (5特徴・偶奇対称線形Ridge)
+        ├── weights_1h_volinter.json   # 1H VolInter (10特徴・ボラ相互作用線形Ridge)
+        └── weights_1m_19f.json        # 1M 19f保持確率 (19特徴・L2ロジスティック回帰)
 ```
 
 * ソースコードの修正・コミット・PR は **常に本リポジトリ側 (`mql5/MQL5/...`)** で行います。
