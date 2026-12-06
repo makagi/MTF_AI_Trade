@@ -1,0 +1,40 @@
+issue: 184
+related_issues: [171, 173, 175, 181]
+experiment_id: "CS-07"
+verdict: "REFUTED AS WF PREDICTOR / SUPPORTED MARKET PHYSICS (HORIZON SPLIT & DROPOUT CLIFF REGIME)"
+title: "CS-07: Post-Squeeze Wave-1 Pullback (BB_lower/upper Tap) & 4-Factor Macro Launch Context (A: ML-BB, B: AFS/Stoch_d, C: Respiration, D: Ultra-Long SMA Drop-Out Cliff)"
+created_at: "2026-12-06"
+symbol: "BTCUSD"
+timeframes: ["1h", "4h"]
+dataset_partition: "SPEC-EVAL-001 v1.0.0 6-Block Purged WF Development Universe (2020-01-01 to 2026-03-31, N_1h=54767, N_4h=13692, purge>=336h)"
+holdout_partition: "Final Holdout (>= 2026-04-01), strictly sealed & untouched"
+
+hypotheses:
+  - id: "K-130_SQUEEZE_WAVE2_FLOOR_TAP_WF_REFUTATION"
+    name: "K-130: Post-Squeeze Short BB_lower/upper Tap State Machine Fails as Standalone Purged WF Launch Predictor"
+    status: "Refuted WF Signal / Constrained Episode Definition"
+    description: "Across N=660 causal dual-symmetric episodes (S0 super-squeeze -> S1 1H k=13 expansion -> S2 1H BB(13/21) opposite band tap, n=657 complete 14d), waiting for a deep -1.8/-2.0 sigma BB_lower/upper slap degrades 14d mean return vs immediate S1 (-0.627 vs -0.053 ATR All; +0.638 vs +1.344 Long; -1.882 vs -1.507 Short; FP4 48.85% vs 51.08%) and S3 fast-mean reignition recovers only partially (-0.175 ATR). Under strictly Purged Expanding WF (purge=336h, n_oos=460), all 4 factor groups and the 21f unified model fail to generalize OOS (AUROC: A=0.4677, B=0.5103, C=0.5104, D=0.4892, Unified=0.4939; Brier Skill -0.66% to -1.87%) due to cross-era sign inversions across B1..B6."
+
+  - id: "K-131_ULTRALONG_DROPOUT_CLIFF_AND_HORIZON_SPLIT"
+    name: "K-131: Ultra-Long SMA Drop-Out Cliff Measures Macro Turbulence Hangover vs Calm Launch, and ML BB_lower Tap Exhibits 7d Bounce vs 14d Fade Split"
+    status: "Supported Market Physics (In-Sample Structural Diagnostics)"
+    description: "Factor diagnostics expose two clear non-obvious market behaviors: (1) Contrary to naive crash-cliff release intuition, S2 episodes occurring while huge 1.0+ ATR cliffs remain inside 1H SMA(144..987) windows (D2>=1, n=407) suffer higher MAE (11.25..14.05 ATR) and negative 14d drift (-1.568 ATR, MFE/MAE 0.745x, FP4 46.93%) than already-settled quiet backgrounds (D2=0, n=250, +0.903 ATR, MFE/MAE 1.248x, FP4 52.03%; D2 IC_ratio=-0.1113), whereas D3_ul_margin_mean (price above upcoming dropouts) carries positive long follow-through (IC_14d Long +0.1059, tercile +3.360 ATR). (2) Simultaneous medium/long BB_lower tap (A2>=1, n=88) generates a +0.846 ATR 7d bounce (IC_7d=+0.0971 vs No_Hit -0.355 ATR) that fades to -1.459 ATR by 14d."
+
+open_challenges:
+  - "Tapping -1.8/-2.0 sigma on 1H BB(13/21) after S1 often represents breakout failure rather than a shallow wave-2 pullback; future work should test shallow midline/0.5-sigma hold vs deep tap."
+  - "All 4 factor families experience severe era sign-flips (B3/B4/B5/B6), preventing static-sign online LogReg/Ridge from generalizing OOS."
+  - "CS-07 is a pure situational-awareness episode & factor study; MOR does not apply directly until promoted to a complete execution rule."
+
+parameters:
+  holdout_start_sealed: "2026-04-01"
+  s0_sq_pct_scales: [34, 55, 89]
+  s0_sq_pct_threshold: 0.30
+  s1_exp_scale: 13
+  s1_mom6_atr_min: 0.75
+  s2_tap_scales_sigma:
+    - [21, 1.8]
+    - [13, 2.0]
+  s2_window_hours: [4, 72]
+  cooldown_hours: 48
+  ultralong_sma_windows: [144, 233, 377, 610, 987]
+  wf_purge_hours: 336
