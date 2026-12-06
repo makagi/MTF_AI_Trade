@@ -1,0 +1,30 @@
+issue: 186
+experiment_id: CS-08
+title: Scale-Free Pyramid Generalization of MOR-181-H1..H3 & Shallow Wave-2 Continuum Integration
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  dev_universe: 2020-01-01..2026-03-31
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+scale_free_architecture:
+  scales_1h_pyramid: [5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597]
+  scales_cliff_1h: [55, 89, 144, 233, 377, 610, 987, 1597]
+  scales_4h_swing_anchor: [8, 13, 21]
+  scales_1d_pyramid: [3, 5, 8, 13, 21, 34, 55, 89, 144]
+knowledge_ids_reserved_elsewhere:
+  - K-130 (open PR #185 / Issue #184)
+  - K-131 (open PR #185 / Issue #184)
+knowledge_ids:
+  - K-132
+  - K-133
