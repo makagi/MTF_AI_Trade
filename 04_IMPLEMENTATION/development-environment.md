@@ -1,11 +1,11 @@
 # MTFシステムトレード Development Environment
 
 **Doc ID:** DEV-ENV-001  
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 **Status:** Accepted  
 **Owner:** @makagi  
-**Last Updated:** 2026-10-12  
-**Related Issues:** [#4](https://github.com/makagi/MTF_AI_Trade/issues/4), [#13](https://github.com/makagi/MTF_AI_Trade/issues/13), [#14](https://github.com/makagi/MTF_AI_Trade/issues/14)  
+**Last Updated:** 2026-12-06  
+**Related Issues:** [#4](https://github.com/makagi/MTF_AI_Trade/issues/4), [#13](https://github.com/makagi/MTF_AI_Trade/issues/13), [#14](https://github.com/makagi/MTF_AI_Trade/issues/14), [#179](https://github.com/makagi/MTF_AI_Trade/issues/179)  
 **Related Docs:** [02_SPECIFICATIONS/evaluation.md](../02_SPECIFICATIONS/evaluation.md), [development-workflow.md](development-workflow.md), [agent-rules.md](agent-rules.md), [03_KNOWLEDGE/README.md](../03_KNOWLEDGE/README.md)  
 
 ---
@@ -34,6 +34,9 @@ MTF_AI_Trade/
 ├── 05_OPERATIONS/              # バックテスト定例運用、実運用規約
 ├── 90_LEGACY/                  # 過去資産アーカイブ（Read-only）
 ├── 99_HISTORY/                 # 意思決定ログ（ADR）、履歴
+├── mql5/                       # MT5 (MQL5) ソース実体・MT5接続スクリプト (Junction/SymLink先)
+│   ├── MQL5/                   # Include / Indicators / Experts / Scripts / Files 配下の MTF_AI_Trade/
+│   └── scripts/                # link_mt5.ps1 (MT5 Terminal Data\MQL5\ へのリンク管理)
 ├── src/                        # 共通Pythonソースコード（config, data_loader, evaluation等）
 ├── tools/                      # 運用支援CLIツール（kb.py等）
 ├── pyproject.toml              # プロジェクトメタデータおよび依存関係定義
@@ -91,6 +94,12 @@ MTF_AI_Trade/
   ```powershell
   uv run python tools/agent_eval.py check 03_KNOWLEDGE/experiments/<issue_no>-<slug>
   ```
+* **MT5 (`MQL5`) ワークスペース接続状態確認 / リンク接続**:
+  ```powershell
+  .\mql5\scripts\link_mt5.ps1 -Action Status
+  .\mql5\scripts\link_mt5.ps1 -Action Link
+  ```
+  詳細は [mql5/README.md](../mql5/README.md) および外部エージェント向け仕様 [prompts/mt5-agent-handoff-spec.md](prompts/mt5-agent-handoff-spec.md) を参照。
 
 ---
 
@@ -123,4 +132,5 @@ MTF_AI_Trade/
 | 2026-10-10 | 0.1.0 | 初版作成（開発環境再構築・uv/pyproject.toml/データアクセス規約） | @makagi / [#21](https://github.com/makagi/MTF_AI_Trade/pull/21) |
 | 2026-10-12 | 0.2.0 | エージェント規約・3層協調体制とのパス整合 | @makagi / [#22](https://github.com/makagi/MTF_AI_Trade/pull/22) |
 | 2026-10-13 | 0.2.0 | 書式・メタデータ統一、データ期間記述（SPEC-EVAL-001 準拠）最新化 | @makagi / [#31](https://github.com/makagi/MTF_AI_Trade/pull/31) |
+| 2026-12-06 | 0.3.0 | MT5 (`MQL5`) ワークスペース階層 `mql5/`・リンク管理 `link_mt5.ps1`・外部エージェント指示書 `mt5-agent-handoff-spec.md` を追加 | @makagi / [#179](https://github.com/makagi/MTF_AI_Trade/issues/179) |
 
