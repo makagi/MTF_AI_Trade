@@ -1,14 +1,14 @@
 ﻿//+------------------------------------------------------------------+
 //|                                 MTF_SA_ReversalTrail_Overlay.mq5 |
 //|     Main Chart Overlay: 4H N55 L_swing/L_sma + Dynamic Trail     |
-//|     + 1H HAR-RV Safe Box + HUD (BTCUSD / BTCUSDs, M1/H1/H4)      |
+//|     + 1H HAR-RV Safe Box + 4H/1H/1D SA HUD (BTCUSD / BTCUSDs)    |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "1.00"
+#property version   "2.00"
 #property description "4H N55 L_swing(実線)/L_sma(破線)と確認抜け(dc ATR)・非張り付き動的トレール線(緑=離陸/灰=張付)を表示。"
-#property description "1H HAR-RV安全レンジ箱(上下バンド)と右上HUDで4H傾き・L_swing距離・1H h1_vol_zナイフ警戒(>0.5赤)を監視。"
-#property description "タッチ発生時は戻り幅改善(ATR)・離陸幅・pre_fill_impulse・押し戻し時間(分)・任意重みスコアを要約表示。"
-#property description "厳密因果(確定HTF足のみ参照・非リペイント)・対数空間計算。BTCUSD/BTCUSDs・M1/H1/H4全対応。"
+#property description "4H Global_4H_FS5スコア(SA整合)・1H Blend(VolInter+4H)・1Dコア(CS6_P3: A3/E3/S1+HAR-RV重み)をHUD統合。"
+#property description "1H HAR-RV安全レンジ箱・h1_vol_zナイフ警戒(>0.5赤)・タッチ時1M 19f保持確率と改善幅ATRを要約表示。"
+#property description "厳密因果(確定HTF足のみ参照・非リペイント)・対数空間計算。重みJSON未配置時は幾何モードへ自動フォールバック。"
 #property indicator_chart_window
 #property indicator_buffers 9
 #property indicator_plots   9
@@ -77,23 +77,29 @@
 #include <MTF_AI_Trade/Core/SymbolUtils.mqh>
 #include <MTF_AI_Trade/Core/CausalSync.mqh>
 #include <MTF_AI_Trade/Features/LogAtrAndHarRv.mqh>
+#include <MTF_AI_Trade/Features/MtfBbField.mqh>
 #include <MTF_AI_Trade/Features/DropoutAndSwingLevels.mqh>
 #include <MTF_AI_Trade/Features/Micro1mTiming.mqh>
 #include <MTF_AI_Trade/Execution/TrailRetraceState.mqh>
+#include <MTF_AI_Trade/Execution/DailyCoreSignals.mqh>
 #include <MTF_AI_Trade/Models/LinearScoreLoader.mqh>
+#include <MTF_AI_Trade/Models/FourLayerScorer.mqh>
 
-input int    InpBrokerUtcOffsetHours = 0;      // Broker Server Time - UTC (hours)
-input double InpDeltaConfAtr         = 0.75;   // Confirmation Distance (4H ATR units)
-input double InpDTrailAtr            = 0.50;   // Dynamic Trail Pullback (4H ATR units)
-input int    InpConfirmWindowHours   = 24;     // Confirm Scan Window (hours)
-input int    InpRetraceWindowHours   = 24;     // Retrace Wait Window (hours)
-input double InpKnifeBrakeVolZ       = 0.50;   // 1H vol_z Knife Brake Threshold
-input bool   InpShowHarRvBox         = true;   // Show 1H HAR-RV Safe Box
-input double InpHarRvQMult           = 3.50;   // Safe Box Conformal ATR Multiplier
-input bool   InpShowHud              = true;   // Show Top-Right HUD
-input int    InpMaxBarsToProcess     = 15000;  // Max Chart Bars to Process
-input string InpWeights4HFile        = "";     // Optional 4H Model Weights (Files/MTF_AI_Trade/)
-input string InpWeights1MFile        = "";     // Optional 1M Model Weights (Files/MTF_AI_Trade/)
+input int    InpBrokerUtcOffsetHours = 0;                       // Broker Server Time - UTC (hours)
+input double InpDeltaConfAtr         = 0.75;                    // Confirmation Distance (4H ATR units)
+input double InpDTrailAtr            = 0.50;                    // Dynamic Trail Pullback (4H ATR units)
+input int    InpConfirmWindowHours   = 24;                      // Confirm Scan Window (hours)
+input int    InpRetraceWindowHours   = 24;                      // Retrace Wait Window (hours)
+input double InpKnifeBrakeVolZ       = 0.50;                    // 1H vol_z Knife Brake Threshold
+input bool   InpShowHarRvBox         = true;                    // Show 1H HAR-RV Safe Box
+input double InpHarRvQMult           = 3.50;                    // Safe Box Conformal ATR Multiplier
+input bool   InpRequire4HSaAlign     = false;                   // Filter 4H Candidates by FS5 SA Alignment
+input bool   InpShowHud              = true;                    // Show Top-Right HUD
+input bool   InpShow1DContextHud     = true;                    // Show 1D CS6_P3 Core Status in HUD
+input int    InpMaxBarsToProcess     = 15000;                   // Max Chart Bars to Process
+input string InpWeights4HFile        = "weights_4h_fs5.json";   // 4H FS5 Weights (Files/MTF_AI_Trade/)
+input string InpWeights1HFile        = "weights_1h_volinter.json"; // 1H VolInter Weights (Files/MTF_AI_Trade/)
+input string InpWeights1MFile        = "weights_1m_19f.json";   // 1M 19f HoldProb Weights (Files/MTF_AI_Trade/)
 
 #define MTFSA_OVL_PREFIX "MTFSA_OVL_"
 
@@ -111,13 +117,21 @@ double BufTouchMark[];
 //--- Cached HTF data
 MqlRates          g_h4_rates[];
 SReversalLevels4H g_h4_levels[];
+CMtfBbFieldEngine g_h4_pyr;
+double            g_h4_sa_score[];
 datetime          g_last_h4_bar_time = 0;
 
 MqlRates          g_h1_rates[];
 double            g_h1_vol_z[];
 double            g_h1_atr20[];
 double            g_h1_atr14[];
+double            g_h1_d_drop55[];
+CMtfBbFieldEngine g_h1_pyr;
 datetime          g_last_h1_bar_time = 0;
+
+MqlRates          g_d1_rates[];
+SDailyCoreState   g_d1_core[];
+datetime          g_last_d1_bar_time = 0;
 
 //--- Confirmed M1 trail state & snapshot for non-repainting updates
 CTrailRetraceMachine g_machine;
@@ -130,8 +144,9 @@ STrailRetraceState   g_last_touch_state;
 SMicro1mFeatures     g_last_touch_micro;
 double               g_last_touch_score = EMPTY_VALUE;
 
-//--- Optional linear models
+//--- Linear / Logistic models
 CLinearScoreModel    g_model_4h;
+CLinearScoreModel    g_model_1h;
 CLinearScoreModel    g_model_1m;
 
 //+------------------------------------------------------------------+
@@ -161,33 +176,38 @@ void SetHudLine(const int row, const string text, const color clr)
 
 void RefreshHtfCaches(const datetime min_start_time, const datetime max_time)
   {
-   datetime h4_start = (datetime)((long)min_start_time - 90L * 14400L);
+   datetime h4_start = (datetime)((long)min_start_time - 320L * 14400L);
    int h4_avail = Bars(_Symbol, PERIOD_H4);
    datetime latest_h4 = (h4_avail > 0) ? iTime(_Symbol, PERIOD_H4, 0) : 0;
    if(ArraySize(g_h4_rates) == 0 || latest_h4 != g_last_h4_bar_time)
      {
       MqlRates tmp4[];
       int copied4 = CopyRatesChronologicalRange(_Symbol, PERIOD_H4, h4_start, max_time, tmp4);
-      if(copied4 <= 0)
-         copied4 = CopyRatesChronological(_Symbol, PERIOD_H4, 0, 600, tmp4);
+      if(copied4 <= 0 && h4_avail > 0)
+         copied4 = CopyRatesChronological(_Symbol, PERIOD_H4, 0, MathMin(600, h4_avail), tmp4);
       if(copied4 > 0)
         {
          ArrayCopy(g_h4_rates, tmp4);
          ArraySetAsSeries(g_h4_rates, false);
          Compute4HLevelsSeries(g_h4_rates, g_h4_levels, 55, 13, 21, 20);
+         g_h4_pyr.Compute(g_h4_rates, 20, 2.0, false, 144);
+         ArrayResize(g_h4_sa_score, copied4);
+         ArraySetAsSeries(g_h4_sa_score, false);
+         for(int i = 0; i < copied4; i++)
+            g_h4_sa_score[i] = Compute4HSaScore(g_model_4h, g_h4_pyr, g_h4_levels[i], i);
          g_last_h4_bar_time = g_h4_rates[copied4 - 1].time;
         }
      }
 
-   datetime h1_start = (datetime)((long)min_start_time - 900L * 3600L);
+   datetime h1_start = (datetime)((long)min_start_time - 1050L * 3600L);
    int h1_avail = Bars(_Symbol, PERIOD_H1);
    datetime latest_h1 = (h1_avail > 0) ? iTime(_Symbol, PERIOD_H1, 0) : 0;
    if(ArraySize(g_h1_rates) == 0 || latest_h1 != g_last_h1_bar_time)
      {
       MqlRates tmp1[];
       int copied1 = CopyRatesChronologicalRange(_Symbol, PERIOD_H1, h1_start, max_time, tmp1);
-      if(copied1 <= 0)
-         copied1 = CopyRatesChronological(_Symbol, PERIOD_H1, 0, 1500, tmp1);
+      if(copied1 <= 0 && h1_avail > 0)
+         copied1 = CopyRatesChronological(_Symbol, PERIOD_H1, 0, MathMin(1500, h1_avail), tmp1);
       if(copied1 > 0)
         {
          ArrayCopy(g_h1_rates, tmp1);
@@ -196,7 +216,31 @@ void RefreshHtfCaches(const datetime min_start_time, const datetime max_time)
          CalcLogAtrSeries(g_h1_rates, 20, g_h1_atr20);
          double rv1[], rv5[], rv21[], pk5[];
          CalcHarRvSeries(g_h1_rates, rv1, rv5, rv21, pk5, g_h1_atr14);
+         g_h1_pyr.Compute(g_h1_rates, 20, 2.0, false, 144);
+         double lc1[], tmp_ld1[];
+         ArrayResize(lc1, copied1);
+         for(int i = 0; i < copied1; i++)
+            lc1[i] = MtfSafeLog(g_h1_rates[i].close);
+         ComputeDropoutLevelSeries(lc1, 55, tmp_ld1, g_h1_d_drop55);
          g_last_h1_bar_time = g_h1_rates[copied1 - 1].time;
+        }
+     }
+
+   datetime d1_start = (datetime)((long)min_start_time - 320L * 86400L);
+   int d1_avail = Bars(_Symbol, PERIOD_D1);
+   datetime latest_d1 = (d1_avail > 0) ? iTime(_Symbol, PERIOD_D1, 0) : 0;
+   if(ArraySize(g_d1_rates) == 0 || latest_d1 != g_last_d1_bar_time)
+     {
+      MqlRates tmpd[];
+      int copied_d = CopyRatesChronologicalRange(_Symbol, PERIOD_D1, d1_start, max_time, tmpd);
+      if(copied_d <= 0 && d1_avail > 0)
+         copied_d = CopyRatesChronological(_Symbol, PERIOD_D1, 0, MathMin(400, d1_avail), tmpd);
+      if(copied_d > 0)
+        {
+         ArrayCopy(g_d1_rates, tmpd);
+         ArraySetAsSeries(g_d1_rates, false);
+         ComputeDailyCoreSeries(g_d1_rates, g_d1_core);
+         g_last_d1_bar_time = g_d1_rates[copied_d - 1].time;
         }
      }
   }
@@ -262,6 +306,13 @@ void MaybeStartCandidateFrom4H(CTrailRetraceMachine &machine,
    if(!lv.valid || lv.cand_dir == 0 || !MtfIsValid(lv.active_l_swing) || !MtfIsValid(lv.atr20))
       return;
 
+   if(InpRequire4HSaAlign)
+     {
+      double sa4 = (h4_idx < ArraySize(g_h4_sa_score)) ? g_h4_sa_score[h4_idx] : EMPTY_VALUE;
+      if(!MtfIsValid(sa4) || ((double)lv.cand_dir * sa4 <= 0.0))
+         return;
+     }
+
    ENUM_TRAIL_PHASE ph = machine.Phase();
    if(ph == TRAIL_TRAILING)
       return;
@@ -269,11 +320,29 @@ void MaybeStartCandidateFrom4H(CTrailRetraceMachine &machine,
    machine.StartCandidate(lv.cand_dir, lv.time, watch_start_time, lv.active_l_swing, lv.atr20);
   }
 
+void ScoreLatestTouch(const datetime touch_time, const STrailRetraceState &st)
+  {
+   g_last_touch_score = EMPTY_VALUE;
+   if(!g_last_touch_micro.valid || st.phase != TRAIL_TOUCHED)
+      return;
+   int h4_idx = FindLastClosedBarIndex(g_h4_rates, PERIOD_H4, touch_time);
+   int h1_idx = FindLastClosedBarIndex(g_h1_rates, PERIOD_H1, touch_time);
+   if(h4_idx < 0 || h4_idx >= ArraySize(g_h4_levels))
+      return;
+   double h4_sa = (h4_idx < ArraySize(g_h4_sa_score)) ? g_h4_sa_score[h4_idx] : EMPTY_VALUE;
+   double h1_vz = (h1_idx >= 0 && h1_idx < ArraySize(g_h1_vol_z)) ? g_h1_vol_z[h1_idx] : EMPTY_VALUE;
+   g_last_touch_score = Compute1MHoldProb(g_model_1m, g_last_touch_micro, st.dir,
+                                          h4_sa, g_h4_pyr, g_h4_levels[h4_idx], h4_idx, h1_vz);
+  }
+
 void RunBackgroundM1TrailSync(const datetime latest_time, STrailRetraceState &out_state)
   {
    ResetTrailRetraceState(out_state);
+   int m1_avail = Bars(_Symbol, PERIOD_M1);
+   if(m1_avail <= 1)
+      return;
    MqlRates m1_rates[];
-   int n1 = CopyRatesChronological(_Symbol, PERIOD_M1, 0, 4320, m1_rates);
+   int n1 = CopyRatesChronological(_Symbol, PERIOD_M1, 0, MathMin(4320, m1_avail), m1_rates);
    if(n1 <= 1)
       return;
 
@@ -298,27 +367,41 @@ void RunBackgroundM1TrailSync(const datetime latest_time, STrailRetraceState &ou
         {
          g_last_touch_state = tmp.GetState();
          ComputeMicro1mFeatures(m1_rates, i, g_last_touch_state, g_last_touch_micro);
+         ScoreLatestTouch(m1_rates[i].time, g_last_touch_state);
         }
      }
    out_state = tmp.PeekFormingM1Bar(m1_rates[n1 - 1]);
+  }
+
+string _DirBadge(const int pos)
+  {
+   if(pos > 0) return "L";
+   if(pos < 0) return "S";
+   return "-";
   }
 
 void UpdateHud(const datetime cur_time,
                const double cur_close,
                const int h4_idx,
                const int h1_idx,
+               const int d1_idx,
                const STrailRetraceState &st)
   {
    if(!InpShowHud)
       return;
 
+   int n_models = (g_model_4h.IsLoaded() ? 1 : 0) + (g_model_1h.IsLoaded() ? 1 : 0) + (g_model_1m.IsLoaded() ? 1 : 0);
+   string mdl_tag = StringFormat("Mdl:%d/3", n_models);
+
    datetime utc_now = MtfBrokerToUtc(cur_time, InpBrokerUtcOffsetHours);
-   string line0 = StringFormat("%s / %s | UTC %s",
+   string line0 = StringFormat("%s / %s | UTC %s | %s",
                                MtfFormatSymbolLabel(_Symbol),
                                MtfTimeframeToString((ENUM_TIMEFRAMES)_Period),
-                               MtfFormatUtcIso(utc_now));
+                               MtfFormatUtcIso(utc_now),
+                               mdl_tag);
    SetHudLine(0, line0, clrWhite);
 
+   double h4_sa = (h4_idx >= 0 && h4_idx < ArraySize(g_h4_sa_score)) ? g_h4_sa_score[h4_idx] : EMPTY_VALUE;
    string line1 = "4H SA: syncing...";
    color  clr1  = clrSilver;
    if(h4_idx >= 0 && h4_idx < ArraySize(g_h4_levels) && g_h4_levels[h4_idx].valid)
@@ -329,66 +412,102 @@ void UpdateHud(const datetime cur_time,
                         ? (lc_now - lv.active_l_swing) / MathMax(lv.atr20, MTF_EPS)
                         : EMPTY_VALUE;
       string dir_str = (lv.cand_dir > 0) ? "LONG_SW" : (lv.cand_dir < 0 ? "SHORT_SW" : "FLAT");
-      string dist_s  = MtfIsValid(dist_atr) ? StringFormat("%+.2f ATR", dist_atr) : "n/a";
-      line1 = StringFormat("4H N55 %s | slope %+.3f | dist %s | %s",
-                           dir_str, lv.pers_sma_chg_norm, dist_s, g_model_4h.ModeLabel());
-      clr1 = (lv.cand_dir > 0) ? clrLimeGreen : (lv.cand_dir < 0 ? clrTomato : clrSilver);
+      string dist_s  = MtfIsValid(dist_atr) ? StringFormat("%+.2f", dist_atr) : "n/a";
+      string sa_s    = MtfIsValid(h4_sa) ? StringFormat("%+.4f", h4_sa) : "n/a";
+      string sa_tag  = "NEUT";
+      if(lv.cand_dir != 0 && MtfIsValid(h4_sa))
+         sa_tag = ((double)lv.cand_dir * h4_sa > 0.0) ? "SA_ALIGNED" : "SA_OPPOSED";
+      line1 = StringFormat("4H N55 %s | FS5=%s [%s] | dist %s ATR",
+                           dir_str, sa_s, sa_tag, dist_s);
+      if(sa_tag == "SA_OPPOSED")
+         clr1 = clrDarkOrange;
+      else
+         clr1 = (lv.cand_dir > 0) ? clrLimeGreen : (lv.cand_dir < 0 ? clrTomato : clrSilver);
      }
    SetHudLine(1, line1, clr1);
 
+   double h1_blend = Compute1HBlendScore(g_model_1h, g_h1_pyr, g_h1_d_drop55, g_h1_atr20, g_h1_vol_z, h1_idx, h4_sa);
    string line2 = "1H VolZ: syncing...";
    color  clr2  = clrSilver;
    if(h1_idx >= 0 && h1_idx < ArraySize(g_h1_vol_z) && MtfIsValid(g_h1_vol_z[h1_idx]))
      {
       double vz = g_h1_vol_z[h1_idx];
       bool brake = IsKnifeBrakeActive(vz, InpKnifeBrakeVolZ);
-      string badge = brake ? StringFormat("BRAKE > %+.2f", InpKnifeBrakeVolZ) : "OK";
-      line2 = StringFormat("1H h1_vol_z=%+.2f [%s] | HAR-RV x%.2f", vz, badge, InpHarRvQMult);
+      string badge = brake ? StringFormat("BRAKE >%+.2f", InpKnifeBrakeVolZ) : "OK";
+      string bl_s  = MtfIsValid(h1_blend) ? StringFormat("%+.2f", h1_blend) : "n/a";
+      line2 = StringFormat("1H vol_z=%+.2f [%s] | Blend=%s | HAR x%.2f", vz, badge, bl_s, InpHarRvQMult);
       clr2  = brake ? clrTomato : clrLimeGreen;
      }
    SetHudLine(2, line2, clr2);
 
-   string line3 = StringFormat("Trail: %s", TrailPhaseToString(st.phase));
-   color  clr3  = clrSilver;
+   int row = 3;
+   if(InpShow1DContextHud)
+     {
+      string line_d1 = "1D Core(P3): warming...";
+      color  clr_d1  = clrSilver;
+      if(d1_idx >= 0 && d1_idx < ArraySize(g_d1_core))
+        {
+         SDailyCoreState d1s = g_d1_core[d1_idx];
+         int r3_dir = 0;
+         if(h4_idx >= 0 && h4_idx < ArraySize(g_h4_levels) && g_h4_levels[h4_idx].valid &&
+            MtfIsValid(h4_sa) && ((double)g_h4_levels[h4_idx].cand_dir * h4_sa > 0.0) &&
+            (st.phase == TRAIL_TRAILING || st.phase == TRAIL_TOUCHED))
+            r3_dir = st.dir;
+         double p3_tgt = CalcCs6P3TargetExposure(d1s, r3_dir);
+         line_d1 = StringFormat("1D Core(P3): A3=%s E3=%s S1=%s | w_HAR=%.2f | Exp=%+.2f",
+                                _DirBadge(d1s.pos_a3),
+                                _DirBadge(d1s.pos_e3),
+                                d1s.s1_shield_active ? "SHIELD" : "OPEN",
+                                d1s.w_har_1d,
+                                p3_tgt);
+         clr_d1 = d1s.s1_shield_active ? clrGold : (p3_tgt > 0.0 ? clrLimeGreen : (p3_tgt < 0.0 ? clrTomato : clrSilver));
+        }
+      SetHudLine(row, line_d1, clr_d1);
+      row++;
+     }
+
+   string line_tr = StringFormat("Trail: %s", TrailPhaseToString(st.phase));
+   color  clr_tr  = clrSilver;
    if(st.phase == TRAIL_WATCHING_CONFIRM)
      {
-      line3 = StringFormat("Trail: CONFIRM (%s dc=%.2f) [%dm]",
-                           st.dir > 0 ? "L" : "S", st.delta_conf, st.bars_in_confirm);
-      clr3 = clrDarkOrange;
+      line_tr = StringFormat("Trail: CONFIRM (%s dc=%.2f) [%dm]",
+                             st.dir > 0 ? "L" : "S", st.delta_conf, st.bars_in_confirm);
+      clr_tr = clrDarkOrange;
      }
    else if(st.phase == TRAIL_TRAILING)
      {
       double lift = (MtfIsValid(st.l_ent) && MtfIsValid(st.l_rev) && MtfIsValid(st.atr_4h))
                     ? (double)st.dir * (st.l_ent - st.l_rev) / MathMax(st.atr_4h, MTF_EPS)
                     : 0.0;
-      line3 = StringFormat("Trail: TRAILING (%s %+.2f ATR) [%dm]",
-                           st.is_unpinned ? "UNPINNED" : "PINNED", lift, st.bars_in_retrace);
-      clr3 = st.is_unpinned ? clrLimeGreen : clrSilver;
+      line_tr = StringFormat("Trail: TRAILING (%s %+.2f ATR) [%dm]",
+                             st.is_unpinned ? "UNPINNED" : "PINNED", lift, st.bars_in_retrace);
+      clr_tr = st.is_unpinned ? clrLimeGreen : clrSilver;
      }
    else if(st.phase == TRAIL_TOUCHED)
      {
-      line3 = StringFormat("Trail: TOUCHED (%s Imp %+.2f ATR | Lift %+.2f)",
-                           st.is_unpinned ? "UNPIN" : "PIN",
-                           MtfIsValid(st.entry_improv_atr) ? st.entry_improv_atr : 0.0,
-                           MtfIsValid(st.trail_lift_atr) ? st.trail_lift_atr : 0.0);
-      clr3 = clrLime;
+      line_tr = StringFormat("Trail: TOUCHED (%s Imp %+.2f ATR | Lift %+.2f)",
+                             st.is_unpinned ? "UNPIN" : "PIN",
+                             MtfIsValid(st.entry_improv_atr) ? st.entry_improv_atr : 0.0,
+                             MtfIsValid(st.trail_lift_atr) ? st.trail_lift_atr : 0.0);
+      clr_tr = clrLime;
      }
-   SetHudLine(3, line3, clr3);
+   SetHudLine(row, line_tr, clr_tr);
+   row++;
 
    if(g_last_touch_state.phase == TRAIL_TOUCHED)
      {
       string imp_s = MtfIsValid(g_last_touch_micro.pre_fill_impulse)
                      ? StringFormat("%.2f", g_last_touch_micro.pre_fill_impulse) : "n/a";
       string sc_s  = MtfIsValid(g_last_touch_score)
-                     ? StringFormat(" | p=%.3f", g_last_touch_score) : "";
-      string line4 = StringFormat("LastTouch: imp=%s ATR | pb=%dm%s",
-                                  imp_s, g_last_touch_state.pullback_mins, sc_s);
-      SetHudLine(4, line4, clrAqua);
+                     ? StringFormat(" | p19f=%.3f", g_last_touch_score) : "";
+      string line_lt = StringFormat("LastTouch: imp=%s ATR | pb=%dm%s",
+                                    imp_s, g_last_touch_state.pullback_mins, sc_s);
+      SetHudLine(row, line_lt, clrAqua);
+      row++;
      }
-   else
-     {
-      ObjectDelete(0, MTFSA_OVL_PREFIX + "HUD_04");
-     }
+
+   for(int extra = row; extra <= 7; extra++)
+      ObjectDelete(0, MTFSA_OVL_PREFIX + StringFormat("HUD_%02d", extra));
   }
 
 //+------------------------------------------------------------------+
@@ -427,6 +546,7 @@ int OnInit()
    ResetMicro1mFeatures(g_last_touch_micro);
 
    g_model_4h.LoadFromFile(InpWeights4HFile);
+   g_model_1h.LoadFromFile(InpWeights1HFile);
    g_model_1m.LoadFromFile(InpWeights1MFile);
 
    IndicatorSetString(INDICATOR_SHORTNAME,
@@ -464,10 +584,13 @@ int OnCalculate(const int rates_total,
 
    datetime prev_h4_ts = g_last_h4_bar_time;
    datetime prev_h1_ts = g_last_h1_bar_time;
+   datetime prev_d1_ts = g_last_d1_bar_time;
    RefreshHtfCaches(time[calc_start], time[rates_total - 1]);
 
    bool full_rebuild = (prev_calculated == 0 || prev_calculated > rates_total ||
-                        g_last_h4_bar_time != prev_h4_ts || g_last_h1_bar_time != prev_h1_ts);
+                        g_last_h4_bar_time != prev_h4_ts ||
+                        g_last_h1_bar_time != prev_h1_ts ||
+                        g_last_d1_bar_time != prev_d1_ts);
 
    if(_Period == PERIOD_M1)
      {
@@ -489,6 +612,7 @@ int OnCalculate(const int rates_total,
          g_machine.Reset();
          g_snapshot_h4_idx        = -1;
          g_last_confirmed_m1_time = 0;
+         g_last_touch_score       = EMPTY_VALUE;
          ResetTrailRetraceState(g_last_touch_state);
          ResetMicro1mFeatures(g_last_touch_micro);
 
@@ -528,6 +652,7 @@ int OnCalculate(const int rates_total,
                BufTouchMark[i]    = MtfSafeExp(cur_st.l_touch);
                g_last_touch_state = cur_st;
                ComputeMicro1mFeatures(m1_buf, i, cur_st, g_last_touch_micro);
+               ScoreLatestTouch(time[i], cur_st);
               }
            }
 
@@ -537,7 +662,6 @@ int OnCalculate(const int rates_total,
         }
       else
         {
-         // Step any newly closed M1 bars since last snapshot
          int start_new = MathMax(calc_start, prev_calculated - 1);
          if(time[rates_total - 2] > g_last_confirmed_m1_time)
            {
@@ -576,10 +700,14 @@ int OnCalculate(const int rates_total,
                  {
                   BufTouchMark[i]    = MtfSafeExp(cur_st.l_touch);
                   g_last_touch_state = cur_st;
+                  int m1_avail = Bars(_Symbol, PERIOD_M1);
                   MqlRates tail_m1[];
-                  int copied_tail = CopyRatesChronological(_Symbol, PERIOD_M1, 1, 250, tail_m1);
+                  int copied_tail = CopyRatesChronological(_Symbol, PERIOD_M1, 1, MathMin(250, MathMax(1, m1_avail - 1)), tail_m1);
                   if(copied_tail >= 100)
+                    {
                      ComputeMicro1mFeatures(tail_m1, copied_tail - 1, cur_st, g_last_touch_micro);
+                     ScoreLatestTouch(time[i], cur_st);
+                    }
                  }
               }
             g_confirmed_snapshot     = g_machine.GetState();
@@ -588,10 +716,10 @@ int OnCalculate(const int rates_total,
            }
         }
 
-      // Live forming bar (rates_total - 1): non-mutating peek
       int last = rates_total - 1;
       int h4_last = FindLastClosedBarIndex(g_h4_rates, PERIOD_H4, time[last]);
       int h1_last = FindLastClosedBarIndex(g_h1_rates, PERIOD_H1, time[last]);
+      int d1_last = FindLastClosedBarIndex(g_d1_rates, PERIOD_D1, time[last]);
       MqlRates forming_bar;
       forming_bar.time  = time[last];
       forming_bar.open  = open[last];
@@ -603,11 +731,10 @@ int OnCalculate(const int rates_total,
       WriteBarContextBuffers(last, h4_last, h1_last, peek_st);
       BufConfirmMark[last] = EMPTY_VALUE;
       BufTouchMark[last]   = EMPTY_VALUE;
-      UpdateHud(time[last], close[last], h4_last, h1_last, peek_st);
+      UpdateHud(time[last], close[last], h4_last, h1_last, d1_last, peek_st);
      }
    else
      {
-      // H1 / H4 / arbitrary higher timeframe chart
       int start_idx = full_rebuild ? 0 : MathMax(calc_start, prev_calculated - 1);
       if(full_rebuild)
         {
@@ -638,10 +765,11 @@ int OnCalculate(const int rates_total,
       int last    = rates_total - 1;
       int h4_last = FindLastClosedBarIndex(g_h4_rates, PERIOD_H4, time[last]);
       int h1_last = FindLastClosedBarIndex(g_h1_rates, PERIOD_H1, time[last]);
+      int d1_last = FindLastClosedBarIndex(g_d1_rates, PERIOD_D1, time[last]);
       STrailRetraceState m1_live_st;
       RunBackgroundM1TrailSync(time[last], m1_live_st);
       WriteBarContextBuffers(last, h4_last, h1_last, m1_live_st);
-      UpdateHud(time[last], close[last], h4_last, h1_last, m1_live_st);
+      UpdateHud(time[last], close[last], h4_last, h1_last, d1_last, m1_live_st);
      }
 
    return rates_total;

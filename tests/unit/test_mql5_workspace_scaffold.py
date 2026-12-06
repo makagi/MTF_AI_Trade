@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
+import math
 import subprocess
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 MQL5_ROOT = REPO_ROOT / "mql5" / "MQL5"
 LINK_SCRIPT = REPO_ROOT / "mql5" / "scripts" / "link_mt5.ps1"
+EXPORTER_SCRIPT = REPO_ROOT / "mql5" / "scripts" / "export_cs06_weights.py"
 SPEC_PATH = REPO_ROOT / "04_IMPLEMENTATION" / "prompts" / "mt5-agent-handoff-spec.md"
 GITIGNORE_PATH = REPO_ROOT / ".gitignore"
 
@@ -61,3 +64,41 @@ def test_mt5_agent_handoff_spec_contains_required_contracts():
         "MTF_SA_ReversalTrail_Overlay.mq5",
     ):
         assert required in txt, f"Missing required specification keyword: {required}"
+
+
+def test_phase4_include_files_and_exporter_exist():
+    assert EXPORTER_SCRIPT.is_file(), f"Missing weight exporter script: {EXPORTER_SCRIPT}"
+    for rel in (
+        "Include/MTF_AI_Trade/Models/LinearScoreLoader.mqh",
+        "Include/MTF_AI_Trade/Models/FourLayerScorer.mqh",
+        "Include/MTF_AI_Trade/Execution/DailyCoreSignals.mqh",
+        "Indicators/MTF_AI_Trade/MTF_SA_ReversalTrail_Overlay.mq5",
+        "Indicators/MTF_AI_Trade/MTF_SA_RegimeSubwindow.mq5",
+        "Experts/MTF_AI_Trade/MTF_SA_VisualValidator_EA.mq5",
+        "Scripts/MTF_AI_Trade/Export_Parity_CSV.mq5",
+    ):
+        fp = MQL5_ROOT / rel
+        assert fp.is_file(), f"Missing MQL5 Phase 4 module: {fp}"
+
+
+def test_phase4_weight_json_schemas_and_holdout_seal():
+    files_dir = MQL5_ROOT / "Files" / "MTF_AI_Trade"
+    specs = (
+        ("weights_4h_fs5.json", "MODEL_LINEAR_ODD", 5),
+        ("weights_1h_volinter.json", "MODEL_LINEAR_ODD", 10),
+        ("weights_1m_19f.json", "MODEL_LOGREG", 19),
+    )
+    for fname, expected_type, expected_dim in specs:
+        fp = files_dir / fname
+        assert fp.is_file(), f"Missing exported weight JSON: {fp}"
+        payload = json.loads(fp.read_text(encoding="utf-8"))
+        assert payload["model_type"] == expected_type
+        assert payload["holdout_sealed_after"] == "2026-04-01"
+        assert payload["train_end_utc"] < "2026-04-01"
+        assert isinstance(payload["intercept"], (int, float)) and math.isfinite(payload["intercept"])
+        for arr_key in ("features", "mu", "scale", "w"):
+            assert len(payload[arr_key]) == expected_dim, f"{fname}:{arr_key} length mismatch"
+        for arr_key in ("mu", "scale", "w"):
+            assert all(math.isfinite(float(v)) for v in payload[arr_key]), f"{fname}:{arr_key} non-finite"
+        assert all(abs(float(s)) > 1e-12 for s in payload["scale"]), f"{fname}: zero scale entry"
+
