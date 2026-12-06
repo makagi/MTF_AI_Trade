@@ -47,3 +47,9 @@ desktop.ini
 
 # Scratch & Temporary
 scratch/
+
+# MT5 / MQL5 compiled & runtime artifacts
+*.ex5
+*.ex4
+mql5/MQL5/Files/MTF_AI_Trade/*.csv
+mql5/MQL5/Logs/
