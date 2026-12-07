@@ -1,0 +1,710 @@
+{
+  "issue": 184,
+  "experiment_id": "CS-07",
+  "study": "CS-07_Post_Squeeze_Wave2_Floor_Tap_and_Dropout_Cliff",
+  "spec": "SPEC-EVAL-001 v1.0.0",
+  "universe": "2020-01-01..2026-03-31",
+  "holdout_sealed_after": "2026-04-01",
+  "dataset": {
+    "symbol": "BTCUSD",
+    "n_1h": 54767,
+    "n_4h": 13692
+  },
+  "invariants": {
+    "s1_mirror_mismatch": 0,
+    "s2_mirror_mismatch": 0,
+    "factor_dual_sym_max_err": 2.333422344236169e-11,
+    "causality_shock_max_diff": 0.0
+  },
+  "n_s1_total": 653,
+  "n_s2_total": 660,
+  "n_s2_complete_14d": 657,
+  "stage_comparison": {
+    "S1_FirstExp_All": {
+      "n": 653,
+      "n_14d": 651,
+      "ret_7d_mean_atr": 0.366,
+      "ret_14d_mean_atr": -0.053,
+      "ret_14d_med_atr": -0.825,
+      "mfe_14d_med": 9.829,
+      "mae_14d_med": 10.769,
+      "mfe_mae_14d": 0.913,
+      "fp4_win_pct": 51.08
+    },
+    "S1_FirstExp_Long": {
+      "n": 332,
+      "n_14d": 332,
+      "ret_7d_mean_atr": 1.184,
+      "ret_14d_mean_atr": 1.344,
+      "ret_14d_med_atr": 0.112,
+      "mfe_14d_med": 9.829,
+      "mae_14d_med": 10.391,
+      "mfe_mae_14d": 0.946,
+      "fp4_win_pct": 50.6
+    },
+    "S1_FirstExp_Short": {
+      "n": 321,
+      "n_14d": 319,
+      "ret_7d_mean_atr": -0.48,
+      "ret_14d_mean_atr": -1.507,
+      "ret_14d_med_atr": -1.501,
+      "mfe_14d_med": 9.889,
+      "mae_14d_med": 11.022,
+      "mfe_mae_14d": 0.897,
+      "fp4_win_pct": 51.57
+    },
+    "S2_FloorTap_All": {
+      "n": 660,
+      "n_14d": 657,
+      "ret_7d_mean_atr": -0.199,
+      "ret_14d_mean_atr": -0.627,
+      "ret_14d_med_atr": -0.596,
+      "mfe_14d_med": 8.492,
+      "mae_14d_med": 9.183,
+      "mfe_mae_14d": 0.925,
+      "fp4_win_pct": 48.85
+    },
+    "S2_FloorTap_Long": {
+      "n": 328,
+      "n_14d": 327,
+      "ret_7d_mean_atr": 0.492,
+      "ret_14d_mean_atr": 0.638,
+      "ret_14d_med_atr": 0.056,
+      "mfe_14d_med": 8.889,
+      "mae_14d_med": 8.968,
+      "mfe_mae_14d": 0.991,
+      "fp4_win_pct": 45.87
+    },
+    "S2_FloorTap_Short": {
+      "n": 332,
+      "n_14d": 330,
+      "ret_7d_mean_atr": -0.882,
+      "ret_14d_mean_atr": -1.882,
+      "ret_14d_med_atr": -1.353,
+      "mfe_14d_med": 7.847,
+      "mae_14d_med": 9.441,
+      "mfe_mae_14d": 0.831,
+      "fp4_win_pct": 51.84
+    },
+    "S3_Reignition_All": {
+      "n": 654,
+      "n_14d": 651,
+      "ret_7d_mean_atr": null,
+      "ret_14d_mean_atr": -0.175,
+      "ret_14d_med_atr": -0.31,
+      "mfe_14d_med": 8.39,
+      "mae_14d_med": 9.169,
+      "mfe_mae_14d": 0.915,
+      "fp4_win_pct": 47.07
+    },
+    "S3_Reignition_Long": {
+      "n": 327,
+      "n_14d": 326,
+      "ret_7d_mean_atr": null,
+      "ret_14d_mean_atr": 0.767,
+      "ret_14d_med_atr": 0.444,
+      "mfe_14d_med": 8.416,
+      "mae_14d_med": 9.116,
+      "mfe_mae_14d": 0.923,
+      "fp4_win_pct": 46.3
+    },
+    "S3_Reignition_Short": {
+      "n": 327,
+      "n_14d": 325,
+      "ret_7d_mean_atr": null,
+      "ret_14d_mean_atr": -1.119,
+      "ret_14d_med_atr": -1.116,
+      "mfe_14d_med": 8.363,
+      "mae_14d_med": 9.226,
+      "mfe_mae_14d": 0.906,
+      "fp4_win_pct": 47.84
+    }
+  },
+  "factor_attribution_14d": [
+    {
+      "name": "D2_ul_cliff_cnt",
+      "group": "Factor_D_UL_Cliff",
+      "label_jp": "D2: 超長期SMA崖発生窓数 (144..987)",
+      "ic_14d": -0.0858,
+      "ic_7d": -0.0696,
+      "ic_mfe_mae": -0.1113,
+      "ic_14d_long": -0.0905,
+      "ic_14d_short": -0.0851,
+      "tercile_hi_minus_lo_14d": -2.471,
+      "block_ics_14d": {
+        "B1": -0.0917,
+        "B2": -0.0826,
+        "B3": 0.0591,
+        "B4": -0.2994,
+        "B5": 0.086,
+        "B6": -0.0654
+      }
+    },
+    {
+      "name": "D4_ul_drag_release_cnt",
+      "group": "Factor_D_UL_Cliff",
+      "label_jp": "D4: 重石解除(負→正転近傍)窓数",
+      "ic_14d": -0.0648,
+      "ic_7d": -0.02,
+      "ic_mfe_mae": -0.0503,
+      "ic_14d_long": -0.0612,
+      "ic_14d_short": -0.0622,
+      "tercile_hi_minus_lo_14d": -1.672,
+      "block_ics_14d": {
+        "B1": -0.0415,
+        "B2": -0.1281,
+        "B3": -0.037,
+        "B4": -0.0885,
+        "B5": -0.1041,
+        "B6": 0.1172
+      }
+    },
+    {
+      "name": "D1_ul_cliff_max",
+      "group": "Factor_D_UL_Cliff",
+      "label_jp": "D1: 超長期SMA窓切れ目崖強度最大 (Post/Pre)",
+      "ic_14d": -0.0646,
+      "ic_7d": -0.0609,
+      "ic_mfe_mae": -0.098,
+      "ic_14d_long": -0.0578,
+      "ic_14d_short": -0.0715,
+      "tercile_hi_minus_lo_14d": -1.827,
+      "block_ics_14d": {
+        "B1": -0.0537,
+        "B2": -0.0796,
+        "B3": 0.0257,
+        "B4": -0.235,
+        "B5": 0.1266,
+        "B6": -0.151
+      }
+    },
+    {
+      "name": "D3_ul_margin_mean",
+      "group": "Factor_D_UL_Cliff",
+      "label_jp": "D3: 超長期脱落価格に対する余裕平均",
+      "ic_14d": 0.062,
+      "ic_7d": 0.0536,
+      "ic_mfe_mae": 0.0624,
+      "ic_14d_long": 0.1059,
+      "ic_14d_short": 0.0062,
+      "tercile_hi_minus_lo_14d": 3.36,
+      "block_ics_14d": {
+        "B1": 0.1023,
+        "B2": -0.1586,
+        "B3": 0.1267,
+        "B4": 0.2029,
+        "B5": -0.0373,
+        "B6": -0.0948
+      }
+    },
+    {
+      "name": "B2_h1_dafs_macro",
+      "group": "Factor_B_AFS_Stoch",
+      "label_jp": "B2: 1H マクロAFS変化率 (dAFS)",
+      "ic_14d": -0.0614,
+      "ic_7d": -0.0799,
+      "ic_mfe_mae": -0.0761,
+      "ic_14d_long": -0.0614,
+      "ic_14d_short": -0.0581,
+      "tercile_hi_minus_lo_14d": -2.15,
+      "block_ics_14d": {
+        "B1": -0.046,
+        "B2": -0.0779,
+        "B3": -0.0016,
+        "B4": -0.1257,
+        "B5": -0.17,
+        "B6": -0.0619
+      }
+    },
+    {
+      "name": "B1_h1_afs_macro",
+      "group": "Factor_B_AFS_Stoch",
+      "label_jp": "B1: 1H マクロAFS (55/89)",
+      "ic_14d": 0.0596,
+      "ic_7d": 0.0107,
+      "ic_mfe_mae": 0.0101,
+      "ic_14d_long": 0.0618,
+      "ic_14d_short": 0.0091,
+      "tercile_hi_minus_lo_14d": 5.546,
+      "block_ics_14d": {
+        "B1": 0.0434,
+        "B2": 0.0815,
+        "B3": 0.0392,
+        "B4": 0.1778,
+        "B5": -0.1935,
+        "B6": 0.1949
+      }
+    },
+    {
+      "name": "D5_ul_post_cliff_max",
+      "group": "Factor_D_UL_Cliff",
+      "label_jp": "D5: 直近通過済み脱落崖最大 (Post)",
+      "ic_14d": -0.0576,
+      "ic_7d": 0.0049,
+      "ic_mfe_mae": -0.0409,
+      "ic_14d_long": -0.0735,
+      "ic_14d_short": -0.0357,
+      "tercile_hi_minus_lo_14d": -1.575,
+      "block_ics_14d": {
+        "B1": -0.0893,
+        "B2": -0.0313,
+        "B3": 0.065,
+        "B4": -0.1652,
+        "B5": 0.015,
+        "B6": -0.1152
+      }
+    },
+    {
+      "name": "B4_h1_stoch_ml_v",
+      "group": "Factor_B_AFS_Stoch",
+      "label_jp": "B4: 1H 中長期Stoch_d速度 (55/89)",
+      "ic_14d": -0.0568,
+      "ic_7d": -0.054,
+      "ic_mfe_mae": -0.0587,
+      "ic_14d_long": -0.0573,
+      "ic_14d_short": -0.0583,
+      "tercile_hi_minus_lo_14d": -0.95,
+      "block_ics_14d": {
+        "B1": -0.0715,
+        "B2": -0.163,
+        "B3": 0.016,
+        "B4": 0.019,
+        "B5": -0.1899,
+        "B6": -0.083
+      }
+    },
+    {
+      "name": "C2_h1_curv_macro",
+      "group": "Factor_C_Resp_Vol",
+      "label_jp": "C2: 1H ピラミッドMacro曲率",
+      "ic_14d": -0.0543,
+      "ic_7d": -0.0549,
+      "ic_mfe_mae": -0.0596,
+      "ic_14d_long": -0.0976,
+      "ic_14d_short": -0.0119,
+      "tercile_hi_minus_lo_14d": -1.689,
+      "block_ics_14d": {
+        "B1": -0.0283,
+        "B2": -0.0738,
+        "B3": 0.0351,
+        "B4": -0.1627,
+        "B5": -0.1888,
+        "B6": 0.0567
+      }
+    },
+    {
+      "name": "C5_h1_vol_z",
+      "group": "Factor_C_Resp_Vol",
+      "label_jp": "C5: 1H 実現ボラZ (h1_vol_z)",
+      "ic_14d": 0.0502,
+      "ic_7d": 0.0578,
+      "ic_mfe_mae": 0.0643,
+      "ic_14d_long": 0.0634,
+      "ic_14d_short": 0.0327,
+      "tercile_hi_minus_lo_14d": 1.687,
+      "block_ics_14d": {
+        "B1": 0.0723,
+        "B2": -0.0368,
+        "B3": -0.0193,
+        "B4": 0.2037,
+        "B5": -0.1134,
+        "B6": 0.0552
+      }
+    },
+    {
+      "name": "C3_h1_shear_curv",
+      "group": "Factor_C_Resp_Vol",
+      "label_jp": "C3: 1H 短期-長期せん断曲率差",
+      "ic_14d": 0.0418,
+      "ic_7d": -0.004,
+      "ic_mfe_mae": 0.0343,
+      "ic_14d_long": 0.0263,
+      "ic_14d_short": 0.06,
+      "tercile_hi_minus_lo_14d": -1.306,
+      "block_ics_14d": {
+        "B1": 0.0066,
+        "B2": -0.1329,
+        "B3": 0.1108,
+        "B4": 0.1364,
+        "B5": -0.0275,
+        "B6": 0.312
+      }
+    },
+    {
+      "name": "A3_h4_bb_pos_21",
+      "group": "Factor_A_ML_BB",
+      "label_jp": "A3: 確定4H BB(21) 位置",
+      "ic_14d": -0.0398,
+      "ic_7d": -0.0468,
+      "ic_mfe_mae": -0.057,
+      "ic_14d_long": -0.0459,
+      "ic_14d_short": -0.0447,
+      "tercile_hi_minus_lo_14d": 1.947,
+      "block_ics_14d": {
+        "B1": 0.0177,
+        "B2": -0.0879,
+        "B3": -0.1009,
+        "B4": 0.0138,
+        "B5": -0.3087,
+        "B6": 0.1046
+      }
+    },
+    {
+      "name": "D6_ul_pre_cliff_max",
+      "group": "Factor_D_UL_Cliff",
+      "label_jp": "D6: 今後通過予定脱落崖最大 (因果Pre)",
+      "ic_14d": -0.037,
+      "ic_7d": -0.0543,
+      "ic_mfe_mae": -0.0825,
+      "ic_14d_long": -0.0401,
+      "ic_14d_short": -0.0315,
+      "tercile_hi_minus_lo_14d": -2.11,
+      "block_ics_14d": {
+        "B1": -0.0407,
+        "B2": -0.039,
+        "B3": -0.0036,
+        "B4": -0.1483,
+        "B5": 0.1294,
+        "B6": -0.0024
+      }
+    },
+    {
+      "name": "A4_above_sq_floor_atr",
+      "group": "Factor_A_ML_BB",
+      "label_jp": "A4: 圧縮帯底値からの余裕(ATR)",
+      "ic_14d": -0.0325,
+      "ic_7d": -0.0678,
+      "ic_mfe_mae": -0.0693,
+      "ic_14d_long": -0.0395,
+      "ic_14d_short": -0.0384,
+      "tercile_hi_minus_lo_14d": -1.862,
+      "block_ics_14d": {
+        "B1": -0.0387,
+        "B2": -0.0581,
+        "B3": 0.0154,
+        "B4": 0.0535,
+        "B5": -0.2966,
+        "B6": -0.037
+      }
+    },
+    {
+      "name": "B3_h1_stoch_ml_z",
+      "group": "Factor_B_AFS_Stoch",
+      "label_jp": "B3: 1H 中長期Stoch_d水準 (55/89)",
+      "ic_14d": -0.0219,
+      "ic_7d": -0.0776,
+      "ic_mfe_mae": -0.0763,
+      "ic_14d_long": -0.053,
+      "ic_14d_short": -0.0343,
+      "tercile_hi_minus_lo_14d": 2.069,
+      "block_ics_14d": {
+        "B1": 0.0265,
+        "B2": -0.076,
+        "B3": -0.0136,
+        "B4": 0.0333,
+        "B5": -0.2377,
+        "B6": -0.0832
+      }
+    },
+    {
+      "name": "B5_h4_stoch_34_z",
+      "group": "Factor_B_AFS_Stoch",
+      "label_jp": "B5: 確定4H Stoch_d(34) 水準",
+      "ic_14d": 0.0214,
+      "ic_7d": -0.0123,
+      "ic_mfe_mae": -0.0126,
+      "ic_14d_long": -0.0022,
+      "ic_14d_short": 0.0056,
+      "tercile_hi_minus_lo_14d": 2.754,
+      "block_ics_14d": {
+        "B1": 0.0318,
+        "B2": 0.0026,
+        "B3": -0.0093,
+        "B4": 0.1523,
+        "B5": -0.2299,
+        "B6": 0.0436
+      }
+    },
+    {
+      "name": "A2_ml_floor_tap_cnt",
+      "group": "Factor_A_ML_BB",
+      "label_jp": "A2: 中長期BB下端同時叩き本数 (1H+4H)",
+      "ic_14d": 0.0151,
+      "ic_7d": 0.0971,
+      "ic_mfe_mae": 0.0393,
+      "ic_14d_long": -0.0176,
+      "ic_14d_short": 0.0515,
+      "tercile_hi_minus_lo_14d": -0.961,
+      "block_ics_14d": {
+        "B1": 0.0928,
+        "B2": -0.1682,
+        "B3": 0.0188,
+        "B4": -0.0309,
+        "B5": 0.1791,
+        "B6": 0.0068
+      }
+    },
+    {
+      "name": "C4_h1_resp_rank",
+      "group": "Factor_C_Resp_Vol",
+      "label_jp": "C4: 1H 全9スケール呼吸符号ランク",
+      "ic_14d": -0.0147,
+      "ic_7d": -0.0715,
+      "ic_mfe_mae": -0.0518,
+      "ic_14d_long": -0.0444,
+      "ic_14d_short": 0.0087,
+      "tercile_hi_minus_lo_14d": -0.246,
+      "block_ics_14d": {
+        "B1": -0.0188,
+        "B2": -0.1697,
+        "B3": 0.0179,
+        "B4": 0.2053,
+        "B5": -0.2789,
+        "B6": 0.0548
+      }
+    },
+    {
+      "name": "B6_h4_dafs_macro",
+      "group": "Factor_B_AFS_Stoch",
+      "label_jp": "B6: 確定4H マクロdAFS",
+      "ic_14d": -0.0132,
+      "ic_7d": -0.0239,
+      "ic_mfe_mae": -0.0115,
+      "ic_14d_long": 0.0532,
+      "ic_14d_short": -0.0823,
+      "tercile_hi_minus_lo_14d": -0.893,
+      "block_ics_14d": {
+        "B1": 0.0557,
+        "B2": 0.0044,
+        "B3": -0.157,
+        "B4": 0.0794,
+        "B5": -0.1668,
+        "B6": 0.0773
+      }
+    },
+    {
+      "name": "C1_h1_macro_exp",
+      "group": "Factor_C_Resp_Vol",
+      "label_jp": "C1: 1H ピラミッドMacro拡大率",
+      "ic_14d": 0.0125,
+      "ic_7d": 0.0095,
+      "ic_mfe_mae": 0.0031,
+      "ic_14d_long": -0.0179,
+      "ic_14d_short": 0.0436,
+      "tercile_hi_minus_lo_14d": 2.755,
+      "block_ics_14d": {
+        "B1": 0.1188,
+        "B2": -0.1236,
+        "B3": -0.0465,
+        "B4": 0.1546,
+        "B5": -0.1852,
+        "B6": -0.0884
+      }
+    },
+    {
+      "name": "A1_ml_bb_pos_mean",
+      "group": "Factor_A_ML_BB",
+      "label_jp": "A1: 中長期BB位置平均(55/89/144) [負=下端叩き]",
+      "ic_14d": -0.004,
+      "ic_7d": -0.0591,
+      "ic_mfe_mae": -0.0435,
+      "ic_14d_long": -0.0366,
+      "ic_14d_short": 0.0173,
+      "tercile_hi_minus_lo_14d": 2.061,
+      "block_ics_14d": {
+        "B1": 0.0122,
+        "B2": -0.1194,
+        "B3": 0.0057,
+        "B4": 0.1651,
+        "B5": -0.293,
+        "B6": 0.0877
+      }
+    }
+  ],
+  "cliff_and_floor_slices": {
+    "No_Cliff_d2_eq_0": {
+      "n": 250,
+      "n_14d": 250,
+      "ret_7d_mean_atr": 0.499,
+      "ret_14d_mean_atr": 0.903,
+      "ret_14d_med_atr": 0.663,
+      "mfe_14d_med": 8.623,
+      "mae_14d_med": 6.912,
+      "mfe_mae_14d": 1.248,
+      "fp4_win_pct": 52.03
+    },
+    "Has_Cliff_d2_ge_1": {
+      "n": 407,
+      "n_14d": 407,
+      "ret_7d_mean_atr": -0.62,
+      "ret_14d_mean_atr": -1.568,
+      "ret_14d_med_atr": -1.93,
+      "mfe_14d_med": 8.383,
+      "mae_14d_med": 11.25,
+      "mfe_mae_14d": 0.745,
+      "fp4_win_pct": 46.93
+    },
+    "Strong_Cliff_d2_ge_2": {
+      "n": 164,
+      "n_14d": 164,
+      "ret_7d_mean_atr": 0.013,
+      "ret_14d_mean_atr": -0.811,
+      "ret_14d_med_atr": -1.468,
+      "mfe_14d_med": 10.233,
+      "mae_14d_med": 14.051,
+      "mfe_mae_14d": 0.728,
+      "fp4_win_pct": 47.56
+    },
+    "ML_Floor_Hit_a2_ge_1": {
+      "n": 88,
+      "n_14d": 88,
+      "ret_7d_mean_atr": 0.846,
+      "ret_14d_mean_atr": -1.459,
+      "ret_14d_med_atr": -0.423,
+      "mfe_14d_med": 10.175,
+      "mae_14d_med": 9.22,
+      "mfe_mae_14d": 1.104,
+      "fp4_win_pct": 50.0
+    },
+    "No_ML_Floor_Hit": {
+      "n": 569,
+      "n_14d": 569,
+      "ret_7d_mean_atr": -0.355,
+      "ret_14d_mean_atr": -0.499,
+      "ret_14d_med_atr": -0.596,
+      "mfe_14d_med": 8.096,
+      "mae_14d_med": 9.181,
+      "mfe_mae_14d": 0.882,
+      "fp4_win_pct": 48.67
+    },
+    "Both_ML_Floor_And_Cliff": {
+      "n": 58,
+      "n_14d": 58,
+      "ret_7d_mean_atr": 0.093,
+      "ret_14d_mean_atr": -3.25,
+      "ret_14d_med_atr": -2.47,
+      "mfe_14d_med": 9.475,
+      "mae_14d_med": 11.47,
+      "mfe_mae_14d": 0.826,
+      "fp4_win_pct": 50.0
+    }
+  },
+  "wf_oos_ablation": {
+    "Factor_A_Only": {
+      "n_feats": 4,
+      "n_oos": 460,
+      "auroc": 0.4677,
+      "prauc": 0.4655,
+      "brier_skill_pct": -1.62,
+      "dm_t_vs_base": -1.85,
+      "ridge_ret14_ic": 0.0023,
+      "quintile_win_pct": [
+        55.4,
+        46.7,
+        46.7,
+        48.9,
+        44.6
+      ],
+      "quintile_ret14_atr": [
+        3.78,
+        -1.36,
+        1.33,
+        -2.3,
+        -5.01
+      ]
+    },
+    "Factor_B_Only": {
+      "n_feats": 6,
+      "n_oos": 460,
+      "auroc": 0.5103,
+      "prauc": 0.4819,
+      "brier_skill_pct": -1.01,
+      "dm_t_vs_base": -0.88,
+      "ridge_ret14_ic": 0.0553,
+      "quintile_win_pct": [
+        47.8,
+        41.3,
+        53.3,
+        55.4,
+        44.6
+      ],
+      "quintile_ret14_atr": [
+        0.26,
+        -1.76,
+        -1.0,
+        2.69,
+        -3.75
+      ]
+    },
+    "Factor_C_Only": {
+      "n_feats": 5,
+      "n_oos": 460,
+      "auroc": 0.5104,
+      "prauc": 0.4965,
+      "brier_skill_pct": -0.81,
+      "dm_t_vs_base": -0.84,
+      "ridge_ret14_ic": -0.06,
+      "quintile_win_pct": [
+        52.2,
+        43.5,
+        45.7,
+        48.9,
+        52.2
+      ],
+      "quintile_ret14_atr": [
+        1.73,
+        -0.46,
+        -2.16,
+        -2.49,
+        -0.19
+      ]
+    },
+    "Factor_D_Only": {
+      "n_feats": 6,
+      "n_oos": 460,
+      "auroc": 0.4892,
+      "prauc": 0.4678,
+      "brier_skill_pct": -0.66,
+      "dm_t_vs_base": -0.58,
+      "ridge_ret14_ic": 0.0093,
+      "quintile_win_pct": [
+        42.4,
+        58.7,
+        50.0,
+        51.1,
+        40.2
+      ],
+      "quintile_ret14_atr": [
+        0.24,
+        -1.1,
+        -0.19,
+        -2.91,
+        0.39
+      ]
+    },
+    "ABCD_Unified": {
+      "n_feats": 21,
+      "n_oos": 460,
+      "auroc": 0.4939,
+      "prauc": 0.4952,
+      "brier_skill_pct": -1.87,
+      "dm_t_vs_base": -1.28,
+      "ridge_ret14_ic": -0.0068,
+      "quintile_win_pct": [
+        51.1,
+        47.8,
+        46.7,
+        50.0,
+        46.7
+      ],
+      "quintile_ret14_atr": [
+        1.0,
+        -1.39,
+        -0.23,
+        -0.87,
+        -2.08
+      ]
+    }
+  },
+  "runtime_sec": 94.7
+}
