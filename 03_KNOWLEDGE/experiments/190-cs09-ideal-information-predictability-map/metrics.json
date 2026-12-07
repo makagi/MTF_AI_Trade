@@ -1,0 +1,2725 @@
+{
+  "issue": 190,
+  "experiment_id": "CS-09",
+  "concept_doc": "01_CONCEPTS/ideal-information-hierarchy.md (CONC-INF-001)",
+  "spec": "SPEC-EVAL-001 v1.0.0",
+  "universe": "2020-01-01..2026-03-31",
+  "holdout_sealed_after": "2026-04-01",
+  "n_4h_bars": 13692,
+  "n_zigzag_meso_pivots": 438,
+  "n_zigzag_macro_pivots": 103,
+  "n_level_tests": 3823,
+  "invariants": {
+    "feature_causality_max_diff": 0.0,
+    "oos_pred_causality_max_diff": 0.0,
+    "zigzag_pivot_mismatch": 0,
+    "feature_dual_sym_max_err": 9.870149142443552e-11,
+    "target_dual_sym_errs": {
+      "Y_I1_ret7d": 2.7924329515371937e-12,
+      "Y_I1_fp3_pm": 0.0,
+      "Y_I2_log_rv7d": 1.1057821325266559e-13,
+      "Y_I2_sym_mae7d": 8.260059303211165e-13,
+      "Y_I3_lvl_hold": 0.0,
+      "Y_I4_rev_near": 0.0,
+      "Y_I4_exhaust": 0.0,
+      "Y_I5_eff_ratio": 5.81756864903582e-14,
+      "Y_I5_macro_trend": 0.0
+    },
+    "oos_pred_dual_sym_max_err": 3.0684343954590076e-12
+  },
+  "predictability_map": [
+    {
+      "target": "Y_I1_ret7d",
+      "group": "I1_DirAsym",
+      "family": "F1_Pyramid_Geom",
+      "sym": "odd",
+      "kind": "reg",
+      "n_feat": 10,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": -0.0772,
+          "r2": -0.113
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.0163,
+          "r2": -0.0608
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.0203,
+          "r2": -0.0105
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": -0.1085,
+          "r2": -0.0551
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": -0.0141,
+          "r2": -0.0942
+        }
+      },
+      "oos_spearman_ic": 0.0353,
+      "pos_ic_blocks": 2,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.0154,
+      "pos_skill_blocks": 0
+    },
+    {
+      "target": "Y_I1_ret7d",
+      "group": "I1_DirAsym",
+      "family": "F2_Vol_Energy",
+      "sym": "odd",
+      "kind": "reg",
+      "n_feat": 0,
+      "n_oos": 0,
+      "skipped_sym": true
+    },
+    {
+      "target": "Y_I1_ret7d",
+      "group": "I1_DirAsym",
+      "family": "F3_Boundary_Memory",
+      "sym": "odd",
+      "kind": "reg",
+      "n_feat": 3,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": -0.1158,
+          "r2": -0.1064
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": -0.0156,
+          "r2": -0.0614
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": -0.0237,
+          "r2": -0.0215
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": -0.174,
+          "r2": -0.0439
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.0822,
+          "r2": -0.0931
+        }
+      },
+      "oos_spearman_ic": -0.0122,
+      "pos_ic_blocks": 1,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.015,
+      "pos_skill_blocks": 0
+    },
+    {
+      "target": "Y_I1_ret7d",
+      "group": "I1_DirAsym",
+      "family": "F4_Phase_Osc",
+      "sym": "odd",
+      "kind": "reg",
+      "n_feat": 3,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": -0.0462,
+          "r2": -0.0882
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": -0.0363,
+          "r2": -0.0574
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": -0.007,
+          "r2": -0.0193
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": -0.1583,
+          "r2": -0.0424
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.1624,
+          "r2": -0.0851
+        }
+      },
+      "oos_spearman_ic": -0.0094,
+      "pos_ic_blocks": 1,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.0088,
+      "pos_skill_blocks": 0
+    },
+    {
+      "target": "Y_I1_ret7d",
+      "group": "I1_DirAsym",
+      "family": "F5_Age_Hazard",
+      "sym": "odd",
+      "kind": "reg",
+      "n_feat": 1,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": -0.1296,
+          "r2": -0.0959
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": -0.0033,
+          "r2": -0.0518
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": -0.06,
+          "r2": -0.025
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": -0.1282,
+          "r2": -0.0687
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.0026,
+          "r2": -0.107
+        }
+      },
+      "oos_spearman_ic": -0.0402,
+      "pos_ic_blocks": 1,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.0123,
+      "pos_skill_blocks": 0
+    },
+    {
+      "target": "Y_I1_ret7d",
+      "group": "I1_DirAsym",
+      "family": "F_All_ScaleFree",
+      "sym": "odd",
+      "kind": "reg",
+      "n_feat": 17,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": -0.1009,
+          "r2": -0.1446
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.038,
+          "r2": -0.061
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.0155,
+          "r2": -0.0194
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": -0.1261,
+          "r2": -0.0872
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.0216,
+          "r2": -0.0867
+        }
+      },
+      "oos_spearman_ic": 0.0309,
+      "pos_ic_blocks": 3,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.0256,
+      "pos_skill_blocks": 0
+    },
+    {
+      "target": "Y_I1_fp3_pm",
+      "group": "I1_DirAsym",
+      "family": "F1_Pyramid_Geom",
+      "sym": "odd",
+      "kind": "clf_odd",
+      "n_feat": 10,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.4946,
+          "brier_skill_pct": -2.19,
+          "ic": -0.0093
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5334,
+          "brier_skill_pct": -0.2,
+          "ic": 0.0575
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.5017,
+          "brier_skill_pct": -0.74,
+          "ic": 0.0029
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.4397,
+          "brier_skill_pct": -2.37,
+          "ic": -0.1044
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "auroc": 0.4787,
+          "brier_skill_pct": -2.84,
+          "ic": -0.0363
+        }
+      },
+      "oos_spearman_ic": 0.0345,
+      "pos_ic_blocks": 2,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5199,
+      "oos_pr_auc": 0.5404,
+      "oos_brier_skill_pct": -0.19,
+      "base_rate_pct": 50.14,
+      "pos_skill_blocks": 2
+    },
+    {
+      "target": "Y_I1_fp3_pm",
+      "group": "I1_DirAsym",
+      "family": "F2_Vol_Energy",
+      "sym": "odd",
+      "kind": "clf_odd",
+      "n_feat": 0,
+      "n_oos": 0,
+      "skipped_sym": true
+    },
+    {
+      "target": "Y_I1_fp3_pm",
+      "group": "I1_DirAsym",
+      "family": "F3_Boundary_Memory",
+      "sym": "odd",
+      "kind": "clf_odd",
+      "n_feat": 3,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.5243,
+          "brier_skill_pct": -1.52,
+          "ic": 0.0417
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5303,
+          "brier_skill_pct": -0.32,
+          "ic": 0.0523
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.4793,
+          "brier_skill_pct": -1.74,
+          "ic": -0.0357
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.4427,
+          "brier_skill_pct": -1.41,
+          "ic": -0.0993
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "auroc": 0.5355,
+          "brier_skill_pct": -2.27,
+          "ic": 0.0606
+        }
+      },
+      "oos_spearman_ic": 0.0314,
+      "pos_ic_blocks": 3,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5182,
+      "oos_pr_auc": 0.5244,
+      "oos_brier_skill_pct": -0.16,
+      "base_rate_pct": 50.14,
+      "pos_skill_blocks": 3
+    },
+    {
+      "target": "Y_I1_fp3_pm",
+      "group": "I1_DirAsym",
+      "family": "F4_Phase_Osc",
+      "sym": "odd",
+      "kind": "clf_odd",
+      "n_feat": 3,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.535,
+          "brier_skill_pct": -1.16,
+          "ic": 0.0601
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5316,
+          "brier_skill_pct": -0.36,
+          "ic": 0.0545
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.5167,
+          "brier_skill_pct": -0.46,
+          "ic": 0.0289
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.4761,
+          "brier_skill_pct": -0.88,
+          "ic": -0.0413
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "auroc": 0.5424,
+          "brier_skill_pct": -2.16,
+          "ic": 0.0724
+        }
+      },
+      "oos_spearman_ic": 0.0537,
+      "pos_ic_blocks": 4,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.531,
+      "oos_pr_auc": 0.5219,
+      "oos_brier_skill_pct": 0.31,
+      "base_rate_pct": 50.14,
+      "pos_skill_blocks": 4
+    },
+    {
+      "target": "Y_I1_fp3_pm",
+      "group": "I1_DirAsym",
+      "family": "F5_Age_Hazard",
+      "sym": "odd",
+      "kind": "clf_odd",
+      "n_feat": 1,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.4848,
+          "brier_skill_pct": -2.65,
+          "ic": -0.0261
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5052,
+          "brier_skill_pct": -0.37,
+          "ic": 0.009
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.5161,
+          "brier_skill_pct": -0.3,
+          "ic": 0.0279
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.5242,
+          "brier_skill_pct": -0.53,
+          "ic": 0.0421
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "auroc": 0.4484,
+          "brier_skill_pct": -3.55,
+          "ic": -0.0883
+        }
+      },
+      "oos_spearman_ic": 0.0141,
+      "pos_ic_blocks": 3,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5081,
+      "oos_pr_auc": 0.5152,
+      "oos_brier_skill_pct": -0.08,
+      "base_rate_pct": 50.14,
+      "pos_skill_blocks": 3
+    },
+    {
+      "target": "Y_I1_fp3_pm",
+      "group": "I1_DirAsym",
+      "family": "F_All_ScaleFree",
+      "sym": "odd",
+      "kind": "clf_odd",
+      "n_feat": 17,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.462,
+          "brier_skill_pct": -4.52,
+          "ic": -0.0653
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5376,
+          "brier_skill_pct": -0.32,
+          "ic": 0.0648
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.4987,
+          "brier_skill_pct": -0.99,
+          "ic": -0.0023
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.4697,
+          "brier_skill_pct": -3.13,
+          "ic": -0.0525
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "auroc": 0.4768,
+          "brier_skill_pct": -2.82,
+          "ic": -0.0396
+        }
+      },
+      "oos_spearman_ic": 0.029,
+      "pos_ic_blocks": 1,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5167,
+      "oos_pr_auc": 0.5375,
+      "oos_brier_skill_pct": -0.92,
+      "base_rate_pct": 50.14,
+      "pos_skill_blocks": 1
+    },
+    {
+      "target": "Y_I2_log_rv7d",
+      "group": "I2_RangeVol",
+      "family": "F1_Pyramid_Geom",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 12,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.4273,
+          "r2": 0.1534
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.3743,
+          "r2": 0.0999
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.5113,
+          "r2": 0.2383
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.4385,
+          "r2": 0.1662
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.1674,
+          "r2": -0.0687
+        }
+      },
+      "oos_spearman_ic": 0.4052,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": 0.1432,
+      "pos_skill_blocks": 4
+    },
+    {
+      "target": "Y_I2_log_rv7d",
+      "group": "I2_RangeVol",
+      "family": "F2_Vol_Energy",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 6,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.4606,
+          "r2": 0.1844
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.548,
+          "r2": 0.2192
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.5742,
+          "r2": 0.2677
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.5773,
+          "r2": 0.0443
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.4383,
+          "r2": 0.2177
+        }
+      },
+      "oos_spearman_ic": 0.4757,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": 0.2068,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I2_log_rv7d",
+      "group": "I2_RangeVol",
+      "family": "F3_Boundary_Memory",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 6,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.1566,
+          "r2": 0.0062
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.1994,
+          "r2": 0.012
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.218,
+          "r2": 0.0465
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.2804,
+          "r2": 0.0719
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.0265,
+          "r2": -0.0573
+        }
+      },
+      "oos_spearman_ic": 0.1836,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": 0.0239,
+      "pos_skill_blocks": 4
+    },
+    {
+      "target": "Y_I2_log_rv7d",
+      "group": "I2_RangeVol",
+      "family": "F4_Phase_Osc",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 4,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": -0.0065,
+          "r2": -0.0115
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": -0.0077,
+          "r2": -0.0409
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.0285,
+          "r2": -0.0062
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": -0.0811,
+          "r2": -0.0309
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.063,
+          "r2": 0.0047
+        }
+      },
+      "oos_spearman_ic": 0.0061,
+      "pos_ic_blocks": 2,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.017,
+      "pos_skill_blocks": 1
+    },
+    {
+      "target": "Y_I2_log_rv7d",
+      "group": "I2_RangeVol",
+      "family": "F5_Age_Hazard",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 4,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.1876,
+          "r2": 0.0326
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.1517,
+          "r2": -0.005
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.1636,
+          "r2": 0.0245
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.1942,
+          "r2": 0.0476
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.0021,
+          "r2": -0.0313
+        }
+      },
+      "oos_spearman_ic": 0.1462,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": 0.0192,
+      "pos_skill_blocks": 3
+    },
+    {
+      "target": "Y_I2_log_rv7d",
+      "group": "I2_RangeVol",
+      "family": "F_All_ScaleFree",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 32,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.4125,
+          "r2": 0.1473
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.5119,
+          "r2": 0.2171
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.5318,
+          "r2": 0.215
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.5227,
+          "r2": 0.0459
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.3276,
+          "r2": 0.1058
+        }
+      },
+      "oos_spearman_ic": 0.4477,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": 0.1778,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I2_sym_mae7d",
+      "group": "I2_RangeVol",
+      "family": "F1_Pyramid_Geom",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 12,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.1284,
+          "r2": 0.0239
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.202,
+          "r2": 0.0246
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.1832,
+          "r2": 0.0426
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.1714,
+          "r2": 0.0356
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.1628,
+          "r2": 0.0212
+        }
+      },
+      "oos_spearman_ic": 0.1737,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": 0.0314,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I2_sym_mae7d",
+      "group": "I2_RangeVol",
+      "family": "F2_Vol_Energy",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 6,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.2565,
+          "r2": 0.0631
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.2244,
+          "r2": 0.063
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.2268,
+          "r2": 0.0696
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.1056,
+          "r2": -0.0218
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.2668,
+          "r2": 0.0597
+        }
+      },
+      "oos_spearman_ic": 0.208,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": 0.0583,
+      "pos_skill_blocks": 4
+    },
+    {
+      "target": "Y_I2_sym_mae7d",
+      "group": "I2_RangeVol",
+      "family": "F3_Boundary_Memory",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 6,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.1432,
+          "r2": 0.015
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.1548,
+          "r2": 0.0122
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.11,
+          "r2": -0.0034
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.132,
+          "r2": 0.0249
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.1221,
+          "r2": 0.0096
+        }
+      },
+      "oos_spearman_ic": 0.1329,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": 0.0123,
+      "pos_skill_blocks": 4
+    },
+    {
+      "target": "Y_I2_sym_mae7d",
+      "group": "I2_RangeVol",
+      "family": "F4_Phase_Osc",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 4,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": -0.026,
+          "r2": -0.0178
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.0382,
+          "r2": -0.0118
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.0005,
+          "r2": -0.0104
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": -0.0167,
+          "r2": -0.0052
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": -0.0702,
+          "r2": -0.0216
+        }
+      },
+      "oos_spearman_ic": -0.0011,
+      "pos_ic_blocks": 2,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.0107,
+      "pos_skill_blocks": 0
+    },
+    {
+      "target": "Y_I2_sym_mae7d",
+      "group": "I2_RangeVol",
+      "family": "F5_Age_Hazard",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 4,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": -0.0664,
+          "r2": -0.0288
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.0319,
+          "r2": -0.0099
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": -0.0043,
+          "r2": -0.0095
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.0058,
+          "r2": 0.0023
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.1348,
+          "r2": 0.0059
+        }
+      },
+      "oos_spearman_ic": 0.0089,
+      "pos_ic_blocks": 3,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.0099,
+      "pos_skill_blocks": 2
+    },
+    {
+      "target": "Y_I2_sym_mae7d",
+      "group": "I2_RangeVol",
+      "family": "F_All_ScaleFree",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 32,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.1932,
+          "r2": 0.0806
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.2384,
+          "r2": 0.0459
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.2252,
+          "r2": 0.0377
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.1456,
+          "r2": 0.0025
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.2204,
+          "r2": 0.0477
+        }
+      },
+      "oos_spearman_ic": 0.2067,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": 0.0498,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I3_lvl_hold",
+      "group": "I3_LevelHold",
+      "family": "F1_Pyramid_Geom",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 12,
+      "n_oos": 2581,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 608,
+          "auroc": 0.592,
+          "brier_skill_pct": 1.26,
+          "ic": 0.1592
+        },
+        "B3_Recovery_ETF": {
+          "n": 633,
+          "auroc": 0.6941,
+          "brier_skill_pct": 10.35,
+          "ic": 0.3361
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 722,
+          "auroc": 0.6117,
+          "brier_skill_pct": 2.0,
+          "ic": 0.1917
+        },
+        "B5_LowVol_Bull": {
+          "n": 356,
+          "auroc": 0.6194,
+          "brier_skill_pct": 4.31,
+          "ic": 0.2063
+        },
+        "B6_Sharp_Bear": {
+          "n": 262,
+          "auroc": 0.6609,
+          "brier_skill_pct": 7.93,
+          "ic": 0.2787
+        }
+      },
+      "oos_spearman_ic": 0.2256,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.6305,
+      "oos_pr_auc": 0.5657,
+      "oos_brier_skill_pct": 5.1,
+      "base_rate_pct": 47.07,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I3_lvl_hold",
+      "group": "I3_LevelHold",
+      "family": "F2_Vol_Energy",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 6,
+      "n_oos": 2581,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 608,
+          "auroc": 0.5554,
+          "brier_skill_pct": -0.9,
+          "ic": 0.0959
+        },
+        "B3_Recovery_ETF": {
+          "n": 633,
+          "auroc": 0.6235,
+          "brier_skill_pct": 3.89,
+          "ic": 0.2139
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 722,
+          "auroc": 0.5708,
+          "brier_skill_pct": 0.4,
+          "ic": 0.1214
+        },
+        "B5_LowVol_Bull": {
+          "n": 356,
+          "auroc": 0.5239,
+          "brier_skill_pct": -0.73,
+          "ic": 0.0414
+        },
+        "B6_Sharp_Bear": {
+          "n": 262,
+          "auroc": 0.6358,
+          "brier_skill_pct": 3.3,
+          "ic": 0.2351
+        }
+      },
+      "oos_spearman_ic": 0.1341,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5776,
+      "oos_pr_auc": 0.5183,
+      "oos_brier_skill_pct": 1.39,
+      "base_rate_pct": 47.07,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I3_lvl_hold",
+      "group": "I3_LevelHold",
+      "family": "F3_Boundary_Memory",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 6,
+      "n_oos": 2581,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 608,
+          "auroc": 0.5627,
+          "brier_skill_pct": 0.63,
+          "ic": 0.1085
+        },
+        "B3_Recovery_ETF": {
+          "n": 633,
+          "auroc": 0.5642,
+          "brier_skill_pct": 1.25,
+          "ic": 0.1111
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 722,
+          "auroc": 0.5333,
+          "brier_skill_pct": -2.09,
+          "ic": 0.0571
+        },
+        "B5_LowVol_Bull": {
+          "n": 356,
+          "auroc": 0.5581,
+          "brier_skill_pct": 0.4,
+          "ic": 0.1004
+        },
+        "B6_Sharp_Bear": {
+          "n": 262,
+          "auroc": 0.4945,
+          "brier_skill_pct": -1.05,
+          "ic": -0.0095
+        }
+      },
+      "oos_spearman_ic": 0.0776,
+      "pos_ic_blocks": 4,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5449,
+      "oos_pr_auc": 0.4952,
+      "oos_brier_skill_pct": 0.13,
+      "base_rate_pct": 47.07,
+      "pos_skill_blocks": 4
+    },
+    {
+      "target": "Y_I3_lvl_hold",
+      "group": "I3_LevelHold",
+      "family": "F4_Phase_Osc",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 4,
+      "n_oos": 2581,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 608,
+          "auroc": 0.4941,
+          "brier_skill_pct": -2.63,
+          "ic": -0.0102
+        },
+        "B3_Recovery_ETF": {
+          "n": 633,
+          "auroc": 0.5403,
+          "brier_skill_pct": 0.31,
+          "ic": 0.0699
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 722,
+          "auroc": 0.5209,
+          "brier_skill_pct": -1.44,
+          "ic": 0.0359
+        },
+        "B5_LowVol_Bull": {
+          "n": 356,
+          "auroc": 0.4974,
+          "brier_skill_pct": -0.76,
+          "ic": -0.0044
+        },
+        "B6_Sharp_Bear": {
+          "n": 262,
+          "auroc": 0.5531,
+          "brier_skill_pct": 0.15,
+          "ic": 0.0919
+        }
+      },
+      "oos_spearman_ic": 0.0341,
+      "pos_ic_blocks": 3,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5197,
+      "oos_pr_auc": 0.4789,
+      "oos_brier_skill_pct": -0.73,
+      "base_rate_pct": 47.07,
+      "pos_skill_blocks": 3
+    },
+    {
+      "target": "Y_I3_lvl_hold",
+      "group": "I3_LevelHold",
+      "family": "F5_Age_Hazard",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 4,
+      "n_oos": 2581,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 608,
+          "auroc": 0.5558,
+          "brier_skill_pct": -2.08,
+          "ic": 0.0966
+        },
+        "B3_Recovery_ETF": {
+          "n": 633,
+          "auroc": 0.6247,
+          "brier_skill_pct": 4.28,
+          "ic": 0.216
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 722,
+          "auroc": 0.5798,
+          "brier_skill_pct": -0.57,
+          "ic": 0.137
+        },
+        "B5_LowVol_Bull": {
+          "n": 356,
+          "auroc": 0.5752,
+          "brier_skill_pct": 0.98,
+          "ic": 0.1298
+        },
+        "B6_Sharp_Bear": {
+          "n": 262,
+          "auroc": 0.6187,
+          "brier_skill_pct": 3.87,
+          "ic": 0.2056
+        }
+      },
+      "oos_spearman_ic": 0.1471,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.585,
+      "oos_pr_auc": 0.5237,
+      "oos_brier_skill_pct": 1.23,
+      "base_rate_pct": 47.07,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I3_lvl_hold",
+      "group": "I3_LevelHold",
+      "family": "F_All_ScaleFree",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 32,
+      "n_oos": 2581,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 608,
+          "auroc": 0.589,
+          "brier_skill_pct": 0.2,
+          "ic": 0.154
+        },
+        "B3_Recovery_ETF": {
+          "n": 633,
+          "auroc": 0.6831,
+          "brier_skill_pct": 8.41,
+          "ic": 0.3171
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 722,
+          "auroc": 0.6144,
+          "brier_skill_pct": 2.95,
+          "ic": 0.1962
+        },
+        "B5_LowVol_Bull": {
+          "n": 356,
+          "auroc": 0.6492,
+          "brier_skill_pct": 6.3,
+          "ic": 0.2577
+        },
+        "B6_Sharp_Bear": {
+          "n": 262,
+          "auroc": 0.6336,
+          "brier_skill_pct": 4.93,
+          "ic": 0.2313
+        }
+      },
+      "oos_spearman_ic": 0.2234,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.6292,
+      "oos_pr_auc": 0.5615,
+      "oos_brier_skill_pct": 4.6,
+      "base_rate_pct": 47.07,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_rev_near",
+      "group": "I4_RevHazard",
+      "family": "F1_Pyramid_Geom",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 12,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.67,
+          "brier_skill_pct": 6.35,
+          "ic": 0.2897
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5867,
+          "brier_skill_pct": -33.98,
+          "ic": 0.1264
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.5426,
+          "brier_skill_pct": -3.39,
+          "ic": 0.0694
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.5972,
+          "brier_skill_pct": -4.5,
+          "ic": 0.1438
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.6638,
+          "brier_skill_pct": 5.54,
+          "ic": 0.2751
+        }
+      },
+      "oos_spearman_ic": 0.1535,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5956,
+      "oos_pr_auc": 0.3806,
+      "oos_brier_skill_pct": -4.9,
+      "base_rate_pct": 31.32,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_rev_near",
+      "group": "I4_RevHazard",
+      "family": "F2_Vol_Energy",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 6,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.6744,
+          "brier_skill_pct": 9.61,
+          "ic": 0.2973
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.6048,
+          "brier_skill_pct": -0.86,
+          "ic": 0.1528
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.5289,
+          "brier_skill_pct": -1.97,
+          "ic": 0.047
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.5412,
+          "brier_skill_pct": 0.09,
+          "ic": 0.061
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.6845,
+          "brier_skill_pct": 9.66,
+          "ic": 0.3098
+        }
+      },
+      "oos_spearman_ic": 0.2144,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.6335,
+      "oos_pr_auc": 0.4755,
+      "oos_brier_skill_pct": 5.3,
+      "base_rate_pct": 31.32,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_rev_near",
+      "group": "I4_RevHazard",
+      "family": "F3_Boundary_Memory",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 6,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.5877,
+          "brier_skill_pct": 0.23,
+          "ic": 0.1495
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5464,
+          "brier_skill_pct": -30.63,
+          "ic": 0.0677
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.5047,
+          "brier_skill_pct": -2.77,
+          "ic": 0.0076
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.5837,
+          "brier_skill_pct": -9.14,
+          "ic": 0.1238
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.5176,
+          "brier_skill_pct": -0.96,
+          "ic": 0.0295
+        }
+      },
+      "oos_spearman_ic": 0.0587,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5366,
+      "oos_pr_auc": 0.3439,
+      "oos_brier_skill_pct": -6.66,
+      "base_rate_pct": 31.32,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_rev_near",
+      "group": "I4_RevHazard",
+      "family": "F4_Phase_Osc",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 4,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.5693,
+          "brier_skill_pct": -0.79,
+          "ic": 0.1181
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5893,
+          "brier_skill_pct": -27.45,
+          "ic": 0.1301
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.5469,
+          "brier_skill_pct": -0.89,
+          "ic": 0.0764
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.5542,
+          "brier_skill_pct": -10.15,
+          "ic": 0.0802
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.5067,
+          "brier_skill_pct": -0.66,
+          "ic": 0.0113
+        }
+      },
+      "oos_spearman_ic": 0.074,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5461,
+      "oos_pr_auc": 0.3641,
+      "oos_brier_skill_pct": -5.73,
+      "base_rate_pct": 31.32,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_rev_near",
+      "group": "I4_RevHazard",
+      "family": "F5_Age_Hazard",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 4,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.5752,
+          "brier_skill_pct": 1.39,
+          "ic": 0.1282
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5976,
+          "brier_skill_pct": -28.85,
+          "ic": 0.1423
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.5553,
+          "brier_skill_pct": -0.47,
+          "ic": 0.0901
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.6108,
+          "brier_skill_pct": -6.11,
+          "ic": 0.164
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.5333,
+          "brier_skill_pct": -0.16,
+          "ic": 0.0558
+        }
+      },
+      "oos_spearman_ic": 0.0973,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5606,
+      "oos_pr_auc": 0.3736,
+      "oos_brier_skill_pct": -4.92,
+      "base_rate_pct": 31.32,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_rev_near",
+      "group": "I4_RevHazard",
+      "family": "F_All_ScaleFree",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 32,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.6739,
+          "brier_skill_pct": 9.0,
+          "ic": 0.2964
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.61,
+          "brier_skill_pct": -0.91,
+          "ic": 0.1604
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.5431,
+          "brier_skill_pct": -1.58,
+          "ic": 0.0703
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.5688,
+          "brier_skill_pct": 0.71,
+          "ic": 0.1018
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.6727,
+          "brier_skill_pct": 9.02,
+          "ic": 0.29
+        }
+      },
+      "oos_spearman_ic": 0.2246,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.6398,
+      "oos_pr_auc": 0.4751,
+      "oos_brier_skill_pct": 5.23,
+      "base_rate_pct": 31.32,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_exhaust",
+      "group": "I4_RevHazard",
+      "family": "F1_Pyramid_Geom",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 12,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.7308,
+          "brier_skill_pct": 7.27,
+          "ic": 0.2838
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.6609,
+          "brier_skill_pct": 3.78,
+          "ic": 0.2004
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.7727,
+          "brier_skill_pct": 9.69,
+          "ic": 0.3237
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.7613,
+          "brier_skill_pct": 11.79,
+          "ic": 0.3527
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.7215,
+          "brier_skill_pct": 1.35,
+          "ic": 0.2493
+        }
+      },
+      "oos_spearman_ic": 0.2695,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.7189,
+      "oos_pr_auc": 0.2872,
+      "oos_brier_skill_pct": 7.22,
+      "base_rate_pct": 14.83,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_exhaust",
+      "group": "I4_RevHazard",
+      "family": "F2_Vol_Energy",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 6,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.5506,
+          "brier_skill_pct": 0.21,
+          "ic": 0.0623
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5802,
+          "brier_skill_pct": 0.74,
+          "ic": 0.0999
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.6192,
+          "brier_skill_pct": 1.71,
+          "ic": 0.1415
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.5162,
+          "brier_skill_pct": -3.18,
+          "ic": 0.0219
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.7292,
+          "brier_skill_pct": 3.52,
+          "ic": 0.258
+        }
+      },
+      "oos_spearman_ic": 0.077,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5626,
+      "oos_pr_auc": 0.1962,
+      "oos_brier_skill_pct": 0.72,
+      "base_rate_pct": 14.83,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_exhaust",
+      "group": "I4_RevHazard",
+      "family": "F3_Boundary_Memory",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 6,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.5882,
+          "brier_skill_pct": 0.75,
+          "ic": 0.1085
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.6446,
+          "brier_skill_pct": 3.2,
+          "ic": 0.18
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.6879,
+          "brier_skill_pct": 5.54,
+          "ic": 0.223
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.7266,
+          "brier_skill_pct": 5.07,
+          "ic": 0.3058
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.5941,
+          "brier_skill_pct": -0.01,
+          "ic": 0.1059
+        }
+      },
+      "oos_spearman_ic": 0.1831,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.6487,
+      "oos_pr_auc": 0.2395,
+      "oos_brier_skill_pct": 3.43,
+      "base_rate_pct": 14.83,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_exhaust",
+      "group": "I4_RevHazard",
+      "family": "F4_Phase_Osc",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 4,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.749,
+          "brier_skill_pct": 9.03,
+          "ic": 0.3062
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.6841,
+          "brier_skill_pct": 7.11,
+          "ic": 0.2292
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.7694,
+          "brier_skill_pct": 10.24,
+          "ic": 0.3198
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.7204,
+          "brier_skill_pct": 8.5,
+          "ic": 0.2975
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.7948,
+          "brier_skill_pct": 13.02,
+          "ic": 0.3318
+        }
+      },
+      "oos_spearman_ic": 0.2864,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.7326,
+      "oos_pr_auc": 0.3105,
+      "oos_brier_skill_pct": 9.16,
+      "base_rate_pct": 14.83,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_exhaust",
+      "group": "I4_RevHazard",
+      "family": "F5_Age_Hazard",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 4,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.6669,
+          "brier_skill_pct": 2.7,
+          "ic": 0.2053
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.6319,
+          "brier_skill_pct": 1.73,
+          "ic": 0.1642
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.6784,
+          "brier_skill_pct": 2.07,
+          "ic": 0.2118
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.6997,
+          "brier_skill_pct": 8.92,
+          "ic": 0.2695
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.6734,
+          "brier_skill_pct": -0.47,
+          "ic": 0.1951
+        }
+      },
+      "oos_spearman_ic": 0.1986,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.6613,
+      "oos_pr_auc": 0.2396,
+      "oos_brier_skill_pct": 3.14,
+      "base_rate_pct": 14.83,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I4_exhaust",
+      "group": "I4_RevHazard",
+      "family": "F_All_ScaleFree",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 32,
+      "n_oos": 9217,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.7488,
+          "brier_skill_pct": 8.49,
+          "ic": 0.306
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.7322,
+          "brier_skill_pct": 9.04,
+          "ic": 0.2891
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.8021,
+          "brier_skill_pct": 14.05,
+          "ic": 0.3586
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.7633,
+          "brier_skill_pct": 6.54,
+          "ic": 0.3554
+        },
+        "B6_Sharp_Bear": {
+          "n": 817,
+          "auroc": 0.7888,
+          "brier_skill_pct": 11.22,
+          "ic": 0.3251
+        }
+      },
+      "oos_spearman_ic": 0.3182,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.7585,
+      "oos_pr_auc": 0.3286,
+      "oos_brier_skill_pct": 10.12,
+      "base_rate_pct": 14.83,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I5_eff_ratio",
+      "group": "I5_ScaleEff",
+      "family": "F1_Pyramid_Geom",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 12,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.1893,
+          "r2": 0.0154
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.15,
+          "r2": 0.0019
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.1649,
+          "r2": 0.0253
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.0876,
+          "r2": 0.0002
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.0939,
+          "r2": 0.0011
+        }
+      },
+      "oos_spearman_ic": 0.1367,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": 0.0197,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I5_eff_ratio",
+      "group": "I5_ScaleEff",
+      "family": "F2_Vol_Energy",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 6,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.2203,
+          "r2": 0.0253
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.1588,
+          "r2": 0.041
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.0929,
+          "r2": -0.0312
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.2354,
+          "r2": -0.0379
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.2695,
+          "r2": 0.0311
+        }
+      },
+      "oos_spearman_ic": 0.1581,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": 0.0222,
+      "pos_skill_blocks": 3
+    },
+    {
+      "target": "Y_I5_eff_ratio",
+      "group": "I5_ScaleEff",
+      "family": "F3_Boundary_Memory",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 6,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.059,
+          "r2": -0.06
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.1009,
+          "r2": -0.0095
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.1097,
+          "r2": 0.0031
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": -0.0513,
+          "r2": -0.0195
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": -0.1615,
+          "r2": -0.0897
+        }
+      },
+      "oos_spearman_ic": 0.035,
+      "pos_ic_blocks": 3,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.0131,
+      "pos_skill_blocks": 1
+    },
+    {
+      "target": "Y_I5_eff_ratio",
+      "group": "I5_ScaleEff",
+      "family": "F4_Phase_Osc",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 4,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": -0.0135,
+          "r2": -0.0096
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.0142,
+          "r2": -0.0217
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.0089,
+          "r2": -0.0076
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": -0.0655,
+          "r2": -0.0029
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": -0.0444,
+          "r2": -0.0346
+        }
+      },
+      "oos_spearman_ic": -0.0415,
+      "pos_ic_blocks": 2,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.0043,
+      "pos_skill_blocks": 0
+    },
+    {
+      "target": "Y_I5_eff_ratio",
+      "group": "I5_ScaleEff",
+      "family": "F5_Age_Hazard",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 4,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.0748,
+          "r2": 0.0058
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.1047,
+          "r2": -0.0185
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.0346,
+          "r2": -0.0101
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.0824,
+          "r2": 0.0031
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": -0.0595,
+          "r2": -0.0529
+        }
+      },
+      "oos_spearman_ic": 0.0466,
+      "pos_ic_blocks": 4,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.0012,
+      "pos_skill_blocks": 2
+    },
+    {
+      "target": "Y_I5_eff_ratio",
+      "group": "I5_ScaleEff",
+      "family": "F_All_ScaleFree",
+      "sym": "even",
+      "kind": "reg",
+      "n_feat": 32,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "ic": 0.1293,
+          "r2": -0.0399
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "ic": 0.1672,
+          "r2": 0.037
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "ic": 0.1622,
+          "r2": -0.0592
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "ic": 0.048,
+          "r2": -0.1103
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "ic": 0.1296,
+          "r2": -0.0108
+        }
+      },
+      "oos_spearman_ic": 0.1307,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_r2": -0.0098,
+      "pos_skill_blocks": 1
+    },
+    {
+      "target": "Y_I5_macro_trend",
+      "group": "I5_ScaleEff",
+      "family": "F1_Pyramid_Geom",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 12,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.5951,
+          "brier_skill_pct": 0.89,
+          "ic": 0.1527
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.6248,
+          "brier_skill_pct": 3.71,
+          "ic": 0.2076
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.6637,
+          "brier_skill_pct": 6.47,
+          "ic": 0.2704
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.6118,
+          "brier_skill_pct": 3.61,
+          "ic": 0.1877
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "auroc": 0.5241,
+          "brier_skill_pct": -3.56,
+          "ic": 0.0394
+        }
+      },
+      "oos_spearman_ic": 0.1878,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.6139,
+      "oos_pr_auc": 0.4259,
+      "oos_brier_skill_pct": 3.29,
+      "base_rate_pct": 34.6,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I5_macro_trend",
+      "group": "I5_ScaleEff",
+      "family": "F2_Vol_Energy",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 6,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.6396,
+          "brier_skill_pct": 1.04,
+          "ic": 0.2242
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.6451,
+          "brier_skill_pct": 0.69,
+          "ic": 0.2413
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.6832,
+          "brier_skill_pct": 6.16,
+          "ic": 0.3025
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.7081,
+          "brier_skill_pct": 4.61,
+          "ic": 0.3491
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "auroc": 0.6528,
+          "brier_skill_pct": 4.7,
+          "ic": 0.2501
+        }
+      },
+      "oos_spearman_ic": 0.231,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.6402,
+      "oos_pr_auc": 0.4569,
+      "oos_brier_skill_pct": 3.22,
+      "base_rate_pct": 34.6,
+      "pos_skill_blocks": 5
+    },
+    {
+      "target": "Y_I5_macro_trend",
+      "group": "I5_ScaleEff",
+      "family": "F3_Boundary_Memory",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 6,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.5409,
+          "brier_skill_pct": -1.66,
+          "ic": 0.0657
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5608,
+          "brier_skill_pct": 0.6,
+          "ic": 0.1012
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.6016,
+          "brier_skill_pct": 2.31,
+          "ic": 0.1677
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.5765,
+          "brier_skill_pct": 0.82,
+          "ic": 0.1283
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "auroc": 0.4253,
+          "brier_skill_pct": -4.9,
+          "ic": -0.1222
+        }
+      },
+      "oos_spearman_ic": 0.0837,
+      "pos_ic_blocks": 4,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5508,
+      "oos_pr_auc": 0.3747,
+      "oos_brier_skill_pct": 0.25,
+      "base_rate_pct": 34.6,
+      "pos_skill_blocks": 4
+    },
+    {
+      "target": "Y_I5_macro_trend",
+      "group": "I5_ScaleEff",
+      "family": "F4_Phase_Osc",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 4,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.4757,
+          "brier_skill_pct": -1.55,
+          "ic": -0.0389
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5394,
+          "brier_skill_pct": 0.35,
+          "ic": 0.0655
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.5165,
+          "brier_skill_pct": -0.1,
+          "ic": 0.0272
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.4547,
+          "brier_skill_pct": -1.67,
+          "ic": -0.076
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "auroc": 0.517,
+          "brier_skill_pct": -0.03,
+          "ic": 0.0279
+        }
+      },
+      "oos_spearman_ic": 0.0083,
+      "pos_ic_blocks": 3,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.505,
+      "oos_pr_auc": 0.3479,
+      "oos_brier_skill_pct": -0.28,
+      "base_rate_pct": 34.6,
+      "pos_skill_blocks": 3
+    },
+    {
+      "target": "Y_I5_macro_trend",
+      "group": "I5_ScaleEff",
+      "family": "F5_Age_Hazard",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 4,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.5178,
+          "brier_skill_pct": -0.73,
+          "ic": 0.0286
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.5682,
+          "brier_skill_pct": 0.75,
+          "ic": 0.1134
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.5192,
+          "brier_skill_pct": 0.38,
+          "ic": 0.0318
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.5154,
+          "brier_skill_pct": 0.5,
+          "ic": 0.0259
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "auroc": 0.4221,
+          "brier_skill_pct": -3.07,
+          "ic": -0.1276
+        }
+      },
+      "oos_spearman_ic": 0.0391,
+      "pos_ic_blocks": 4,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.5237,
+      "oos_pr_auc": 0.366,
+      "oos_brier_skill_pct": 0.13,
+      "base_rate_pct": 34.6,
+      "pos_skill_blocks": 4
+    },
+    {
+      "target": "Y_I5_macro_trend",
+      "group": "I5_ScaleEff",
+      "family": "F_All_ScaleFree",
+      "sym": "even",
+      "kind": "clf_even",
+      "n_feat": 32,
+      "n_oos": 9264,
+      "skipped_sym": false,
+      "blocks": {
+        "B2_HighVol_Bear": {
+          "n": 2190,
+          "auroc": 0.6064,
+          "brier_skill_pct": 0.85,
+          "ic": 0.1709
+        },
+        "B3_Recovery_ETF": {
+          "n": 2736,
+          "auroc": 0.6391,
+          "brier_skill_pct": 3.52,
+          "ic": 0.2313
+        },
+        "B4_PostHalving_ChopBull": {
+          "n": 2370,
+          "auroc": 0.6466,
+          "brier_skill_pct": 4.93,
+          "ic": 0.2421
+        },
+        "B5_LowVol_Bull": {
+          "n": 1104,
+          "auroc": 0.634,
+          "brier_skill_pct": 1.05,
+          "ic": 0.2249
+        },
+        "B6_Sharp_Bear": {
+          "n": 864,
+          "auroc": 0.565,
+          "brier_skill_pct": -2.78,
+          "ic": 0.1064
+        }
+      },
+      "oos_spearman_ic": 0.2024,
+      "pos_ic_blocks": 5,
+      "n_eval_blocks": 5,
+      "oos_auroc": 0.6229,
+      "oos_pr_auc": 0.451,
+      "oos_brier_skill_pct": 2.59,
+      "base_rate_pct": 34.6,
+      "pos_skill_blocks": 5
+    }
+  ],
+  "economic_lift_cs8_p1": [
+    {
+      "proxy": "I1_ret7d_hat",
+      "source_key": "Y_I1_ret7d__F_All_ScaleFree",
+      "n_trades": 275,
+      "n_lo": 92,
+      "n_hi": 92,
+      "lo_mean_net40_pct": -0.064,
+      "hi_mean_net40_pct": 0.339,
+      "hi_minus_lo_net40_pct": 0.403,
+      "lo_mean_mae_pct": -2.233,
+      "hi_mean_mae_pct": -3.886,
+      "ic_trade_net40": -0.0303,
+      "ic_trade_mae": -0.2252
+    },
+    {
+      "proxy": "I1_fp3_hat",
+      "source_key": "Y_I1_fp3_pm__F_All_ScaleFree",
+      "n_trades": 275,
+      "n_lo": 92,
+      "n_hi": 92,
+      "lo_mean_net40_pct": -0.009,
+      "hi_mean_net40_pct": 0.227,
+      "hi_minus_lo_net40_pct": 0.237,
+      "lo_mean_mae_pct": -2.006,
+      "hi_mean_mae_pct": -3.571,
+      "ic_trade_net40": 0.0205,
+      "ic_trade_mae": -0.17
+    },
+    {
+      "proxy": "I2_log_rv7d_hat",
+      "source_key": "Y_I2_log_rv7d__F_All_ScaleFree",
+      "n_trades": 275,
+      "n_lo": 92,
+      "n_hi": 92,
+      "lo_mean_net40_pct": 0.04,
+      "hi_mean_net40_pct": 0.342,
+      "hi_minus_lo_net40_pct": 0.301,
+      "lo_mean_mae_pct": -3.714,
+      "hi_mean_mae_pct": -2.818,
+      "ic_trade_net40": 0.0052,
+      "ic_trade_mae": 0.2268
+    },
+    {
+      "proxy": "I2_sym_mae7d_hat",
+      "source_key": "Y_I2_sym_mae7d__F_All_ScaleFree",
+      "n_trades": 275,
+      "n_lo": 93,
+      "n_hi": 92,
+      "lo_mean_net40_pct": -0.049,
+      "hi_mean_net40_pct": 0.293,
+      "hi_minus_lo_net40_pct": 0.342,
+      "lo_mean_mae_pct": -3.719,
+      "hi_mean_mae_pct": -2.304,
+      "ic_trade_net40": 0.0581,
+      "ic_trade_mae": 0.2537
+    },
+    {
+      "proxy": "I3_lvl_hold_hat",
+      "source_key": "Y_I3_lvl_hold__F_All_ScaleFree",
+      "n_trades": 156,
+      "n_lo": 52,
+      "n_hi": 52,
+      "lo_mean_net40_pct": -0.077,
+      "hi_mean_net40_pct": 0.564,
+      "hi_minus_lo_net40_pct": 0.642,
+      "lo_mean_mae_pct": -3.377,
+      "hi_mean_mae_pct": -3.446,
+      "ic_trade_net40": 0.0606,
+      "ic_trade_mae": 0.0763
+    },
+    {
+      "proxy": "I4_rev_near_hat",
+      "source_key": "Y_I4_rev_near__F_All_ScaleFree",
+      "n_trades": 272,
+      "n_lo": 91,
+      "n_hi": 91,
+      "lo_mean_net40_pct": 0.424,
+      "hi_mean_net40_pct": -0.194,
+      "hi_minus_lo_net40_pct": -0.618,
+      "lo_mean_mae_pct": -1.468,
+      "hi_mean_mae_pct": -4.959,
+      "ic_trade_net40": -0.1154,
+      "ic_trade_mae": -0.4639
+    },
+    {
+      "proxy": "I4_exhaust_hat",
+      "source_key": "Y_I4_exhaust__F_All_ScaleFree",
+      "n_trades": 272,
+      "n_lo": 91,
+      "n_hi": 91,
+      "lo_mean_net40_pct": 0.334,
+      "hi_mean_net40_pct": 0.131,
+      "hi_minus_lo_net40_pct": -0.204,
+      "lo_mean_mae_pct": -1.806,
+      "hi_mean_mae_pct": -4.455,
+      "ic_trade_net40": -0.1518,
+      "ic_trade_mae": -0.4054
+    },
+    {
+      "proxy": "I5_eff_ratio_hat",
+      "source_key": "Y_I5_eff_ratio__F_All_ScaleFree",
+      "n_trades": 275,
+      "n_lo": 92,
+      "n_hi": 92,
+      "lo_mean_net40_pct": 0.108,
+      "hi_mean_net40_pct": 0.488,
+      "hi_minus_lo_net40_pct": 0.38,
+      "lo_mean_mae_pct": -3.716,
+      "hi_mean_mae_pct": -2.212,
+      "ic_trade_net40": -0.0044,
+      "ic_trade_mae": 0.2082
+    },
+    {
+      "proxy": "I5_macro_trend_hat",
+      "source_key": "Y_I5_macro_trend__F_All_ScaleFree",
+      "n_trades": 275,
+      "n_lo": 92,
+      "n_hi": 92,
+      "lo_mean_net40_pct": 0.178,
+      "hi_mean_net40_pct": 0.38,
+      "hi_minus_lo_net40_pct": 0.201,
+      "lo_mean_mae_pct": -3.288,
+      "hi_mean_mae_pct": -2.503,
+      "ic_trade_net40": -0.0106,
+      "ic_trade_mae": 0.2318
+    }
+  ],
+  "economic_lift_cs6_p3": [
+    {
+      "proxy": "I1_ret7d_hat",
+      "source_key": "Y_I1_ret7d__F_All_ScaleFree",
+      "n_trades": 276,
+      "n_lo": 92,
+      "n_hi": 92,
+      "lo_mean_net40_pct": -0.047,
+      "hi_mean_net40_pct": 0.339,
+      "hi_minus_lo_net40_pct": 0.385,
+      "lo_mean_mae_pct": -2.208,
+      "hi_mean_mae_pct": -3.886,
+      "ic_trade_net40": -0.0357,
+      "ic_trade_mae": -0.2276
+    },
+    {
+      "proxy": "I1_fp3_hat",
+      "source_key": "Y_I1_fp3_pm__F_All_ScaleFree",
+      "n_trades": 276,
+      "n_lo": 92,
+      "n_hi": 92,
+      "lo_mean_net40_pct": 0.001,
+      "hi_mean_net40_pct": 0.227,
+      "hi_minus_lo_net40_pct": 0.227,
+      "lo_mean_mae_pct": -2.013,
+      "hi_mean_mae_pct": -3.571,
+      "ic_trade_net40": 0.014,
+      "ic_trade_mae": -0.173
+    },
+    {
+      "proxy": "I2_log_rv7d_hat",
+      "source_key": "Y_I2_log_rv7d__F_All_ScaleFree",
+      "n_trades": 276,
+      "n_lo": 92,
+      "n_hi": 92,
+      "lo_mean_net40_pct": 0.044,
+      "hi_mean_net40_pct": 0.342,
+      "hi_minus_lo_net40_pct": 0.298,
+      "lo_mean_mae_pct": -3.714,
+      "hi_mean_mae_pct": -2.818,
+      "ic_trade_net40": -0.0022,
+      "ic_trade_mae": 0.2209
+    },
+    {
+      "proxy": "I2_sym_mae7d_hat",
+      "source_key": "Y_I2_sym_mae7d__F_All_ScaleFree",
+      "n_trades": 276,
+      "n_lo": 92,
+      "n_hi": 92,
+      "lo_mean_net40_pct": 0.009,
+      "hi_mean_net40_pct": 0.293,
+      "hi_minus_lo_net40_pct": 0.283,
+      "lo_mean_mae_pct": -3.584,
+      "hi_mean_mae_pct": -2.304,
+      "ic_trade_net40": 0.0502,
+      "ic_trade_mae": 0.2478
+    },
+    {
+      "proxy": "I3_lvl_hold_hat",
+      "source_key": "Y_I3_lvl_hold__F_All_ScaleFree",
+      "n_trades": 156,
+      "n_lo": 52,
+      "n_hi": 52,
+      "lo_mean_net40_pct": -0.077,
+      "hi_mean_net40_pct": 0.564,
+      "hi_minus_lo_net40_pct": 0.642,
+      "lo_mean_mae_pct": -3.377,
+      "hi_mean_mae_pct": -3.446,
+      "ic_trade_net40": 0.0606,
+      "ic_trade_mae": 0.0763
+    },
+    {
+      "proxy": "I4_rev_near_hat",
+      "source_key": "Y_I4_rev_near__F_All_ScaleFree",
+      "n_trades": 273,
+      "n_lo": 91,
+      "n_hi": 91,
+      "lo_mean_net40_pct": 0.424,
+      "hi_mean_net40_pct": -0.172,
+      "hi_minus_lo_net40_pct": -0.596,
+      "lo_mean_mae_pct": -1.468,
+      "hi_mean_mae_pct": -4.918,
+      "ic_trade_net40": -0.1118,
+      "ic_trade_mae": -0.4611
+    },
+    {
+      "proxy": "I4_exhaust_hat",
+      "source_key": "Y_I4_exhaust__F_All_ScaleFree",
+      "n_trades": 273,
+      "n_lo": 91,
+      "n_hi": 91,
+      "lo_mean_net40_pct": 0.334,
+      "hi_mean_net40_pct": 0.131,
+      "hi_minus_lo_net40_pct": -0.204,
+      "lo_mean_mae_pct": -1.806,
+      "hi_mean_mae_pct": -4.455,
+      "ic_trade_net40": -0.1501,
+      "ic_trade_mae": -0.4048
+    },
+    {
+      "proxy": "I5_eff_ratio_hat",
+      "source_key": "Y_I5_eff_ratio__F_All_ScaleFree",
+      "n_trades": 276,
+      "n_lo": 92,
+      "n_hi": 92,
+      "lo_mean_net40_pct": 0.08,
+      "hi_mean_net40_pct": 0.488,
+      "hi_minus_lo_net40_pct": 0.408,
+      "lo_mean_mae_pct": -3.684,
+      "hi_mean_mae_pct": -2.212,
+      "ic_trade_net40": -0.0097,
+      "ic_trade_mae": 0.204
+    },
+    {
+      "proxy": "I5_macro_trend_hat",
+      "source_key": "Y_I5_macro_trend__F_All_ScaleFree",
+      "n_trades": 276,
+      "n_lo": 92,
+      "n_hi": 92,
+      "lo_mean_net40_pct": 0.218,
+      "hi_mean_net40_pct": 0.38,
+      "hi_minus_lo_net40_pct": 0.162,
+      "lo_mean_mae_pct": -3.181,
+      "hi_mean_mae_pct": -2.503,
+      "ic_trade_net40": -0.0175,
+      "ic_trade_mae": 0.2266
+    }
+  ],
+  "runtime_sec": 94.89
+}

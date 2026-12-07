@@ -1,0 +1,34 @@
+issue: 190
+experiment_id: CS-09
+title: Oracle Ideal-Information Targets (I1*..I5*) & Scale-Free Purged WF Predictability Map
+concept_doc: 01_CONCEPTS/ideal-information-hierarchy.md (CONC-INF-001)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  grid: 4H
+  dev_universe: 2020-01-01..2026-03-31
+  holdout_sealed_after: "2026-04-01"
+  oos_blocks:
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+  purge_hours: 168
+oracle_targets:
+  I1_DirAsym: [Y_I1_ret7d, Y_I1_fp3_pm]
+  I2_RangeVol: [Y_I2_log_rv7d, Y_I2_sym_mae7d]
+  I3_LevelHold: [Y_I3_lvl_hold]
+  I4_RevHazard: [Y_I4_rev_near, Y_I4_exhaust]
+  I5_ScaleEff: [Y_I5_eff_ratio, Y_I5_macro_trend]
+feature_families_scalefree:
+  - F1_Pyramid_Geom
+  - F2_Vol_Energy
+  - F3_Boundary_Memory
+  - F4_Phase_Osc
+  - F5_Age_Hazard
+  - F_All_ScaleFree
+knowledge_ids:
+  - K-134
+  - K-135
