@@ -59,6 +59,7 @@
 例：
 
 * MTF Framework
+* Ideal Information Hierarchy (Oracle → 近似 → 意思決定体系)
 * Market Structure
 * Market Regime
 * Volatility
