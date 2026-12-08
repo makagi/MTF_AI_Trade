@@ -1,0 +1,110 @@
+review_id: MOR-192-01
+experiment: EXP-192
+date: '2026-10-30'
+reviewer: '@makagi'
+cases:
+- case_id: 1
+  stage_a_call: long
+  stage_a_rationale: 'Step2[escalated]: 30dレンジ24.3%で安値切上げ＋BB2.28ATR極限スクイーズ＋AFS3。SMA377(+3.99ATR)/610(+7.86ATR)まで余地あり、直近安値-1.9ATRリスク対比で爆発期待'
+  stage_b_comment: 'HIT(M1,+12.63ATR,+8.67%): Step2エスカレーションで30dレンジ24.3%の切り上げ＋BB2.28ATR極限スクイーズ＋SMA377/610空白(+4.0/+7.9ATR)を正しく見抜き上放れ的中'
+  tags:
+  - step2_hit
+  - squeeze_breakout
+  - profit_room_clear
+  - m1_miss_candidate
+  revealed_label: M1
+- case_id: 2
+  stage_a_call: long
+  stage_a_rationale: 'Step1: Price>21..233完全PO、Slope233プラス転換直後、BB幅3.08ATR収縮上放れ・AFS底打ち2・1m足高値回復、頭上抵抗ゼロで青天井余地3-5+ATR'
+  stage_b_comment: 'MISS(C1,+0.37ATR,-4.98%): Step1 chart上(SMA21..233)では完全POに見えたが、Step1未表示の上位SMA610(+0.26ATR,傾き-0.104)/SMA987(+0.84ATR,傾き-0.101)が直上に覆い被さっており+15hにSMA610/987へ頭をぶつけて失速反落'
+  tags:
+  - step1_miss
+  - hidden_higher_order_ceiling
+  - sma610_987_cap
+  revealed_label: C1
+- case_id: 3
+  stage_a_call: long
+  stage_a_rationale: 'Step1: 完全PO・Slopeプラス・MacroAge1.35。BB幅2.45ATR極度スクイーズ＋SMA21/34上で浅いフラッグ消化、頭上抵抗ゼロで+3-5+ATR拡大余地'
+  stage_b_comment: 'HIT(M1,+35.00ATR,+13.00%): 完全PO＋BB2.45ATR極度スクイーズ＋上位SMA233..987全上向き下方支持(-8.4..-19.2ATR)で+35ATR大相場を捕捉'
+  tags:
+  - step1_hit
+  - tight_squeeze_flag
+  - aligned_higher_order
+  revealed_label: M1
+- case_id: 4
+  stage_a_call: skip
+  stage_a_rationale: 'Step2[escalated]: 30d安値から+8.04ATR垂直急騰後(AFS7=92.1)で下値押し目棚なし。直上+0.56/+2.03ATRに下向きSMA610/987が近接しRR不足'
+  stage_b_comment: 'HIT(C2,+1.41ATR,-2.75%): Step2エスカレーションで+8.04ATR垂直急騰直後の下向きSMA610(+0.56ATR)/SMA987(+2.03ATR)天井を看破して-5.83ATR反落を回避'
+  tags:
+  - step2_hit
+  - vertical_extension_trap
+  - higher_order_ceiling
+  - c2_loss_explained
+  revealed_label: C2
+- case_id: 5
+  stage_a_call: long
+  stage_a_rationale: 'Step2[escalated]: 30dレンジ38.9%・SMA233(+0.136)上向きでSMA89支持確認済み。SMA377(+0.55ATR)先にSMA610(+6.89ATR)/987(+13.31ATR)の大空白地帯'
+  stage_b_comment: 'HIT(M1,+4.68ATR,+6.04%): 直上SMA377(+0.55ATR,負傾き)の減点バイアスを排しSMA233上向き支持とSMA610(+6.89ATR)空白を評価して+4.68ATR反発を捕捉'
+  tags:
+  - step2_hit
+  - overcome_single_sma_bias
+  - profit_room_clear
+  revealed_label: M1
+- case_id: 6
+  stage_a_call: long
+  stage_a_rationale: 'Step1: MacroAge0.01で144/233GC直後、全Slopeプラス。SMA21はるか上の健全押し目を1m足で切り上げ高値引け、AFS0で過熱解消済み'
+  stage_b_comment: 'MISS(C1,+0.73ATR,-4.51%): 急伸後AFS急低下かつ上位SMA377/610がほぼ水平(+0.003/+0.038)の中位レンジ(59.2%)で13h以上高値更新できず失速、その後24h目に急落'
+  tags:
+  - step1_miss
+  - post_spike_stall
+  - flat_higher_order
+  revealed_label: C1
+- case_id: 7
+  stage_a_call: skip
+  stage_a_rationale: 'Step1: 120hレンジ下限下方ブレイク直後でSMA21..233すべて頭上+3.2-4.7ATRに密集下降中、Slope55=-0.13、BB下拡大・落ちるナイフ'
+  stage_b_comment: 'HIT(C2,+0.23ATR,-3.10%): 全主軸SMA21..233(+3.2..+4.7ATR)＋上位SMA233/610負傾き下へのナイフ落下をStep1で即時回避(-6.35ATR逆行)'
+  tags:
+  - step1_hit
+  - falling_knife_under_resistance
+  - c2_loss_explained
+  revealed_label: C2
+- case_id: 8
+  stage_a_call: skip
+  stage_a_rationale: 'Step2[escalated]: 30dレンジ97.0%(+49.45ATR)極端高値圏で30d高値壁(+1.51ATR)直前、1m足でBB上限突入後連続陰線フェード、RR悪'
+  stage_b_comment: 'HIT(C1,+0.23ATR,-3.84%): Step2で30d高値圏97.0%(+49.45ATR伸長・天井+1.51ATR)＋1m連続陰線フェードを看破し-9.45ATR急落を回避'
+  tags:
+  - step2_hit
+  - range_exhaustion_top
+  - fade_1m
+  revealed_label: C1
+- case_id: 9
+  stage_a_call: long
+  stage_a_rationale: 'Step1: 完全PO・Slope全プラス、SMA55上の浅いフラッグでBB幅2.71ATR緊密スクイーズ、AFS3再加速・SMA21/34再上抜け確定'
+  stage_b_comment: 'HIT(M1,+6.82ATR,+1.85%): Case02と酷似したが上位SMA233..987全上向き＆下方-7.0..-8.5ATRに位置しており天井抵抗ゼロのまま+6.82ATR続伸'
+  tags:
+  - step1_hit
+  - aligned_higher_order
+  - squeeze_breakout
+  revealed_label: M1
+- case_id: 10
+  stage_a_call: long
+  stage_a_rationale: 'Step2[escalated]: 30dレンジ47.7%でSMA233/377/610すべて下方上向き支持＋ハイタイトフラッグ、SMA987(+6.82ATR)まで空白地帯'
+  stage_b_comment: 'HIT(M1,+4.25ATR,+0.57%): Step2でSMA233/377/610全上抜き上向き支持とSMA987(+6.82ATR)空白を確認し+4.25ATR続伸を捕捉'
+  tags:
+  - step2_hit
+  - high_tight_flag
+  - higher_order_vacuum
+  revealed_label: M1
+summary:
+  stage_a_accuracy_score: 0.8
+  step2_escalated_accuracy_score: 1.0
+  candidate_hypotheses:
+  - id: MOR-192-H1
+    title: Higher-Order SMA 377/610/987 Ceiling Distance vs Aligned Support Separation (Case 02/04 C1/C2 vs Case 09/10 M1)
+    observation: Case 02 (-4.98%) displayed a full SMA 21..233 PO in Step 1 but hit descending SMA 610 (+0.26 ATR) and SMA 987 (+0.84 ATR) within +15h; Case 04 (-2.75%) likewise slammed into descending SMA 610/987 (+0.56/+2.03 ATR) after a +8.04 ATR vertical surge, whereas Case 09 (+6.82 ATR) and Case 10 (+4.25 ATR) cleared rising higher-order layers with +6.8+ ATR headroom.
+  - id: MOR-192-H2
+    title: Extreme Range Exhaustion + 1m Fade / Post-Spike Horizontal Stall (Case 08/06 C1 vs Case 01/05 M1)
+    observation: Case 08 stalled at 30d Pos 97.0% (+1.51 ATR below 30d high) with continuous 1m negative fade (-9.45 ATR MAE), and Case 06 failed to break high over 13h while AFS collapsed near flat SMA 377/610 (-4.51%). Contrasted with Case 01 (24.3% Pos squeeze breakout +12.63 ATR) and Case 05 (+6.89 ATR vacuum above SMA377, +4.68 ATR), coupling I4 exhaust hazard with range-top fade / flat macro slope offers testable exit tightening and sizing relief.
+  - id: MOR-192-H3
+    title: Dual C2 Loss Archetypes Under CS10_P3 (Vertical Ceiling Collision vs Falling Knife Under All SMAs)
+    observation: Both sampled C2 portfolio losses (Case 04 and Case 07) were caught blind (Step 2 and Step 1) and split into vertical extension into macro resistance (04) vs breakdown below declining SMA 21..233 (07). Next validation should test combining R3_I4_TrailTight and C1_I5_EffSize inside CS10_P3 alongside causal higher-order ceiling proximity.
