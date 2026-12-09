@@ -427,7 +427,7 @@ graph TD
     CS12["CS-12 (#196): 196-cs12-info-usage-vs-missing-info"]
     K138 --> CS12
     K139 --> CS12
-    CS12 --> K140["K-140: 既存情報条件付け SA_1DShield(+57.66%/B26 +20.43%/BestUsage Tot60 +26.25%) vs 一律鈍感化反証(Conf2 -17.76%/DZ -34.50%)<br/>(Supported Conditional Usage 🔬🛡️)"]:::supported
+    CS12 --> K140["K-140: SA_1DShield(+57.66%/B26 +20.43%)もLong -17.55%pt・Giveback -68.44%歪みで一律鈍感化同様パッチ反証/非採用<br/>(Constrained / Refuted Exit Patch 🛑🔬)"]:::constrained
     CS12 --> K141["K-141: 超長期ボックス sf_macro_chop_z 統合 CS12_P3(Cal 5.00/1mDD -37.64%/B26Cal 2.58) & 4H曲率トレール 5/5黒字(+44.45%)<br/>(Supported Missing Info Breakthrough 🏆)"]:::supported
 ```
 
@@ -2253,15 +2253,15 @@ graph TD
 
 ---
 
-### K-140: 既存情報の階層条件付き活用則（`1D` 順行時限定 `SA_1DShield` による `4H` Shakeout 低減 vs 一律鈍感化反証）
+### K-140: `SA` 閾値緩和パッチ（一律・`1D` 条件付き共）の普遍性反証と `4h_sa_flip` 置換の必要性
 
 * **発見元**: `CS-12` ([#196](https://github.com/makagi/MTF_AI_Trade/issues/196))
-* **ステータス**: **支持階層条件付活用・一律鈍感化反証 (Supported Conditional Usage & Refuted Flat Hysteresis 🔬🛡️)**
-* **概要**: `F_I2_NoiseShakeout`（47/47 が 1 本 `4h_sa_flip` 撤退、退場時 `78.7%` が `1D pos_cont_1d` 順行中）に対し「同じ既存情報」の使い方を比較した結果：
-  1. **一律鈍感化は壊滅的反証**: `SA_Confirm2` (`Tot40 -17.76% / Tot60 -58.62%`)・`SA_Deadzone05` (`Tot40 -34.50% / Tot60 -77.13%`) は、上位 `1D` 逆行中のナイフ局面でも逃げ遅れ `Giveback / Fakeout` 損失を倍増させた。
-  2. **上位 `1D` 順行限定確認 (`SA_1DShield`) で大幅改善**: `1D pos_cont_1d` と順行中のみ 2 本確認（逆行中は即 1 本撤退）に切り替えると、Shakeout は `47 -> 35` 件へ減少し **`Tot40 +57.66% / Tot60 +13.59% / B26 +20.43%` (`3/5` blks)** へ改善。`OppWallVeto + I5ChopDelev` と統合した `CS12_R3_BestUsage` は **`N=202, PF 1.25, Tot40 +67.39%, Tot60 +26.25%, Calmar 1.89, B26 +23.34%`** を記録し、新規特徴量ゼロの `CS12_P2_Usage_Full` で **`Calmar 4.65 / 1mDD -43.68% / B26 +95.26% (B26Cal 2.18, p=0.0200)`** に到達した（また `S1_I4Delev_I5Eff` 単体は `B26 +125.97%, 4/5 blks`）。
+* **ステータス**: **制約付き・非採用パッチ (Constrained / Not Promoted as Universal Exit 🛑🔬)**
+* **概要**: `F_I2_NoiseShakeout`（47/47 が 1 本 `4h_sa_flip` 撤退、退場時 `78.7%` が `1D pos_cont_1d` 順行中）に対し `4h_sa_flip` の緩和方法2種を比較した結果、いずれも普遍的・構造的解決として不適格と判定された：
+  1. **一律鈍感化 (`SA_Confirm2 -17.76% / Deadzone05 -34.50%`)**: 上位逆行中のナイフ局面でも逃げ遅れ `Giveback / Fakeout` が激増して壊滅。
+  2. **`1D` 順行限定 `SA_1DShield` (`Tot40 +57.66% / B26 +20.43%`)**: 表面合算は伸びたものの、**`Long` が `+27.35% -> +9.80%` (`-17.55%pt`) へ劣化し、強気 3 ブロック (`B1, B3, B5`) すべてで悪化**、`Short` (`+47.86%`) 偏重かつ **`Giveback` (`-43.12% -> -68.44%`)・`Fakeout` (`-46.75% -> -62.38%`) 損失が肥大**する歪みを生じたため非採用へ格下げした（`S1_I4Delev_I5Eff` の `B26 +125.97%` のみ継続有効）。
 * **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/196-cs12-info-usage-vs-missing-info/record.md`](experiments/196-cs12-info-usage-vs-missing-info/record.md) ([#196](https://github.com/makagi/MTF_AI_Trade/issues/196))
-* **仕様への影響**: 下位足エグジットのヒステリシスは固定化せず、必ず上位時間軸状態による条件付きゲートとして設計する原則を確立。
+* **仕様への影響**: 低 S/N の回帰符号 (`4h_sa_flip`) を条件付きで緩めるパッチを禁止し、次期 `CS-13` で `4h_sa_flip` 自体を純粋価格構造無効化へ置換する方針を決定。
 
 ---
 
@@ -2347,4 +2347,4 @@ graph TD
 | 2026-12-08 | 5.7.0 | CONC-INF-001 (#188) & CS-09 (#190) 反映、Oracle 5成分近似ヒエラルキー I2* (+0.448) > I4* (枯渇 AUROC 0.758, 接近 0.640) > I3* (保持 0.629) > I5* (大波 0.623) 全 5/5 Blks vs I1* 方向壁 (AUROC 0.517)（K-134 Supported Hierarchy 🔬🏆）、および CS8_P1 実トレード上の I3 境界保持 (+0.642% Lift)・I4 反転ハザード分離 (+0.424%/-1.47% MAE vs -0.194%/-4.96% MAE, IC_MAE -0.464)（K-135 Supported Economic Lift 🏆）を登録・計135知見へ拡充 | @makagi / [#188](https://github.com/makagi/MTF_AI_Trade/issues/188), [#190](https://github.com/makagi/MTF_AI_Trade/issues/190) |
 | 2026-12-09 | 5.8.0 | CS-10 (#192) 反映、因果四半期 OOS 理想情報 ($\hat{\mathcal{I}}_3, \hat{\mathcal{I}}_4$) × `sf_cliff_density <= 0.50` 統合ポートフォリオ `CS10_P3` (`Calmar 4.37 / 1mDD -50.41% / B2..B6 Calmar 1.87 / 4of5 / p=0.0290`, 4×4 平坦プラトー `4.04..4.16`, MOR-192-01 Stage A 80%/Step 2 100%)（K-136 Supported Portfolio Upgrade 🏆）、および `I4/I5` 制御の役割分離則（`4H R3_I4_TrailTight` `Tot60 +2.08%/PF 1.21/Cal 1.41` & `1D C1_I5_EffSize` `Cal 4.21/B26 +114.56%` vs `R3_I4_Brake`/`S1_I4_TrailTight` 反証）（K-137 Supported Role Separation 🔬🛡️）を登録・計137知見へ拡充 | @makagi / [#192](https://github.com/makagi/MTF_AI_Trade/issues/192) |
 | 2026-12-09 | 5.9.0 | CS-11 (#194) 反映、5軸フォレンジック失敗分類による「純ノイズ ~20% vs 構造的要因 ~80%」の二極解明と `CS-10` Brake/S1-B5 破綻解剖（K-138 Supported Failure Taxonomy 🔬）、および `CS11_P2` シナジー統合 (`Calmar 4.85 / 1mDD -43.85% / B26Cal 1.94 / p=0.0265`)・スケールフリー逆傾き壁防御による `4H` 初 Post-Bubble 黒字化 (`R3_OppWallVeto +56.40% / Tot60 +10.79% / Calmar 1.64 / B26 +4.21%`, `R3_I5ChopDelev B26 +5.45%` vs `GivebackTrail` 反証)（K-139 Supported Synergy Upgrade 🏆）を登録・計139知見へ拡充 | @makagi / [#194](https://github.com/makagi/MTF_AI_Trade/issues/194) |
-| 2026-12-09 | 6.0.0 | CS-12 (#196) 反映、既存情報の条件付き最適活用則 (`SA_1DShield +57.66%/B26 +20.43%`, `BestUsage Tot60 +26.25%/Cal 1.89`, `CS12_P2 B26Cal 2.18/p=0.0200` vs 一律 `SA_Confirm2 -17.76%/Deadzone05 -34.50%` 反証)（K-140 Supported Conditional Usage 🔬🛡️）、および不足していた超長期 34..144日ボックス/ウィップソー `sf_macro_chop_z` × `4H` 曲率減速トレール統合 (`CS12_P3 Calmar 5.00/1mDD -37.64%/B26Cal 2.58/p=0.0240`, `R3_CurvRollTrail B2..B6 5/5 +44.45%`)（K-141 Supported Missing Info Breakthrough 🏆）を登録・計141知見へ拡充 | @makagi / [#196](https://github.com/makagi/MTF_AI_Trade/issues/196) |
+| 2026-12-09 | 6.0.0 | CS-12 (#196) 反映、一律 `SA` 鈍感化 (`Conf2 -17.76%/DZ -34.50%`) および `SA_1DShield` (`+57.66%` の裏で `Long -17.55%pt/Giveback -68.44%` 歪み発生) を非採用パッチへ是正（K-140 Constrained / Refuted Exit Patch 🛑🔬）、および不足していた超長期 34..144日ボックス/ウィップソー `sf_macro_chop_z` × `4H` 曲率減速トレール統合 (`CS12_P3 Calmar 5.00/1mDD -37.64%/B26Cal 2.58/p=0.0240`, `R3_CurvRollTrail B2..B6 5/5 +44.45%`)（K-141 Supported Missing Info Breakthrough 🏆）を登録・計141知見へ拡充 | @makagi / [#196](https://github.com/makagi/MTF_AI_Trade/issues/196) |

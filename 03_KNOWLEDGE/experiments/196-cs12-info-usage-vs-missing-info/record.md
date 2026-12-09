@@ -5,7 +5,7 @@
 - **Date:** 2026-12-09
 - **Concept Reference:** [01_CONCEPTS/ideal-information-hierarchy.md](../../01_CONCEPTS/ideal-information-hierarchy.md) (`CONC-INF-001`), `CS-11` ([#194](https://github.com/makagi/MTF_AI_Trade/issues/194))
 - **Knowledge IDs:** `K-140`, `K-141`
-- **Status:** **Supported Track A Existing-Info Hierarchy (`SA_1DShield` / `CS12_P2` B26Cal 2.18) & Supported Track B Missing Macro-Box/Curvature Breakthrough (`CS12_P3` Calmar 5.00 / 1mDD -37.64% / B26Cal 2.58; `R3_CurvRollTrail` B2..B6 5/5 +44.45%) 🏆🔬**
+- **Status:** **Constrained `SA_1DShield` Patch Refuted as Universal Exit (`K-140`: Long -17.55%pt & Giveback -68.44% Distortion) / Supported `sf_macro_chop_z` & `CurvRollTrail` (`K-141`: `CS12_P3` Calmar 5.00 / `R3_CurvRollTrail` B2..B6 5/5 +44.45%) 🔬🛡️🏆**
 - **Cost & Evaluation Spec:** `SPEC-EVAL-001 v1.0.0` (`BTCUSD` Full 75M `2020-01-01..2026-03-31` & Post-Bubble OOS `B2..B6` `2022-01..2026-03`, `1m` MTM, `40 / 60 bps`)。**Final Holdout (`>= 2026-04-01 00:00Z`) は 100% SEALED / 未開封・未評価**。
 
 ---
@@ -40,8 +40,10 @@
 | `CS11_R3_Cliff50_TrailTight` | 223 (78/145) | +48.77% | +2.68% | `47` (`-48.05%`) | `26` (`-43.12%`) | `15` (`-46.75%`) | ベースライン (`1`本SA即撤退) |
 | `CS12_R3_SA_Confirm2`（**反証**） | 193 (68/125) | **-17.76%** | +6.41% | `27` (`-52.68%`) | `43` (`-83.55%`) | `16` (`-82.58%`) | 一律確認で `Giveback/Fakeout` 激増 |
 | `CS12_R3_SA_Deadzone05`（**反証**） | 200 (67/133) | **-34.50%** | -40.24% | `32` (`-62.33%`) | `40` (`-72.81%`) | `18` (`-93.79%`) | 一律デッドゾーンもナイフ拡大 |
-| **`CS12_R3_SA_1DShield`** | 208 (73/135) | **+57.66%** | **+20.43%** | **`35` (`-45.92%`)** | `38` (`-68.44%`) | `14` (`-62.38%`) | `1D` 順行限定で `B26 +17.75pt` 改善 |
-| **`CS12_R3_BestUsage`** | 202 (72/130) | **+67.39%** | **+23.34%** | **`34` (`-44.93%`)** | `38` (`-64.90%`) | `14` (`-60.31%`) | `OppWallVeto + I5Chop + 1DShield` 統合 |
+| **`CS12_R3_SA_1DShield`**（**非採用・歪み有**） | 208 (73/135) | +57.66% | +20.43% | `35` (`-45.92%`) | **`38` (`-68.44%`)** | **`14` (`-62.38%`)** | **Long -17.55%pt (`+9.80%` vs `+27.35%`)・全強気期悪化・Giveback肥大** |
+| **`CS12_R3_BestUsage`**（参考値） | 202 (72/130) | +67.39% | +23.34% | `34` (`-44.93%`) | `38` (`-64.90%`) | `14` (`-60.31%`) | 1DShield 含む参考（Long +14.76% / Short +52.62% 偏重） |
+
+> **重要追記（普遍性・構造的裏付け監査による格下げ）**: `SA_1DShield` は一見 `Tot40 +57.66%` へ向上したものの、Long/Short・ブロック別監査により **`Long: +27.35% -> +9.80%`（`-17.55%pt`）、強気 3 ブロック（`B1: +46.09% -> +37.23%`, `B3: +16.87% -> +16.51%`, `B5: +9.29% -> +5.29%`）すべてで悪化**し、`Giveback` (`-43.12% -> -68.44%`) と `Fakeout` (`-46.75% -> -62.38%`) を肥大化させた局所的トレードオフ（`Short +47.86%` 偏重パッチ）であることが判明した。根本原因は低 S/N の回帰符号 (`4h_sa_flip`) を撤退軸のまま残した点にあり、`CS-13` で `4h_sa_flip` 自体の廃止・構造的撤退置換へ進む。
 
 ### 3.2 不足情報 (`sf_macro_chop_z`) のレジーム識別力監査
 | Block | `KER Macro` | `Box-In` | `FlipRate` | **`sf_macro_chop_z`** | 解釈 |
@@ -104,5 +106,5 @@
 
 ## 6. 知識登録 (`K-140`, `K-141`)
 
-* **`K-140` (Supported Existing-Info Conditional Usage & Refuted Flat SA Hysteresis 🔬🛡️)**: 同じ既存 `4H SA` でも一律鈍感化 (`SA_Confirm2 -17.76%`, `SA_Deadzone05 -34.50%`) は反証される一方、`1D pos_cont_1d` 順行中のみ 2 本確認とする階層条件 (`SA_1DShield`: `+57.66% / B26 +20.43%`)＋`OppWallVeto + I5ChopDelev` (`CS12_R3_BestUsage`: **`+67.39% / Tot60 +26.25% / Cal 1.89 / B26 +23.34%`**) へ組み直すことで、新規特徴量ゼロでも `CS12_P2_Usage_Full` (`B26 +95.26% / B26Cal 2.18 / p=0.0200`) へ到達する。
+* **`K-140` (Constrained / Not Promoted: Conditional SA Hysteresis Refuted as Universal Exit 🛑🔬)**: 一律鈍感化 (`SA_Confirm2 -17.76%`, `SA_Deadzone05 -34.50%`) に加え、`1D pos_cont_1d` 順行限定 `SA_1DShield` も表面の `+57.66%` の裏で **`Long: +27.35% -> +9.80%`（`-17.55%pt`）・全強気3ブロック悪化・`Giveback -43.12% -> -68.44%` / `Fakeout -46.75% -> -62.38%` 肥大**を引き起こしたため、普遍的解法としては**非採用・観察知見へ格下げ**する。ノイズの多い `4h_sa_flip` の閾値調整は構造的裏付けに欠け、次期 `CS-13` で `4h_sa_flip` 自体を純粋構造撤退へ置換する根拠とする（なお `S1_I4Delev_I5Eff` 単体の `B26 +125.97%` は継続有効）。
 * **`K-141` (Supported Missing Ultra-Macro Box/Whipsaw & 4H Curvature Rolloff 🏆🔬)**: 既存 `7d` 指標が見落とす `B4` (`z=+0.673` / `S1 B4_Trades +0.936`) を 34..144 日 `sf_macro_chop_z` が正確に分離し、`CS12_P3_Usage_Plus_MacroBox` で **`Calmar 5.00 / 1mDD -37.64% / B26Cal 2.58 / p=0.0240`**（`dz<=0.25 & a_mc>=0.15` 6 セルで `4.81..5.14`）を実現。さらに `4H` では単純利確 (`K-139` 反証) と対照的に `curv_cont_4h` 反転条件付きの `CS12_R3_CurvRollTrail` が **`B2..B6 5/5` 全ブロック黒字 (`+44.45%, B26Cal 1.33, B4 +0.28%, B6 +0.01%`)** を初達成。
