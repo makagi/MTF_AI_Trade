@@ -1,0 +1,48 @@
+issue: 198
+experiment_id: CS-13
+title: Structural Exit Replacement for 4h_sa_flip on Clean MacroBox Portfolios
+concept_doc: 01_CONCEPTS/ideal-information-hierarchy.md (CONC-INF-001)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: 2020-01-01..2026-03-31
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+r3_clean_baseline:
+  entry_gate: "Cliff50 + OppWallVeto + I5ChopDelev"
+  sa_1d_shield: false
+  baseline_exits: ["4h_sa_flip", "1m_chand (k=5.5 -> 2.8)"]
+structural_exit_candidates:
+  pure_chand: "Remove 4h_sa_flip; keep I4_TrailTight only"
+  l_swing_invalid: "1m close breaches most recent causal 1m pivot low (bull) / high (bear) +/- 1.0 * ATR_14"
+  pyr_struct_flip: "Close on closed-4H pyramid continuum reversal (pos_cont_4h < 0 and slp_cont_4h < 0)"
+  curv_roll_trail: "Compress 1m Chandelier k from 5.5 to 3.5 when running_mfe_atr >= 2.5 and d * curv_cont_4h < 0"
+  combined_candidates:
+    - LSwing10_CurvRoll
+    - PyrFlip_CurvRoll
+portfolio_layer:
+  clean_macro_box_s1: "CS12_P3 (1D MacroBox delev + S1 I4/I5 sizing + Cliff50 + OppWallVeto + I5ChopDelev, ZERO SA_1DShield)"
+  candidates:
+    - CS13_P0_CleanMacroBox_SaFlip
+    - CS13_P1_Clean_PureCurvTrail
+    - CS13_P2_Clean_LSwingCurv
+    - CS13_P3_Clean_PyrFlipCurv
+    - CS13_P4_Balanced_NoMC_PyrFlipCurv
+plateau_4x4:
+  l_swing_buf_atr: [0.5, 1.0, 1.5, 2.0]
+  curv_roll_k: [3.0, 3.5, 4.0, 4.5]
+knowledge_ids:
+  - K-142
+  - K-143
