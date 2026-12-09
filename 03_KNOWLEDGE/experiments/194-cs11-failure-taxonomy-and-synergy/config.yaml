@@ -1,0 +1,46 @@
+issue: 194
+experiment_id: CS-11
+title: Essential Failure Taxonomy (5-Axis CONC-INF-001 Forensic Dissection) & Synergy/Defense Validation
+concept_doc: 01_CONCEPTS/ideal-information-hierarchy.md (CONC-INF-001)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: 2020-01-01..2026-03-31
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+scalefree_opposing_wall:
+  wall_scales_1h: [55, 89, 144, 233, 377, 610, 987, 1597]
+  max_dist_atr: 2.5
+  slope_lag_1h: 6
+failure_taxonomy:
+  archetypes:
+    - F_I4_ProfitGiveback
+    - F_I2_NoiseShakeout
+    - F_I3_MacroWall
+    - F_I4_LateExhaust
+    - F_I5_ChopFriction
+    - F_I1_PureFakeout
+  audited_sleeves:
+    - CS10_C1_I4_SoftDelev
+    - CS3_S1_E3_PyrShield_Ch45
+    - CS8_R3_SF_ContVeto
+    - CS10_R3_I3I4_Cliff50
+    - CS10_R3_I4_TrailTight
+plateau_4x4:
+  k_tight_trail: [3.0, 3.5, 4.0, 4.5]
+  alpha_i5_c1: [0.0, 0.15, 0.20, 0.30]
+knowledge_ids:
+  - K-138
+  - K-139
