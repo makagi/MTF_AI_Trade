@@ -1,0 +1,53 @@
+issue: 200
+experiment_id: CS-14
+title: Dynamic 1D Parent-Tide Structural Exit & 4H Symmetry Resolution (K-143)
+concept_doc: 01_CONCEPTS/ideal-information-hierarchy.md (CONC-INF-001)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: 2020-01-01..2026-03-31
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+r3_clean_baseline:
+  entry_gate: "Cliff50 + OppWallVeto + I5ChopDelev"
+  sa_1d_shield: false
+  sa_4h_flip: false
+dynamic_parent_tide_exit:
+  causal_tide_reference: "closed-1D continuum (ts_1d_close <= ref_sec)"
+  tide_conditions: [slp, both, none]
+  counter_tide_rule: "Enable 4h_pyr_flip (d*pos_cont_4h < 0 & d*slp_cont_4h < 0)"
+  with_tide_rule: "Suppress 4h_pyr_flip; trail via 1m L_swing_inv +/- buf*ATR, I4 tight trail, and optional 4H curv_roll_k=3.5"
+  candidates:
+    - CS14_R3_DynTide_LS10_NoCurv
+    - CS14_R3_DynTide_LS10_CurvAll
+    - CS14_R3_DynTide_NoLS_CurvWith
+    - CS14_R3_DynTide_LS15_CurvWith
+    - CS14_R3_DynTide_Both_CurvAll
+    - CS14_R3_Anti1D_Delev_LSwingCurv
+portfolio_layer:
+  weights: "0.40 C1_MacroBox + 0.35 S1_MacroBox + 0.25 R3_CS14 (ZERO SA_1DShield)"
+  candidates:
+    - CS14_P1_Clean_DynTide_LS10_Curv
+    - CS14_P2_Clean_DynTide_NoLS_CurvWith
+    - CS14_P3_Clean_DynTide_LS15_CurvWith
+    - CS14_P4_Clean_DynTide_NoCurv
+plateau_4x4:
+  tide_cond: slp
+  curv_mode: all
+  l_swing_buf_atr: [0.5, 1.0, 1.5, 2.0]
+  curv_roll_k: [3.0, 3.5, 4.0, 4.5]
+knowledge_ids:
+  - K-144
+  - K-145
