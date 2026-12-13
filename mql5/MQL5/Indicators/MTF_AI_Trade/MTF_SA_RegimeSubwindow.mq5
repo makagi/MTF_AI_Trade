@@ -4,7 +4,7 @@
 //|   Continuum Slope + N55 Dropout + 1H Blend SA (VolInter + 4H)    |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "3.00"
+#property version   "3.10"
 #property description "Phase 4B: 1H実現ボラZ(h1_vol_z: >+0.5赤警戒) + Fib最大17711ピラミッド連続体傾き + CliffDensity + 1D MacroChop/Tide。"
 #property description "N55脱落マージン(ATR正規化)・マルチスケール整合ヒストグラム・1H Blend SA(VolInter+4H)オシレーターを表示。"
 #property description "サブ窓タイトルに有効スケール到達範囲(valid<=17711 FULL/LOW_DATA)と1H/4H重みロード状態を表示。"
@@ -87,6 +87,8 @@ double            g_h1_atr20[];
 double            g_h1_d_drop55[];
 double            g_h1_cliff_den[];
 double            g_h1_cliff_max[];
+double            g_h1_opp_lg[];
+double            g_h1_opp_sh[];
 CMtfBbFieldEngine g_h1_pyr_model;
 datetime          g_last_h1_time = 0;
 
@@ -139,11 +141,11 @@ void RefreshSubwindowCaches(const datetime min_start_time, const datetime max_ti
    datetime latest_h1 = (h1_avail > 0) ? iTime(_Symbol, PERIOD_H1, 0) : 0;
    if(ArraySize(g_h1_rates) == 0 || latest_h1 != g_last_h1_time)
      {
-      datetime h1_start = (datetime)((long)min_start_time - 2000L * 3600L);
+      datetime h1_start = (datetime)((long)min_start_time - 2800L * 3600L);
       MqlRates tmp1[];
       int c1 = CopyRatesChronologicalRange(_Symbol, PERIOD_H1, h1_start, max_time, tmp1);
       if(c1 <= 0 && h1_avail > 0)
-         c1 = CopyRatesChronological(_Symbol, PERIOD_H1, 0, MathMin(2200, h1_avail), tmp1);
+         c1 = CopyRatesChronological(_Symbol, PERIOD_H1, 0, MathMin(3000, h1_avail), tmp1);
       if(c1 > 0)
         {
          ArrayCopy(g_h1_rates, tmp1);
@@ -157,6 +159,7 @@ void RefreshSubwindowCaches(const datetime min_start_time, const datetime max_ti
             lc1[j] = MtfSafeLog(g_h1_rates[j].close);
          ComputeDropoutLevelSeries(lc1, 55, tmp_ld1, g_h1_d_drop55);
          ComputeMultiscaleCliffDensity(lc1, g_h1_atr20, MTF_CLIFF_1H_SCALES, 1.0, g_h1_cliff_den, g_h1_cliff_max);
+         ComputeScaleFreeOpposingWall(lc1, g_h1_atr20, g_h1_opp_lg, g_h1_opp_sh);
          g_last_h1_time = g_h1_rates[c1 - 1].time;
         }
      }
@@ -211,12 +214,18 @@ void RefreshSubwindowCaches(const datetime min_start_time, const datetime max_ti
 
          double last_cl = (ArraySize(g_h1_cliff_den) >= 2 && MtfIsValid(g_h1_cliff_den[ArraySize(g_h1_cliff_den) - 2]))
                           ? g_h1_cliff_den[ArraySize(g_h1_cliff_den) - 2] : EMPTY_VALUE;
+         double last_wl = (ArraySize(g_h1_opp_lg) >= 2 && MtfIsValid(g_h1_opp_lg[ArraySize(g_h1_opp_lg) - 2]))
+                          ? g_h1_opp_lg[ArraySize(g_h1_opp_lg) - 2] : EMPTY_VALUE;
+         double last_ws = (ArraySize(g_h1_opp_sh) >= 2 && MtfIsValid(g_h1_opp_sh[ArraySize(g_h1_opp_sh) - 2]))
+                          ? g_h1_opp_sh[ArraySize(g_h1_opp_sh) - 2] : EMPTY_VALUE;
          int d1_c_sz = ArraySize(g_d1_core);
          double last_mcz = (d1_c_sz >= 2) ? g_d1_core[d1_c_sz - 2].sf_macro_chop_z : 0.0;
          double last_slp1d = (d1_c_sz >= 2 && MtfIsValid(g_d1_core[d1_c_sz - 2].slp_cont_1d))
                              ? g_d1_core[d1_c_sz - 2].slp_cont_1d : EMPTY_VALUE;
-         string cs14_tag = StringFormat("Cliff=%s MCZ=%+.2f D1Slp=%s",
+         string cs14_tag = StringFormat("Cliff=%s Wall=L%s/S%s MCZ=%+.2f D1Slp=%s",
                                         MtfIsValid(last_cl) ? StringFormat("%.2f", last_cl) : "n/a",
+                                        MtfIsValid(last_wl) ? StringFormat("%.2f", last_wl) : "n/a",
+                                        MtfIsValid(last_ws) ? StringFormat("%.2f", last_ws) : "n/a",
                                         last_mcz,
                                         MtfIsValid(last_slp1d) ? StringFormat("%+.2f", last_slp1d) : "n/a");
          IndicatorSetString(INDICATOR_SHORTNAME,

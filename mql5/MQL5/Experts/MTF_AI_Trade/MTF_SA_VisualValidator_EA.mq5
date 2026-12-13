@@ -4,7 +4,7 @@
 //|  Headless Architecture: directly includes Include/MTF_AI_Trade/  |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "3.00"
+#property version   "3.10"
 #property description "CS-14 Phase 4B統合: 4H N55 L_swing->1M動的トレール + ScaleFree Cliff/OppWall veto + IdealInfo 32f + Dynamic 1D Parent-Tide Exit。"
 #property description "既定InpDryRunVisualOnly=trueで実発注完全禁止(ZERO SA_1DShield / ZERO 4h_sa_flip)。P1/P2プロファイル切替対応。"
 #property description "events_<SYMBOL>.csvにCS-14ゲート・IdealInfo(I3/I4/I5)・ParentTide整合・目標エクスポージャー・構造エグジット履歴を出力。"
@@ -75,6 +75,7 @@ double                g_h1_cliff_max[];
 double                g_h1_opp_lg[];
 double                g_h1_opp_sh[];
 CMtfBbFieldEngine     g_h1_pyr;
+CMtfBbFieldEngine     g_h1_pyr_ext;
 datetime              g_last_h1_bar_time = 0;
 
 MqlRates              g_d1_rates[];
@@ -182,7 +183,7 @@ void RefreshHtfData(const datetime cur_time)
          ArraySetAsSeries(g_h4_rates, false);
          Compute4HLevelsSeries(g_h4_rates, g_h4_levels, 55, 13, 21, 20);
          CalcLogAtrSeries(g_h4_rates, 20, g_h4_atr20);
-         g_h4_pyr.Compute(g_h4_rates, 20, 2.0, false, 144);
+         g_h4_pyr.Compute(g_h4_rates, 20, 2.0, true, 144);
          Compute4HIdealCacheSeries(g_h4_rates, g_h4_pyr, g_h4_atr20, g_h4_cache);
          ArrayResize(g_h4_sa_score, c4);
          ArraySetAsSeries(g_h4_sa_score, false);
@@ -199,9 +200,9 @@ void RefreshHtfData(const datetime cur_time)
       MqlRates tmp1[];
       int c1 = 0;
       if(h1_avail > 0)
-         c1 = CopyRatesChronological(_Symbol, PERIOD_H1, 0, MathMin(2200, h1_avail), tmp1);
+         c1 = CopyRatesChronological(_Symbol, PERIOD_H1, 0, MathMin(3000, h1_avail), tmp1);
       if(c1 <= 0)
-         c1 = CopyRatesChronologicalRange(_Symbol, PERIOD_H1, (datetime)((long)cur_time - 2000L * 3600L), cur_time, tmp1);
+         c1 = CopyRatesChronologicalRange(_Symbol, PERIOD_H1, (datetime)((long)cur_time - 2800L * 3600L), cur_time, tmp1);
       if(c1 > 0)
         {
          ArrayCopy(g_h1_rates, tmp1);
@@ -211,6 +212,7 @@ void RefreshHtfData(const datetime cur_time)
          double rv1[], rv5[], rv21[], pk5[];
          CalcHarRvSeries(g_h1_rates, rv1, rv5, rv21, pk5, g_h1_atr14);
          g_h1_pyr.Compute(g_h1_rates, 20, 2.0, false, 144);
+         g_h1_pyr_ext.ComputeCustomScales(g_h1_rates, MTF_EXT_1H_SCALES, 20, 2.0, true);
          double lc1[], tmp_ld1[];
          ArrayResize(lc1, c1);
          for(int j1 = 0; j1 < c1; j1++)
@@ -229,15 +231,15 @@ void RefreshHtfData(const datetime cur_time)
       MqlRates tmpd[];
       int cd = 0;
       if(d1_avail > 0)
-         cd = CopyRatesChronological(_Symbol, PERIOD_D1, 0, MathMin(500, d1_avail), tmpd);
+         cd = CopyRatesChronological(_Symbol, PERIOD_D1, 0, MathMin(650, d1_avail), tmpd);
       if(cd <= 0)
-         cd = CopyRatesChronologicalRange(_Symbol, PERIOD_D1, (datetime)((long)cur_time - 400L * 86400L), cur_time, tmpd);
+         cd = CopyRatesChronologicalRange(_Symbol, PERIOD_D1, (datetime)((long)cur_time - 550L * 86400L), cur_time, tmpd);
       if(cd > 0)
         {
          ArrayCopy(g_d1_rates, tmpd);
          ArraySetAsSeries(g_d1_rates, false);
          ComputeDailyCoreSeries(g_d1_rates, g_d1_core);
-         g_d1_pyr.Compute(g_d1_rates, 20, 2.0, false, 144);
+         g_d1_pyr.Compute(g_d1_rates, 20, 2.0, true, 144);
          g_last_d1_bar_time = g_d1_rates[cd - 1].time;
         }
      }
@@ -494,7 +496,7 @@ void OnDeinit(const int reason)
    ObjectsDeleteAll(0, MTFSA_EA_PREFIX);
    string p19f_mean = (g_cnt_p19f > 0) ? StringFormat("%.4f", g_sum_p19f / (double)g_cnt_p19f) : "n/a";
    double last_w_har = (ArraySize(g_d1_core) > 0) ? g_d1_core[ArraySize(g_d1_core) - 1].w_har_1d : 1.0;
-   PrintFormat("MTF_SA_VisualValidator_EA v3.00 [%s/%s]: m1=%I64d cand=%I64d conf=%I64d touch=%I64d unpin=%I64d brake=%I64d sa=%I64d cs14_veto=%I64d cs14_ent=%I64d cs14_exit=%I64d exp=%I64d p19f=%s d1_w=%.4f ideal=%s",
+   PrintFormat("MTF_SA_VisualValidator_EA v3.10 [%s/%s]: m1=%I64d cand=%I64d conf=%I64d touch=%I64d unpin=%I64d brake=%I64d sa=%I64d cs14_veto=%I64d cs14_ent=%I64d cs14_exit=%I64d exp=%I64d p19f=%s d1_w=%.4f ideal=%s",
                _Symbol, Cs14ProfileToString(InpCs14Profile),
                g_cnt_m1_bars, g_cnt_candidates, g_cnt_confirms,
                g_cnt_touches, g_cnt_unpinned, g_cnt_knife_brake,
@@ -536,8 +538,8 @@ void OnTick()
    double cliff_den = (h1_idx >= 0 && h1_idx < ArraySize(g_h1_cliff_den)) ? g_h1_cliff_den[h1_idx] : EMPTY_VALUE;
    double opp_lg    = (h1_idx >= 0 && h1_idx < ArraySize(g_h1_opp_lg))    ? g_h1_opp_lg[h1_idx]    : EMPTY_VALUE;
    double opp_sh    = (h1_idx >= 0 && h1_idx < ArraySize(g_h1_opp_sh))    ? g_h1_opp_sh[h1_idx]    : EMPTY_VALUE;
-   double pos_c1h   = (h1_idx >= 0) ? g_h1_pyr.GetContinuum(h1_idx, BB_CH_POS)       : EMPTY_VALUE;
-   double slp_c1h   = (h1_idx >= 0) ? g_h1_pyr.GetContinuum(h1_idx, BB_CH_SLOPE_MID) : EMPTY_VALUE;
+   double pos_c1h   = (h1_idx >= 0) ? g_h1_pyr_ext.GetContinuum(h1_idx, BB_CH_POS)       : EMPTY_VALUE;
+   double slp_c1h   = (h1_idx >= 0) ? g_h1_pyr_ext.GetContinuum(h1_idx, BB_CH_SLOPE_MID) : EMPTY_VALUE;
 
    SDailyCoreState d1_st;
    ResetDailyCoreState(d1_st);
@@ -551,7 +553,7 @@ void OnTick()
    ResetIdealInfoScores(isc);
    double x32[];
    if(BuildIdealInfo32fVector(g_d1_pyr, d1_st, d1_idx, g_h4_pyr, g_h4_atr20, g_h4_cache, h4_idx,
-                              g_h1_pyr, g_h1_vol_z, g_h1_cliff_den, g_h1_cliff_max, h1_idx, x32))
+                              g_h1_pyr_ext, g_h1_vol_z, g_h1_cliff_den, g_h1_cliff_max, h1_idx, x32))
      {
       g_ideal_scorer.Score(x32, isc);
      }

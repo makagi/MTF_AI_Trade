@@ -12,6 +12,7 @@ MQL5_ROOT = REPO_ROOT / "mql5" / "MQL5"
 LINK_SCRIPT = REPO_ROOT / "mql5" / "scripts" / "link_mt5.ps1"
 EXPORTER_SCRIPT = REPO_ROOT / "mql5" / "scripts" / "export_cs06_weights.py"
 EXPORTER_CS14_SCRIPT = REPO_ROOT / "mql5" / "scripts" / "export_cs14_weights.py"
+PARITY_AUDIT_SCRIPT = REPO_ROOT / "mql5" / "scripts" / "verify_mt5_parity.py"
 SPEC_PATH = REPO_ROOT / "04_IMPLEMENTATION" / "prompts" / "mt5-agent-handoff-spec.md"
 GITIGNORE_PATH = REPO_ROOT / ".gitignore"
 
@@ -165,4 +166,100 @@ def test_phase4b_ea_safety_lock_and_tester_files():
         "weights_i5_eff.json",
     ):
         assert w_json in ea_txt, f"Missing #property tester_file or input for {w_json} in EA"
+
+
+def test_phase4c_overlay_parity_fixes_and_holdout_seal():
+    sym_txt = (MQL5_ROOT / "Include" / "MTF_AI_Trade" / "Core" / "SymbolUtils.mqh").read_text(encoding="utf-8")
+    assert "MTF_EXT_1H_SCALES" in sym_txt
+    assert "1597" in sym_txt
+
+    mbf_txt = (MQL5_ROOT / "Include" / "MTF_AI_Trade" / "Features" / "MtfBbField.mqh").read_text(encoding="utf-8")
+    assert "ComputeCustomScales(" in mbf_txt
+    assert "ComputeWithScales(" in mbf_txt
+
+    ovl_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ReversalTrail_Overlay.mq5").read_text(encoding="utf-8")
+    assert '#property version   "3.00"' in ovl_txt
+    for inc in (
+        "<MTF_AI_Trade/Features/ScaleFreeContext.mqh>",
+        "<MTF_AI_Trade/Execution/ParentTideExitEngine.mqh>",
+        "<MTF_AI_Trade/Models/IdealInfoScorer.mqh>",
+    ):
+        assert inc in ovl_txt, f"Missing Phase 4C include in Overlay: {inc}"
+    for w_json in (
+        "weights_4h_fs5.json",
+        "weights_1h_volinter.json",
+        "weights_1m_19f.json",
+        "weights_i3_hold.json",
+        "weights_i4_rev.json",
+        "weights_i4_exhaust.json",
+        "weights_i5_eff.json",
+    ):
+        assert w_json in ovl_txt, f"Missing weight reference {w_json} in Overlay"
+    assert "MTF_EXT_1H_SCALES" in ovl_txt
+    assert "g_h4_pyr.Compute(g_h4_rates, 20, 2.0, true, 144);" in ovl_txt
+    assert "g_d1_pyr.Compute(g_d1_rates, 20, 2.0, true, 144);" in ovl_txt
+
+    ea_txt = (MQL5_ROOT / "Experts" / "MTF_AI_Trade" / "MTF_SA_VisualValidator_EA.mq5").read_text(encoding="utf-8")
+    assert '#property version   "3.10"' in ea_txt
+    assert "MTF_EXT_1H_SCALES" in ea_txt
+    assert "g_h4_pyr.Compute(g_h4_rates, 20, 2.0, true, 144);" in ea_txt
+    assert "g_d1_pyr.Compute(g_d1_rates, 20, 2.0, true, 144);" in ea_txt
+
+    csv_txt = (MQL5_ROOT / "Scripts" / "MTF_AI_Trade" / "Export_Parity_CSV.mq5").read_text(encoding="utf-8")
+    assert '#property version   "3.00"' in csv_txt
+    assert "input bool     InpRespectHoldoutSeal   = true;" in csv_txt
+    assert "D'2026.04.01 00:00:00'" in csv_txt
+    hdr_cols = [
+        "utc_time", "open", "high", "low", "close", "log_atr20", "h1_vol_z",
+        "rv_1", "rv_5", "rv_21", "parkinson_5", "atr_log_14",
+        "n55_l_swing_up", "n55_l_swing_dn", "n55_l_sma", "n21_l_dropout",
+        "h4_fs5_score", "h1_blend_score", "d1_w_har", "d1_tsmom_score",
+        "sf_cliff_density", "opp_wall_long", "opp_wall_short", "sf_macro_chop_z", "d1_slp_cont",
+        "h1_ext_pos_cont", "h1_ext_slp_cont", "z_i3_hold", "z_i4_rev", "z_i4_exhaust", "z_i5_eff", "cs14_core_exp",
+    ]
+    assert len(hdr_cols) == 32
+    for col in hdr_cols:
+        assert col in csv_txt, f"Missing parity CSV column {col}"
+
+
+def test_phase4c_parity_auditor_static_and_synthetic_csv(tmp_path):
+    import importlib.util
+    import numpy as np
+    import pandas as pd
+
+    assert PARITY_AUDIT_SCRIPT.is_file(), f"Missing parity script: {PARITY_AUDIT_SCRIPT}"
+    spec = importlib.util.spec_from_file_location("verify_mt5_p4c", str(PARITY_AUDIT_SCRIPT))
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    checks = mod.verify_static_parity_contracts()
+    assert len(checks) >= 6
+
+    # Synthetic sealed CSV must verify cleanly and reject Holdout rows silently before inspection
+    n_rows = 40
+    idx = pd.date_range("2026-03-01 00:00:00", periods=n_rows, freq="1h", tz="UTC")
+    rng = np.random.default_rng(7)
+    close = 50000.0 * np.exp(np.cumsum(rng.normal(0.0, 0.005, n_rows)))
+    high = close * 1.004
+    low = close * 0.996
+    open_ = np.concatenate([[close[0]], close[:-1]])
+    lh, ll, lc = np.log(high), np.log(low), np.log(close)
+    atr20 = mod.calc_log_atr(lh, ll, lc, period=20)
+    har = mod._compute_har_rv_reference(lh, ll, lc)
+    df_csv = pd.DataFrame({
+        "utc_time": idx.strftime("%Y-%m-%d %H:%M:%S"),
+        "open": open_,
+        "high": high,
+        "low": low,
+        "close": close,
+        "log_atr20": atr20,
+        **har,
+    })
+    p_csv = tmp_path / "parity_synthetic.csv"
+    df_csv.to_csv(p_csv, index=False)
+    rep = mod.verify_csv_parity(p_csv, tol=1e-10)
+    assert len(rep) == 6
+    assert all(r.startswith("PASS csv") for r in rep)
+
 
