@@ -11,6 +11,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 MQL5_ROOT = REPO_ROOT / "mql5" / "MQL5"
 LINK_SCRIPT = REPO_ROOT / "mql5" / "scripts" / "link_mt5.ps1"
 EXPORTER_SCRIPT = REPO_ROOT / "mql5" / "scripts" / "export_cs06_weights.py"
+EXPORTER_CS14_SCRIPT = REPO_ROOT / "mql5" / "scripts" / "export_cs14_weights.py"
 SPEC_PATH = REPO_ROOT / "04_IMPLEMENTATION" / "prompts" / "mt5-agent-handoff-spec.md"
 GITIGNORE_PATH = REPO_ROOT / ".gitignore"
 
@@ -101,4 +102,67 @@ def test_phase4_weight_json_schemas_and_holdout_seal():
         for arr_key in ("mu", "scale", "w"):
             assert all(math.isfinite(float(v)) for v in payload[arr_key]), f"{fname}:{arr_key} non-finite"
         assert all(abs(float(s)) > 1e-12 for s in payload["scale"]), f"{fname}: zero scale entry"
+
+
+def test_phase4b_include_files_and_exporter_exist():
+    assert EXPORTER_CS14_SCRIPT.is_file(), f"Missing CS-14 exporter script: {EXPORTER_CS14_SCRIPT}"
+    for rel in (
+        "Include/MTF_AI_Trade/Features/ScaleFreeContext.mqh",
+        "Include/MTF_AI_Trade/Models/IdealInfoScorer.mqh",
+        "Include/MTF_AI_Trade/Execution/ParentTideExitEngine.mqh",
+    ):
+        fp = MQL5_ROOT / rel
+        assert fp.is_file(), f"Missing MQL5 Phase 4B module: {fp}"
+
+
+def test_phase4b_weight_json_schemas_and_feature_parity():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("exp_cs14_w", str(EXPORTER_CS14_SCRIPT))
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    expected_features = mod.EXPECTED_32F_NAMES
+    assert len(expected_features) == 32
+
+    files_dir = MQL5_ROOT / "Files" / "MTF_AI_Trade"
+    specs = (
+        ("weights_i3_hold.json", "MODEL_LOGREG"),
+        ("weights_i4_rev.json", "MODEL_LOGREG"),
+        ("weights_i4_exhaust.json", "MODEL_LOGREG"),
+        ("weights_i5_eff.json", "MODEL_LINEAR_EVEN"),
+    )
+    for fname, expected_type in specs:
+        fp = files_dir / fname
+        assert fp.is_file(), f"Missing Phase 4B exported weight JSON: {fp}"
+        payload = json.loads(fp.read_text(encoding="utf-8"))
+        assert payload["model_type"] == expected_type
+        assert payload["source_experiment"] == "CS-14 (#200)"
+        assert payload["holdout_sealed_after"] == "2026-04-01"
+        assert payload["train_end_utc"] < "2026-04-01"
+        assert payload["features"] == expected_features
+        assert isinstance(payload["intercept"], (int, float)) and math.isfinite(payload["intercept"])
+        assert isinstance(payload["z_mu"], (int, float)) and math.isfinite(payload["z_mu"])
+        assert isinstance(payload["z_sd"], (int, float)) and math.isfinite(payload["z_sd"]) and payload["z_sd"] > 1e-12
+        for arr_key in ("mu", "scale", "w"):
+            assert len(payload[arr_key]) == 32, f"{fname}:{arr_key} length mismatch"
+            assert all(math.isfinite(float(v)) for v in payload[arr_key]), f"{fname}:{arr_key} non-finite"
+        assert all(abs(float(s)) > 1e-12 for s in payload["scale"]), f"{fname}: zero scale entry"
+
+
+def test_phase4b_ea_safety_lock_and_tester_files():
+    ea_txt = (MQL5_ROOT / "Experts" / "MTF_AI_Trade" / "MTF_SA_VisualValidator_EA.mq5").read_text(encoding="utf-8")
+    assert "input bool              InpDryRunVisualOnly          = true;" in ea_txt
+    assert "<MTF_AI_Trade/Models/IdealInfoScorer.mqh>" in ea_txt
+    assert "<MTF_AI_Trade/Execution/ParentTideExitEngine.mqh>" in ea_txt
+    for w_json in (
+        "weights_4h_fs5.json",
+        "weights_1h_volinter.json",
+        "weights_1m_19f.json",
+        "weights_i3_hold.json",
+        "weights_i4_rev.json",
+        "weights_i4_exhaust.json",
+        "weights_i5_eff.json",
+    ):
+        assert w_json in ea_txt, f"Missing #property tester_file or input for {w_json} in EA"
 

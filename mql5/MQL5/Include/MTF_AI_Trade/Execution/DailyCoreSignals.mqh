@@ -9,6 +9,7 @@
 #include <MTF_AI_Trade/Core/SymbolUtils.mqh>
 #include <MTF_AI_Trade/Features/LogAtrAndHarRv.mqh>
 #include <MTF_AI_Trade/Features/MtfBbField.mqh>
+#include <MTF_AI_Trade/Features/ScaleFreeContext.mqh>
 
 struct SDailyCoreState
   {
@@ -22,34 +23,48 @@ struct SDailyCoreState
    double   donch_lo20;
    double   tsmom_score;
    double   pyr_curv_prev;
+   double   slp_cont_1d;
+   double   pos_cont_1d;
+   double   sf_macro_chop_z;
+   double   macro_chop_mult;
    int      pos_a3;
    int      pos_e3;
    bool     s1_shield_active;
    double   c1_exposure;
    double   s1_exposure;
    double   p3_core_exposure;
+   double   c1_mc_exposure;
+   double   s1_mc_exposure;
+   double   cs14_core_exposure;
    bool     valid;
   };
 
 void ResetDailyCoreState(SDailyCoreState &out)
   {
-   out.time             = 0;
-   out.atr20            = EMPTY_VALUE;
-   out.har_vol_1d       = EMPTY_VALUE;
-   out.w_har_1d         = 1.0;
-   out.donch_hi55       = EMPTY_VALUE;
-   out.donch_lo55       = EMPTY_VALUE;
-   out.donch_hi20       = EMPTY_VALUE;
-   out.donch_lo20       = EMPTY_VALUE;
-   out.tsmom_score      = EMPTY_VALUE;
-   out.pyr_curv_prev    = EMPTY_VALUE;
-   out.pos_a3           = 0;
-   out.pos_e3           = 0;
-   out.s1_shield_active = false;
-   out.c1_exposure      = 0.0;
-   out.s1_exposure      = 0.0;
-   out.p3_core_exposure = 0.0;
-   out.valid            = false;
+   out.time               = 0;
+   out.atr20              = EMPTY_VALUE;
+   out.har_vol_1d         = EMPTY_VALUE;
+   out.w_har_1d           = 1.0;
+   out.donch_hi55         = EMPTY_VALUE;
+   out.donch_lo55         = EMPTY_VALUE;
+   out.donch_hi20         = EMPTY_VALUE;
+   out.donch_lo20         = EMPTY_VALUE;
+   out.tsmom_score        = EMPTY_VALUE;
+   out.pyr_curv_prev      = EMPTY_VALUE;
+   out.slp_cont_1d        = EMPTY_VALUE;
+   out.pos_cont_1d        = EMPTY_VALUE;
+   out.sf_macro_chop_z    = 0.0;
+   out.macro_chop_mult    = 1.0;
+   out.pos_a3             = 0;
+   out.pos_e3             = 0;
+   out.s1_shield_active   = false;
+   out.c1_exposure        = 0.0;
+   out.s1_exposure        = 0.0;
+   out.p3_core_exposure   = 0.0;
+   out.c1_mc_exposure     = 0.0;
+   out.s1_mc_exposure     = 0.0;
+   out.cs14_core_exposure = 0.0;
+   out.valid              = false;
   }
 
 double _MtfDailySign(const double x)
@@ -96,6 +111,15 @@ void ComputeDailyCoreSeries(const MqlRates &rates_1d[], SDailyCoreState &out[])
 
    CMtfBbFieldEngine pyr_1d;
    pyr_1d.Compute(rates_1d, 20, 2.0, false, 144);
+
+   double slp_1d_arr[];
+   ArrayResize(slp_1d_arr, n);
+   ArraySetAsSeries(slp_1d_arr, false);
+   for(int i = 0; i < n; i++)
+      slp_1d_arr[i] = pyr_1d.GetContinuum(i, BB_CH_SLOPE_MID);
+
+   double mc_ker[], mc_box[], mc_flip[], mc_z[];
+   ComputeScaleFreeMacroChop1D(rates_1d, slp_1d_arr, mc_ker, mc_box, mc_flip, mc_z, 60);
 
    double sqrt365 = MathSqrt(365.0);
    int pos_a3 = 0;
@@ -204,15 +228,27 @@ void ComputeDailyCoreSeries(const MqlRates &rates_1d[], SDailyCoreState &out[])
            }
         }
 
-      double curv_prev = (t >= 1) ? pyr_1d.GetContinuum(t - 1, BB_CH_CURV_MID) : EMPTY_VALUE;
-      out[t].pyr_curv_prev    = curv_prev;
-      out[t].pos_a3           = pos_a3;
-      out[t].pos_e3           = pos_e3;
-      out[t].s1_shield_active = (pos_e3 != 0 && MtfIsValid(curv_prev) && ((double)pos_e3 * curv_prev > 0.0));
-      out[t].c1_exposure      = 0.5 * (double)(pos_a3 + pos_e3) * out[t].w_har_1d;
-      out[t].s1_exposure      = (double)pos_e3;
-      out[t].p3_core_exposure = 0.40 * out[t].c1_exposure + 0.35 * out[t].s1_exposure;
-      out[t].valid            = MtfIsValid(atr20[t]);
+      double curv_prev   = (t >= 1) ? pyr_1d.GetContinuum(t - 1, BB_CH_CURV_MID) : EMPTY_VALUE;
+      double slp_1d_cur  = pyr_1d.GetContinuum(t, BB_CH_SLOPE_MID);
+      double pos_1d_cur  = pyr_1d.GetContinuum(t, BB_CH_POS);
+      double chop_z_cur  = (t < ArraySize(mc_z) && MtfIsValid(mc_z[t])) ? mc_z[t] : 0.0;
+      double mc_mult_cur = MtfClip(1.0 - 0.25 * MathMax(0.0, chop_z_cur), 0.45, 1.00);
+
+      out[t].pyr_curv_prev      = curv_prev;
+      out[t].slp_cont_1d        = slp_1d_cur;
+      out[t].pos_cont_1d        = pos_1d_cur;
+      out[t].sf_macro_chop_z    = chop_z_cur;
+      out[t].macro_chop_mult    = mc_mult_cur;
+      out[t].pos_a3             = pos_a3;
+      out[t].pos_e3             = pos_e3;
+      out[t].s1_shield_active   = (pos_e3 != 0 && MtfIsValid(curv_prev) && ((double)pos_e3 * curv_prev > 0.0));
+      out[t].c1_exposure        = 0.5 * (double)(pos_a3 + pos_e3) * out[t].w_har_1d;
+      out[t].s1_exposure        = (double)pos_e3;
+      out[t].p3_core_exposure   = 0.40 * out[t].c1_exposure + 0.35 * out[t].s1_exposure;
+      out[t].c1_mc_exposure     = out[t].c1_exposure * mc_mult_cur;
+      out[t].s1_mc_exposure     = out[t].s1_exposure * mc_mult_cur;
+      out[t].cs14_core_exposure = 0.40 * out[t].c1_mc_exposure + 0.35 * out[t].s1_mc_exposure;
+      out[t].valid              = MtfIsValid(atr20[t]);
      }
   }
 
@@ -224,6 +260,24 @@ double CalcCs6P3TargetExposure(const SDailyCoreState &d1_st, const int r3_dir)
   {
    double core = d1_st.valid ? d1_st.p3_core_exposure : 0.0;
    double r3   = (r3_dir == 1 || r3_dir == -1) ? (0.25 * (double)r3_dir) : 0.0;
+   return core + r3;
+  }
+
+//+------------------------------------------------------------------+
+//| CS-14 Clean MacroBox portfolio target exposure (ZERO SA_1DShield)|
+//| i4i5_mult * (0.40 * C1_MC + 0.35 * S1_MC) + 0.25 * r3_dir * r3_w |
+//+------------------------------------------------------------------+
+double CalcCs14TargetExposure(const SDailyCoreState &d1_st,
+                              const double z_i4_haz,
+                              const double z_i5_eff,
+                              const int r3_dir,
+                              const double r3_weight)
+  {
+   double z4   = MtfIsValid(z_i4_haz) ? z_i4_haz : 0.0;
+   double z5   = MtfIsValid(z_i5_eff) ? z_i5_eff : 0.0;
+   double i45  = MtfClip((1.0 - 0.25 * MathMax(0.0, z4)) * (1.0 + 0.20 * z5), 0.45, 1.25);
+   double core = d1_st.valid ? (d1_st.cs14_core_exposure * i45) : 0.0;
+   double r3   = (r3_dir == 1 || r3_dir == -1) ? (0.25 * (double)r3_dir * r3_weight) : 0.0;
    return core + r3;
   }
 

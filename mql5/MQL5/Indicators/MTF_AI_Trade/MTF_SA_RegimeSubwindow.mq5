@@ -4,8 +4,8 @@
 //|   Continuum Slope + N55 Dropout + 1H Blend SA (VolInter + 4H)    |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "2.00"
-#property description "1H実現ボラZ(h1_vol_z: >+0.5赤警戒=ナイフ貫通ブレーキ)とFib最大17711ピラミッド連続体傾きを可視化。"
+#property version   "3.00"
+#property description "Phase 4B: 1H実現ボラZ(h1_vol_z: >+0.5赤警戒) + Fib最大17711ピラミッド連続体傾き + CliffDensity + 1D MacroChop/Tide。"
 #property description "N55脱落マージン(ATR正規化)・マルチスケール整合ヒストグラム・1H Blend SA(VolInter+4H)オシレーターを表示。"
 #property description "サブ窓タイトルに有効スケール到達範囲(valid<=17711 FULL/LOW_DATA)と1H/4H重みロード状態を表示。"
 #property description "厳密因果(確定足同期・非リペイント)・O(N)ローリング計算。BTCUSD/BTCUSDs・M1/H1/H4全対応。"
@@ -59,6 +59,8 @@
 #include <MTF_AI_Trade/Features/LogAtrAndHarRv.mqh>
 #include <MTF_AI_Trade/Features/MtfBbField.mqh>
 #include <MTF_AI_Trade/Features/DropoutAndSwingLevels.mqh>
+#include <MTF_AI_Trade/Features/ScaleFreeContext.mqh>
+#include <MTF_AI_Trade/Execution/DailyCoreSignals.mqh>
 #include <MTF_AI_Trade/Models/LinearScoreLoader.mqh>
 #include <MTF_AI_Trade/Models/FourLayerScorer.mqh>
 
@@ -83,8 +85,14 @@ MqlRates          g_h1_rates[];
 double            g_h1_vol_z[];
 double            g_h1_atr20[];
 double            g_h1_d_drop55[];
+double            g_h1_cliff_den[];
+double            g_h1_cliff_max[];
 CMtfBbFieldEngine g_h1_pyr_model;
 datetime          g_last_h1_time = 0;
+
+MqlRates          g_d1_rates[];
+SDailyCoreState   g_d1_core[];
+datetime          g_last_d1_time = 0;
 
 MqlRates          g_h4_rates[];
 SReversalLevels4H g_h4_levels[];
@@ -131,11 +139,11 @@ void RefreshSubwindowCaches(const datetime min_start_time, const datetime max_ti
    datetime latest_h1 = (h1_avail > 0) ? iTime(_Symbol, PERIOD_H1, 0) : 0;
    if(ArraySize(g_h1_rates) == 0 || latest_h1 != g_last_h1_time)
      {
-      datetime h1_start = (datetime)((long)min_start_time - 1050L * 3600L);
+      datetime h1_start = (datetime)((long)min_start_time - 2000L * 3600L);
       MqlRates tmp1[];
       int c1 = CopyRatesChronologicalRange(_Symbol, PERIOD_H1, h1_start, max_time, tmp1);
       if(c1 <= 0 && h1_avail > 0)
-         c1 = CopyRatesChronological(_Symbol, PERIOD_H1, 0, MathMin(1500, h1_avail), tmp1);
+         c1 = CopyRatesChronological(_Symbol, PERIOD_H1, 0, MathMin(2200, h1_avail), tmp1);
       if(c1 > 0)
         {
          ArrayCopy(g_h1_rates, tmp1);
@@ -145,10 +153,29 @@ void RefreshSubwindowCaches(const datetime min_start_time, const datetime max_ti
          g_h1_pyr_model.Compute(g_h1_rates, 20, 2.0, false, 144);
          double lc1[], tmp_ld1[];
          ArrayResize(lc1, c1);
-         for(int i = 0; i < c1; i++)
-            lc1[i] = MtfSafeLog(g_h1_rates[i].close);
+         for(int j = 0; j < c1; j++)
+            lc1[j] = MtfSafeLog(g_h1_rates[j].close);
          ComputeDropoutLevelSeries(lc1, 55, tmp_ld1, g_h1_d_drop55);
+         ComputeMultiscaleCliffDensity(lc1, g_h1_atr20, MTF_CLIFF_1H_SCALES, 1.0, g_h1_cliff_den, g_h1_cliff_max);
          g_last_h1_time = g_h1_rates[c1 - 1].time;
+        }
+     }
+
+   int d1_avail = Bars(_Symbol, PERIOD_D1);
+   datetime latest_d1 = (d1_avail > 0) ? iTime(_Symbol, PERIOD_D1, 0) : 0;
+   if(ArraySize(g_d1_rates) == 0 || latest_d1 != g_last_d1_time)
+     {
+      datetime d1_start = (datetime)((long)min_start_time - 360L * 86400L);
+      MqlRates tmpd[];
+      int cd = CopyRatesChronologicalRange(_Symbol, PERIOD_D1, d1_start, max_time, tmpd);
+      if(cd <= 0 && d1_avail > 0)
+         cd = CopyRatesChronological(_Symbol, PERIOD_D1, 0, MathMin(500, d1_avail), tmpd);
+      if(cd > 0)
+        {
+         ArrayCopy(g_d1_rates, tmpd);
+         ArraySetAsSeries(g_d1_rates, false);
+         ComputeDailyCoreSeries(g_d1_rates, g_d1_core);
+         g_last_d1_time = g_d1_rates[cd - 1].time;
         }
      }
 
@@ -181,9 +208,20 @@ void RefreshSubwindowCaches(const datetime min_start_time, const datetime max_ti
                       ? StringFormat("valid<=%d %d/%d LOW_DATA", v_max, v_cnt, c_cnt)
                       : StringFormat("valid<=%d %d/%d FULL", v_max, v_cnt, c_cnt);
          string w_tag = (g_model_1h.IsLoaded() && g_model_4h.IsLoaded()) ? "SA:LOADED" : "SA:GEOM";
+
+         double last_cl = (ArraySize(g_h1_cliff_den) >= 2 && MtfIsValid(g_h1_cliff_den[ArraySize(g_h1_cliff_den) - 2]))
+                          ? g_h1_cliff_den[ArraySize(g_h1_cliff_den) - 2] : EMPTY_VALUE;
+         int d1_c_sz = ArraySize(g_d1_core);
+         double last_mcz = (d1_c_sz >= 2) ? g_d1_core[d1_c_sz - 2].sf_macro_chop_z : 0.0;
+         double last_slp1d = (d1_c_sz >= 2 && MtfIsValid(g_d1_core[d1_c_sz - 2].slp_cont_1d))
+                             ? g_d1_core[d1_c_sz - 2].slp_cont_1d : EMPTY_VALUE;
+         string cs14_tag = StringFormat("Cliff=%s MCZ=%+.2f D1Slp=%s",
+                                        MtfIsValid(last_cl) ? StringFormat("%.2f", last_cl) : "n/a",
+                                        last_mcz,
+                                        MtfIsValid(last_slp1d) ? StringFormat("%+.2f", last_slp1d) : "n/a");
          IndicatorSetString(INDICATOR_SHORTNAME,
-                            StringFormat("MTF_SA_Regime(%s, Fib<=%d [%s] | %s)",
-                                         _Symbol, g_pyr_engine.MaxConfiguredScale(), cov, w_tag));
+                            StringFormat("MTF_SA_Regime(%s, Fib<=%d [%s] | %s | %s)",
+                                         _Symbol, g_pyr_engine.MaxConfiguredScale(), cov, w_tag, cs14_tag));
         }
      }
   }
