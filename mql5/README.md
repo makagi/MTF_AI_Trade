@@ -8,21 +8,30 @@
 
 ```text
 mql5/
-├── README.md                          # 本ガイド
+├── README.md                              # 本ガイド
 ├── scripts/
-│   ├── link_mt5.ps1                   # MT5 Terminal Data\MQL5\ への Junction / SymLink 管理ツール
-│   └── export_cs06_weights.py         # < 2026-04-01 Holdout封印済み 4H/1H/1M 重みJSONエクスポータ (Phase 4)
+│   ├── link_mt5.ps1                       # MT5 Terminal Data\MQL5\ への Junction / SymLink 管理ツール
+│   ├── export_cs06_weights.py             # < 2026-04-01 Holdout封印済み 4H/1H/1M 重みJSONエクスポータ (Phase 4)
+│   └── export_cs14_weights.py             # < 2026-04-01 Holdout封印済み CS-14 Ideal Info 32f JSONエクスポータ (Phase 4B)
 └── MQL5/
-    ├── Include/MTF_AI_Trade/          # 拡張可能コアライブラリ (.mqh) [Phase 1 / Phase 4]
-    │   ├── Models/FourLayerScorer.mqh # 4H FS5 / 1H Blend / 1M 19f スコア推論ビルダー
-    │   └── Execution/DailyCoreSignals.mqh # 1D CS6_P3 コア (A3 Donch55/20, E3 TSMOM, S1 PyrShield, HAR-RV重み)
-    ├── Indicators/MTF_AI_Trade/       # チャート可視化インジケーター (.mq5) [Phase 2 / Phase 4]
-    ├── Experts/MTF_AI_Trade/          # 検証・戦略 EA (.mq5) [Phase 3 / Phase 4]
-    ├── Scripts/MTF_AI_Trade/          # Python パリティ検証用 CSV 出力スクリプト (.mq5) [Phase 3 / Phase 4]
-    └── Files/MTF_AI_Trade/            # 学習済み重みJSON・パリティ検証 CSV 入出力領域
-        ├── weights_4h_fs5.json        # Global_4H_FS5 (5特徴・偶奇対称線形Ridge)
-        ├── weights_1h_volinter.json   # 1H VolInter (10特徴・ボラ相互作用線形Ridge)
-        └── weights_1m_19f.json        # 1M 19f保持確率 (19特徴・L2ロジスティック回帰)
+    ├── Include/MTF_AI_Trade/              # 拡張可能コアライブラリ (.mqh) [Phase 1 / Phase 4 / Phase 4B]
+    │   ├── Features/ScaleFreeContext.mqh  # 1H CliffDensity, OppWall, 1D MacroChop sf_macro_chop_z, 親波同期
+    │   ├── Models/LinearScoreLoader.mqh   # CSV/JSON 推論 + PredictZ (Zスコア正規化)
+    │   ├── Models/FourLayerScorer.mqh     # 4H FS5 / 1H Blend / 1M 19f スコア推論ビルダー
+    │   ├── Models/IdealInfoScorer.mqh     # 32f Ideal Info (I3/I4/I5) & Clean CS-14 Veto/Sizing/Trail
+    │   ├── Execution/DailyCoreSignals.mqh # 1D C1_MC/S1_MC MacroBox コア (ZERO SA_1DShield)
+    │   └── Execution/ParentTideExitEngine.mqh # CS-14 動的 1D 親波役割分離エグジット (P1_LS10_Curv / P2_NoLS_CurvWith)
+    ├── Indicators/MTF_AI_Trade/           # チャート可視化インジケーター (.mq5) [Phase 2 / Phase 4 / Phase 4B]
+    ├── Experts/MTF_AI_Trade/              # 検証・戦略 EA (.mq5) [Phase 3 / Phase 4 / Phase 4B v3.00]
+    ├── Scripts/MTF_AI_Trade/              # Python パリティ検証用 CSV 出力スクリプト (.mq5) [v2.00 25列]
+    └── Files/MTF_AI_Trade/                # 学習済み重みJSON・パリティ検証 CSV 入出力領域
+        ├── weights_4h_fs5.json            # Global_4H_FS5 (5特徴・偶奇対称線形Ridge)
+        ├── weights_1h_volinter.json       # 1H VolInter (10特徴・ボラ相互作用線形Ridge)
+        ├── weights_1m_19f.json            # 1M 19f保持確率 (19特徴・L2ロジスティック回帰)
+        ├── weights_i3_hold.json           # CS-14 Ideal Info I3 境界保持確率 (32特徴 LogReg)
+        ├── weights_i4_rev.json            # CS-14 Ideal Info I4 近傍反転ハザード (32特徴 LogReg)
+        ├── weights_i4_exhaust.json        # CS-14 Ideal Info I4 枯渇ハザード (32特徴 LogReg)
+        └── weights_i5_eff.json            # CS-14 Ideal Info I5 トレンド効率予測 (32特徴 Ridge)
 ```
 
 * ソースコードの修正・コミット・PR は **常に本リポジトリ側 (`mql5/MQL5/...`)** で行います。

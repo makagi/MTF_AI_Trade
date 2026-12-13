@@ -25,6 +25,9 @@ private:
    bool                   m_loaded;
    ENUM_LINEAR_MODEL_TYPE m_type;
    double                 m_intercept;
+   bool                   m_has_z_stats;
+   double                 m_z_mu;
+   double                 m_z_sd;
    int                    m_n_features;
    string                 m_names[];
    double                 m_mu[];
@@ -33,10 +36,13 @@ private:
 
    void Clear()
      {
-      m_loaded     = false;
-      m_type       = MODEL_LINEAR_EVEN;
-      m_intercept  = 0.0;
-      m_n_features = 0;
+      m_loaded      = false;
+      m_type        = MODEL_LINEAR_EVEN;
+      m_intercept   = 0.0;
+      m_has_z_stats = false;
+      m_z_mu        = 0.0;
+      m_z_sd        = 1.0;
+      m_n_features  = 0;
       ArrayResize(m_names, 0);
       ArrayResize(m_mu, 0);
       ArrayResize(m_scale, 0);
@@ -160,6 +166,29 @@ private:
       return true;
      }
 
+   bool ExtractJsonNumberValue(const string json_text, const string key, double &out_val) const
+     {
+      out_val = EMPTY_VALUE;
+      int pos_key = StringFind(json_text, "\"" + key + "\"");
+      if(pos_key < 0)
+         return false;
+      int colon = StringFind(json_text, ":", pos_key);
+      if(colon <= pos_key)
+         return false;
+      int comma   = StringFind(json_text, ",", colon);
+      int brace   = StringFind(json_text, "}", colon);
+      int end_pos = (comma >= 0 && (brace < 0 || comma < brace)) ? comma : brace;
+      if(end_pos <= colon)
+         return false;
+      string raw = StringSubstr(json_text, colon + 1, end_pos - colon - 1);
+      StringTrimLeft(raw);
+      StringTrimRight(raw);
+      if(StringLen(raw) == 0)
+         return false;
+      out_val = StringToDouble(raw);
+      return MtfIsValid(out_val);
+     }
+
    bool ParseJsonModel(const int fh)
      {
       Clear();
@@ -175,18 +204,18 @@ private:
       else if(StringFind(content, "ODD") >= 0 || StringFind(content, "odd") >= 0)
          m_type = MODEL_LINEAR_ODD;
 
-      int pos_int = StringFind(content, "\"intercept\"");
-      if(pos_int >= 0)
+      double tmp_int = 0.0;
+      if(ExtractJsonNumberValue(content, "intercept", tmp_int))
+         m_intercept = tmp_int;
+
+      double tmp_zmu = 0.0, tmp_zsd = 1.0;
+      bool has_zmu = ExtractJsonNumberValue(content, "z_mu", tmp_zmu);
+      bool has_zsd = ExtractJsonNumberValue(content, "z_sd", tmp_zsd);
+      if(has_zmu && has_zsd && tmp_zsd > 1e-12)
         {
-         int colon = StringFind(content, ":", pos_int);
-         if(colon > pos_int)
-           {
-            int comma = StringFind(content, ",", colon);
-            int brace = StringFind(content, "}", colon);
-            int end_pos = (comma >= 0 && (brace < 0 || comma < brace)) ? comma : brace;
-            if(end_pos > colon)
-               m_intercept = StringToDouble(StringSubstr(content, colon + 1, end_pos - colon - 1));
-           }
+         m_has_z_stats = true;
+         m_z_mu        = tmp_zmu;
+         m_z_sd        = tmp_zsd;
         }
 
       double w_arr[], mu_arr[], sc_arr[];
@@ -227,6 +256,9 @@ public:
    bool                   IsLoaded()     const { return m_loaded; }
    int                    FeatureCount() const { return m_n_features; }
    ENUM_LINEAR_MODEL_TYPE ModelType()    const { return m_type; }
+   bool                   HasZStats()    const { return m_has_z_stats; }
+   double                 ZMu()          const { return m_z_mu; }
+   double                 ZSd()          const { return m_z_sd; }
    string                 ModeLabel()    const { return (m_loaded ? "WEIGHTS_LOADED" : "NO_WEIGHTS_GEOMETRIC_ONLY"); }
 
    bool LoadFromFile(const string rel_path, const bool use_common = false)
@@ -287,6 +319,16 @@ public:
          return 1.0 / (1.0 + MathExp(-logits));
         }
       return acc;
+     }
+
+   double PredictZ(const double &x[], const double clip_abs = 3.0) const
+     {
+      if(!m_loaded || !m_has_z_stats || m_z_sd <= 1e-12)
+         return 0.0;
+      double pred = Predict(x);
+      if(!MtfIsValid(pred))
+         return 0.0;
+      return MtfClip((pred - m_z_mu) / m_z_sd, -clip_abs, clip_abs);
      }
   };
 

@@ -16,6 +16,7 @@
 #include <MTF_AI_Trade/Features/LogAtrAndHarRv.mqh>
 #include <MTF_AI_Trade/Features/MtfBbField.mqh>
 #include <MTF_AI_Trade/Features/DropoutAndSwingLevels.mqh>
+#include <MTF_AI_Trade/Features/ScaleFreeContext.mqh>
 #include <MTF_AI_Trade/Execution/DailyCoreSignals.mqh>
 #include <MTF_AI_Trade/Models/LinearScoreLoader.mqh>
 #include <MTF_AI_Trade/Models/FourLayerScorer.mqh>
@@ -87,11 +88,15 @@ void OnStart()
         }
      }
 
-   // 1H h1_vol_z & 1H VolInter pyramid (native on H1 for self-contained parity)
+   // 1H h1_vol_z & 1H VolInter pyramid & CS-14 scale-free wall/cliff gates
    MqlRates          rates_h1[];
    double            vol_z_h1[];
    double            atr20_h1[];
    double            d_drop55_h1[];
+   double            cliff_den_h1[];
+   double            cliff_max_h1[];
+   double            opp_lg_h1[];
+   double            opp_sh_h1[];
    CMtfBbFieldEngine pyr_h1;
    bool              h1_is_chart = (_Period == PERIOD_H1);
    if(h1_is_chart)
@@ -104,14 +109,16 @@ void OnStart()
       for(int i = 0; i < n_chart; i++)
          lc1[i] = MtfSafeLog(rates_chart[i].close);
       ComputeDropoutLevelSeries(lc1, 55, tmp_ld1, d_drop55_h1);
+      ComputeMultiscaleCliffDensity(lc1, atr20_h1, MTF_CLIFF_1H_SCALES, 1.0, cliff_den_h1, cliff_max_h1);
+      ComputeScaleFreeOpposingWall(lc1, atr20_h1, opp_lg_h1, opp_sh_h1);
      }
    else
      {
       int h1_avail = Bars(_Symbol, PERIOD_H1);
-      datetime h1_start = (datetime)((long)rates_chart[0].time - 1050L * 3600L);
+      datetime h1_start = (datetime)((long)rates_chart[0].time - 2000L * 3600L);
       int n_h1 = CopyRatesChronologicalRange(_Symbol, PERIOD_H1, h1_start, rates_chart[n_chart - 1].time, rates_h1);
       if(n_h1 <= 0 && h1_avail > 1)
-         n_h1 = CopyRatesChronological(_Symbol, PERIOD_H1, 1, MathMin(2000, h1_avail - 1), rates_h1);
+         n_h1 = CopyRatesChronological(_Symbol, PERIOD_H1, 1, MathMin(2200, h1_avail - 1), rates_h1);
       if(n_h1 > 0)
         {
          ComputeH1VolZSeries(rates_h1, vol_z_h1, 20, InpH1VolZMinSamples, InpH1VolZMinSamples, 3.0);
@@ -122,6 +129,8 @@ void OnStart()
          for(int i = 0; i < n_h1; i++)
             lc1[i] = MtfSafeLog(rates_h1[i].close);
          ComputeDropoutLevelSeries(lc1, 55, tmp_ld1, d_drop55_h1);
+         ComputeMultiscaleCliffDensity(lc1, atr20_h1, MTF_CLIFF_1H_SCALES, 1.0, cliff_den_h1, cliff_max_h1);
+         ComputeScaleFreeOpposingWall(lc1, atr20_h1, opp_lg_h1, opp_sh_h1);
         }
      }
 
@@ -159,7 +168,8 @@ void OnStart()
    FileWriteString(fh,
       "utc_time,open,high,low,close,log_atr20,h1_vol_z,rv_1,rv_5,rv_21,parkinson_5,atr_log_14,"
       "n55_l_swing_up,n55_l_swing_dn,n55_l_sma,n21_l_dropout,"
-      "h4_fs5_score,h1_blend_score,d1_w_har,d1_tsmom_score\n");
+      "h4_fs5_score,h1_blend_score,d1_w_har,d1_tsmom_score,"
+      "sf_cliff_density,opp_wall_long,opp_wall_short,sf_macro_chop_z,d1_slp_cont\n");
 
    int px_digits = MtfSymbolDigits(_Symbol);
    for(int i = 0; i < n_chart; i++)
@@ -167,7 +177,10 @@ void OnStart()
       datetime utc_t = MtfBrokerToUtc(rates_chart[i].time, InpBrokerUtcOffsetHours);
 
       int h1_idx = h1_is_chart ? i : FindLastClosedBarIndex(rates_h1, PERIOD_H1, rates_chart[i].time);
-      double vz = (h1_idx >= 0 && h1_idx < ArraySize(vol_z_h1)) ? vol_z_h1[h1_idx] : EMPTY_VALUE;
+      double vz       = (h1_idx >= 0 && h1_idx < ArraySize(vol_z_h1)) ? vol_z_h1[h1_idx] : EMPTY_VALUE;
+      double cliff_d  = (h1_idx >= 0 && h1_idx < ArraySize(cliff_den_h1)) ? cliff_den_h1[h1_idx] : EMPTY_VALUE;
+      double opp_lg_v = (h1_idx >= 0 && h1_idx < ArraySize(opp_lg_h1)) ? opp_lg_h1[h1_idx] : EMPTY_VALUE;
+      double opp_sh_v = (h1_idx >= 0 && h1_idx < ArraySize(opp_sh_h1)) ? opp_sh_h1[h1_idx] : EMPTY_VALUE;
 
       double sw_up = EMPTY_VALUE;
       double sw_dn = EMPTY_VALUE;
@@ -189,16 +202,20 @@ void OnStart()
                         ? Compute1HBlendScore(model_1h, pyr_h1, d_drop55_h1, atr20_h1, vol_z_h1, h1_idx, h4_fs5)
                         : EMPTY_VALUE;
 
-      double d1_w_har = EMPTY_VALUE;
-      double d1_tsmom = EMPTY_VALUE;
+      double d1_w_har   = EMPTY_VALUE;
+      double d1_tsmom   = EMPTY_VALUE;
+      double d1_mc_z    = EMPTY_VALUE;
+      double d1_slp1d   = EMPTY_VALUE;
       int d1_idx = d1_is_chart ? i : FindLastClosedBarIndex(rates_d1, PERIOD_D1, rates_chart[i].time);
       if(d1_idx >= 0 && d1_idx < ArraySize(core_d1))
         {
          d1_w_har = core_d1[d1_idx].w_har_1d;
          d1_tsmom = core_d1[d1_idx].tsmom_score;
+         d1_mc_z  = core_d1[d1_idx].sf_macro_chop_z;
+         d1_slp1d = core_d1[d1_idx].slp_cont_1d;
         }
 
-      string row = StringFormat("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
+      string row = StringFormat("%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n",
          MtfFormatUtcIso(utc_t),
          DoubleToString(rates_chart[i].open,  px_digits),
          DoubleToString(rates_chart[i].high,  px_digits),
@@ -218,7 +235,12 @@ void OnStart()
          MtfCsvDouble(h4_fs5,         12),
          MtfCsvDouble(h1_blend,       12),
          MtfCsvDouble(d1_w_har,       12),
-         MtfCsvDouble(d1_tsmom,       12));
+         MtfCsvDouble(d1_tsmom,       12),
+         MtfCsvDouble(cliff_d,        12),
+         MtfCsvDouble(opp_lg_v,       12),
+         MtfCsvDouble(opp_sh_v,       12),
+         MtfCsvDouble(d1_mc_z,        12),
+         MtfCsvDouble(d1_slp1d,       12));
       FileWriteString(fh, row);
      }
 

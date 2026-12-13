@@ -1,11 +1,11 @@
 # 外部エージェント向け指示書：MT5 (`MQL5`) 可視化・検証モジュール実装仕様 (`PROMPT-MT5-001`)
 
 **Doc ID:** PROMPT-MT5-001  
-**Version:** 1.0.0  
+**Version:** 2.0.0  
 **Status:** Accepted  
 **Owner:** @makagi  
-**Last Updated:** 2026-12-06  
-**Related Issues:** [#173](https://github.com/makagi/MTF_AI_Trade/issues/173), [#175](https://github.com/makagi/MTF_AI_Trade/issues/175), [#177](https://github.com/makagi/MTF_AI_Trade/issues/177), [#179](https://github.com/makagi/MTF_AI_Trade/issues/179)  
+**Last Updated:** 2026-12-13  
+**Related Issues:** [#173](https://github.com/makagi/MTF_AI_Trade/issues/173), [#175](https://github.com/makagi/MTF_AI_Trade/issues/175), [#177](https://github.com/makagi/MTF_AI_Trade/issues/177), [#179](https://github.com/makagi/MTF_AI_Trade/issues/179), [#198](https://github.com/makagi/MTF_AI_Trade/issues/198), [#200](https://github.com/makagi/MTF_AI_Trade/issues/200), [#202](https://github.com/makagi/MTF_AI_Trade/issues/202)  
 **Related Docs:** [development-environment.md](../development-environment.md), [../../03_KNOWLEDGE/knowledge-lineage.md](../../03_KNOWLEDGE/knowledge-lineage.md), [../../mql5/README.md](../../mql5/README.md)
 
 ---
@@ -220,8 +220,26 @@ $mqlRoot = "$env:APPDATA\MetaQuotes\Terminal\D0E8209F77C8CF37AD8BF550E51FF075\MQ
 * これにより Python 側 (`175-cs05/run.py` 等) と数値完全一致（誤差 `< 1e-8`）を機械検証できる。
 
 #### ② `Experts/MTF_AI_Trade/MTF_SA_VisualValidator_EA.mq5`
-* **安全規定**: デフォルトで `input bool InpDryRunVisualOnly = true;` とし、ライブ・テスター問わず **実発注を行わず、確認抜け・トレール追従・タッチ・`h1_vol_z` ブレーキ判定の可視化と `Files/MTF_AI_Trade/events_<SYMBOL>.csv` 記録に特化** する（将来 `CS-06` 以降でトレード検証を行う際の拡張スロットとして `OnSignalTouch(...)` フックのみ分離しておく）。
+* **安全規定**: デフォルトで `input bool InpDryRunVisualOnly = true;` とし、ライブ・テスター問わず **実発注を行わず、確認抜け・トレール追従・タッチ・`h1_vol_z` ブレーキ判定および CS-14 構造エグジットの可視化と `Files/MTF_AI_Trade/events_<SYMBOL>.csv` 記録に特化** する。
 * Strategy Tester ビジュアルモード（`M1` モデル全ティックまたは 1分足 OHLC、`BTCUSD` / `BTCUSDs` 両対応）で回し、ライン描画・HUD 更新・イベント CSV 出力が止まらずエラーゼロで完走することを検証する。
+
+---
+
+### 5.4 Phase 4B：CS-14 クリーン MacroBox・Ideal Info 32f・動的 `1D` 親波構造エグジット統合 (`K-140..K-145`)
+
+`CS-12..CS-14` で非普遍パッチ（`SA_1DShield`, `4h_sa_flip`）を完全排除し、因果・対数双対対称なクリーン統合プロファイル（**`CS14_P1_LS10_Curv` (`Calmar 5.09`)** / **`CS14_P2_NoLS_CurvWith` (`B26Cal 3.65, B26 +100.59%, L/S両黒`)**）を MT5 (`v3.00`) へ統合した：
+
+| Phase 4B 追加・拡張モジュール | 知見 | 役割・実装契約 |
+|---|---|---|
+| `mql5/scripts/export_cs14_weights.py` | `CONC-INF-001, K-136` | `< 2026-04-01` 厳格封印下で 32 特徴量 Ideal Info 重み 4 ファイル (`weights_i3_hold.json`, `weights_i4_rev.json`, `weights_i4_exhaust.json`, `weights_i5_eff.json`) および causal OOS Z-score 統計 (`z_mu, z_sd`) を出力 |
+| `Models/LinearScoreLoader.mqh` | `K-136` | JSON 内の `z_mu, z_sd` 読込および `PredictZ(x[], clip_abs=3.0)` をサポート（欠損時は中立 `0.0` フォールバック） |
+| `Features/ScaleFreeContext.mqh` | `K-132, K-139, K-141` | `1H/4H` マルチスケール崖密度 (`sf_cliff_density`)・逆傾き壁 (`opp_wall_long/short`)・超長期 1D チョップ `sf_macro_chop_z` (`{34,55,89,144}`)・親波整合 `IsWith1DParentTide` を厳密因果実装 |
+| `Models/IdealInfoScorer.mqh` | `K-134..K-137, K-145` | `BuildIdealInfo32fVector`（32 次元均等対称特徴ベクトル完全一致）・`CIdealInfoScorer`・Clean ゲート `EvalCs14EntryVeto` / `CalcCs14R3Weight` / `CalcCs14TrailK` を実装 |
+| `Execution/ParentTideExitEngine.mqh` | `K-142..K-145` | `CParentTidePosition` クラスが **`ZERO 4h_sa_flip, ZERO SA_1DShield`** 下で `CS14_P1` (`LSwing ±1.0 ATR + CurvRoll`) および `CS14_P2` (`NoLS + with_tide CurvRoll`) を厳密管理（逆行・反転時は閉じた `4H` 足で `4h_pyr_flip` 発動） |
+| `Execution/DailyCoreSignals.mqh` | `K-141, K-145` | `slp_cont_1d, pos_cont_1d, sf_macro_chop_z, cs14_core_exposure` および `CalcCs14TargetExposure`（`I4/I5` × `MacroBox` 乗算統合）を追加 |
+| `Indicators/.../MTF_SA_RegimeSubwindow.mq5` (`v3.00`) | `K-141, K-144` | 既存 5 プロットを保持しつつ、サブ窓タイトルへライブ `Cliff=... / MCZ=... / D1Slp=...` を重畳表示 |
+| `Scripts/.../Export_Parity_CSV.mq5` (`v2.00`) | `K-141, K-144` | `sf_cliff_density, opp_wall_long, opp_wall_short, sf_macro_chop_z, d1_slp_cont` の 5 列を末尾追加（全 25 列） |
+| `Experts/.../MTF_SA_VisualValidator_EA.mq5` (`v3.00`) | `K-144, K-145` | `InpDryRunVisualOnly=true` 安全ロック維持、全 7 重み JSON の `#property tester_file` 宣言、`CS14_STOP / CS14_LSWING` 描画、HUD Row 3、および `CS14_ENTRY / CS14_EXIT` ログ出力に対応 |
 
 ---
 
