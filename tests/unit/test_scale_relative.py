@@ -1,0 +1,397 @@
+"""Unit tests for `src/scale_relative.py` (Scale-Relative Universal Model, Issue #209)."""
+
+from __future__ import annotations
+
+import re
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from src.scale_relative import (
+    DEFAULT_FOCAL_INDICES,
+    DEFAULT_SCALE_LADDER,
+    FEATURE_FAMILIES,
+    FIVE_STATE_NAMES,
+    RELATIVE_OFFSETS,
+    TARGET_SPECIALIZED_FAMILIES,
+    build_scale_covariant_targets,
+    build_scale_relative_stencil,
+    classify_scale_k_situation,
+    compute_scale_covariant_zigzag,
+    compute_scale_ladder_state,
+    fit_even_logreg,
+    fit_even_ridge,
+    fit_odd_ridge,
+    invert_ohlc_log_dual,
+    predict_even_logreg,
+    predict_even_ridge,
+    predict_odd_ridge,
+    run_universal_cross_scale_audit,
+)
+
+
+def _make_synthetic_ohlcv(n_bars: int = 2600, seed: int = 209) -> pd.DataFrame:
+    """Generate realistic multi-frequency OHLCV series (~1H-scale vol, n=2600 bars).
+
+    Volatility is calibrated around ~0.45% per bar so `sigma_k = sqrt(S_k) * atr20`
+    crosses the 8x friction viability boundary (`8 * 0.0040 = 0.032`) cleanly across
+    `DEFAULT_FOCAL_INDICES` (`S_k = 13 .. 233`).
+    """
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2022-01-01 00:00:00+00:00", periods=n_bars, freq="1h")
+    t = np.arange(n_bars, dtype=float)
+    # Multi-scale sinusoidal drift + volatility regime modulation + noise (~0.45% log-ATR)
+    vol_mod = 1.0 + 0.35 * np.sin(2.0 * np.pi * t / 310.0)
+    drift = 0.0008 * np.sin(2.0 * np.pi * t / 180.0) + 0.0005 * np.cos(2.0 * np.pi * t / 520.0)
+    rets = drift + vol_mod * rng.normal(0.0, 0.0024, size=n_bars)
+    close = 30000.0 * np.exp(np.cumsum(rets))
+    open_ = np.concatenate([[30000.0], close[:-1]])
+    spread = np.abs(rng.normal(0.0014, 0.0005, size=n_bars)) * vol_mod + 0.0002
+    high = np.maximum(open_, close) * np.exp(spread)
+    low = np.minimum(open_, close) * np.exp(-spread)
+    volume = rng.uniform(50.0, 500.0, size=n_bars)
+    return pd.DataFrame(
+        {"open": open_, "high": high, "low": low, "close": close, "volume": volume},
+        index=idx,
+    )
+
+
+@pytest.fixture(scope="module")
+def synth_bundle():
+    df = _make_synthetic_ohlcv(n_bars=2600, seed=209)
+    ladder_state = compute_scale_ladder_state(df)
+    stencils = {k: build_scale_relative_stencil(ladder_state, k) for k in DEFAULT_FOCAL_INDICES}
+    targets = {k: build_scale_covariant_targets(df, ladder_state, k) for k in DEFAULT_FOCAL_INDICES}
+    return df, ladder_state, stencils, targets
+
+
+@pytest.fixture(scope="module")
+def synth_inv_bundle(synth_bundle):
+    df, _, _, _ = synth_bundle
+    df_inv = invert_ohlc_log_dual(df)
+    ladder_inv = compute_scale_ladder_state(df_inv)
+    stencils_inv = {k: build_scale_relative_stencil(ladder_inv, k) for k in DEFAULT_FOCAL_INDICES}
+    targets_inv = {k: build_scale_covariant_targets(df_inv, ladder_inv, k) for k in DEFAULT_FOCAL_INDICES}
+    return df_inv, ladder_inv, stencils_inv, targets_inv
+
+
+def test_causality_shock_all_focal_scales(synth_bundle) -> None:
+    """Perturbing OHLCV >= t_shock by *1.45 must cause exact 0.0 diff before t_shock everywhere."""
+    df, ladder_base, stencils_base, targets_base = synth_bundle
+    t_shock = 2280
+
+    df_shock = df.copy()
+    df_shock.iloc[t_shock:, df_shock.columns.get_indexer(["open", "high", "low", "close"])] *= 1.45
+
+    ladder_shk = compute_scale_ladder_state(df_shock)
+    stencils_shk = {k: build_scale_relative_stencil(ladder_shk, k) for k in DEFAULT_FOCAL_INDICES}
+    targets_shk = {k: build_scale_covariant_targets(df_shock, ladder_shk, k) for k in DEFAULT_FOCAL_INDICES}
+
+    # 1) All focal-scale even & odd features must have max_abs_diff == 0.0 for t < t_shock
+    for k in DEFAULT_FOCAL_INDICES:
+        eb = stencils_base[k]["even_mat"][:t_shock]
+        es = stencils_shk[k]["even_mat"][:t_shock]
+        ob = stencils_base[k]["odd_mat"][:t_shock]
+        os_ = stencils_shk[k]["odd_mat"][:t_shock]
+
+        assert np.array_equal(np.isfinite(eb), np.isfinite(es)), f"Even NaN mask shifted at k={k}"
+        assert np.array_equal(np.isfinite(ob), np.isfinite(os_)), f"Odd NaN mask shifted at k={k}"
+
+        fin_e = np.isfinite(eb)
+        fin_o = np.isfinite(ob)
+        assert int(np.sum(fin_e)) > 0 and int(np.sum(fin_o)) > 0, f"No finite features before shock at k={k}"
+        assert float(np.max(np.abs(eb[fin_e] - es[fin_e]))) == 0.0, f"Even causality leak at k={k}"
+        assert float(np.max(np.abs(ob[fin_o] - os_[fin_o]))) == 0.0, f"Odd causality leak at k={k}"
+
+    # 2) Purged OOS predictions (including ZigZag-confirmed I4 and fixed-horizon I2/I1) must have diff == 0.0 < t_shock
+    # Use explicit fold bounds where t_shock falls inside the final fold to verify intra-fold zero leakage too!
+    folds = [(1040, 1430), (1430, 1820), (1820, 2210), (2210, 2600)]
+    for tgt_name in ("Y_I2_log_rv", "Y_I4_rev_near", "Y_I1_ret"):
+        aud_base = run_universal_cross_scale_audit(
+            stencils_base, targets_base, tgt_name, mode="loso", fold_bounds=folds, min_train_rows=40
+        )
+        aud_shk = run_universal_cross_scale_audit(
+            stencils_shk, targets_shk, tgt_name, mode="loso", fold_bounds=folds, min_train_rows=40
+        )
+        n_checked = 0
+        for k in DEFAULT_FOCAL_INDICES:
+            pb = aud_base["per_scale"][k]["oos_preds"][:t_shock]
+            ps = aud_shk["per_scale"][k]["oos_preds"][:t_shock]
+            assert np.array_equal(np.isfinite(pb), np.isfinite(ps)), (
+                f"OOS pred mask shifted before shock for {tgt_name}, k={k}"
+            )
+            fin_p = np.isfinite(pb)
+            if np.any(fin_p):
+                n_checked += int(np.sum(fin_p))
+                diff = float(np.max(np.abs(pb[fin_p] - ps[fin_p])))
+                assert diff == 0.0, f"OOS causality leak for {tgt_name}, k={k}: {diff}"
+        assert n_checked > 0, f"No OOS predictions evaluated before shock for {tgt_name}"
+
+
+def test_exact_dual_log_symmetry_all_focal_scales(synth_bundle, synth_inv_bundle) -> None:
+    """Under invert_ohlc_log_dual(df), verify <1e-10 parity on stencils, ZigZag, targets, and models."""
+    _, _, stencils_a, targets_a = synth_bundle
+    _, _, stencils_b, targets_b = synth_inv_bundle
+
+    even_targets = (
+        "Y_I2_log_rv",
+        "Y_I2_sym_mae",
+        "Y_I3_lvl_hold",
+        "Y_I4_rev_near",
+        "Y_I4_exhaust",
+        "Y_I5_eff_ratio",
+        "Y_I5_macro_trend",
+    )
+    binary_targets = ("Y_I3_lvl_hold", "Y_I4_rev_near", "Y_I4_exhaust", "Y_I5_macro_trend")
+
+    for k in DEFAULT_FOCAL_INDICES:
+        # 1) Stencil even & odd features
+        ea, eb = stencils_a[k]["even_mat"], stencils_b[k]["even_mat"]
+        oa, ob = stencils_a[k]["odd_mat"], stencils_b[k]["odd_mat"]
+        assert np.array_equal(np.isfinite(ea), np.isfinite(eb)), f"Even NaN mismatch at k={k}"
+        assert np.array_equal(np.isfinite(oa), np.isfinite(ob)), f"Odd NaN mismatch at k={k}"
+
+        fin_e = np.isfinite(ea)
+        fin_o = np.isfinite(oa)
+        assert int(np.sum(fin_e)) > 0 and int(np.sum(fin_o)) > 0
+        even_err = float(np.max(np.abs(ea[fin_e] - eb[fin_e])))
+        odd_err = float(np.max(np.abs(oa[fin_o] + ob[fin_o])))
+        assert even_err < 1e-10, f"Even dual-symmetry failed at k={k}: {even_err}"
+        assert odd_err < 1e-10, f"Odd dual-symmetry failed at k={k}: {odd_err}"
+
+        # 2) Scale-covariant ZigZag: 0 pivot mismatches & exact direction negation
+        zza = targets_a[k]["zigzag"]
+        zzb = targets_b[k]["zigzag"]
+        assert len(zza["pivots"]) > 2, f"Too few ZigZag pivots at k={k}"
+        assert len(zza["pivots"]) == len(zzb["pivots"]), f"Pivot count mismatch at k={k}"
+        for pa, pb in zip(zza["pivots"], zzb["pivots"]):
+            assert pa["idx"] == pb["idx"]
+            assert pa["dir"] == -pb["dir"]
+            assert pa["confirm_idx"] == pb["confirm_idx"]
+        assert np.array_equal(zza["next_confirm_idx"], zzb["next_confirm_idx"])
+        fin_tr = np.isfinite(zza["time_to_rev"])
+        assert np.array_equal(fin_tr, np.isfinite(zzb["time_to_rev"]))
+        assert float(np.max(np.abs(zza["time_to_rev"][fin_tr] - zzb["time_to_rev"][fin_tr]))) == 0.0
+        fin_ra = np.isfinite(zza["rem_amp_frac"])
+        assert float(np.max(np.abs(zza["rem_amp_frac"][fin_ra] - zzb["rem_amp_frac"][fin_ra]))) < 1e-10
+
+        # 3) All targets: even match < 1e-10, odd negate < 1e-10, 0 binary label mismatches
+        for tk in even_targets:
+            ya, yb = targets_a[k][tk], targets_b[k][tk]
+            assert np.array_equal(np.isfinite(ya), np.isfinite(yb)), f"Target NaN mismatch {tk} k={k}"
+            fin_y = np.isfinite(ya)
+            assert int(np.sum(fin_y)) > 0, f"No valid targets for {tk} k={k}"
+            err = float(np.max(np.abs(ya[fin_y] - yb[fin_y])))
+            assert err < 1e-10, f"Target {tk} dual-symmetry failed at k={k}: {err}"
+            if tk in binary_targets:
+                mismatches = int(np.sum(ya[fin_y] != yb[fin_y]))
+                assert mismatches == 0, f"Binary label mismatch on {tk} k={k}: {mismatches}"
+            assert np.array_equal(targets_a[k]["confirm_idx"][tk], targets_b[k]["confirm_idx"][tk])
+
+        y1a, y1b = targets_a[k]["Y_I1_ret"], targets_b[k]["Y_I1_ret"]
+        fin_y1 = np.isfinite(y1a)
+        assert np.array_equal(fin_y1, np.isfinite(y1b))
+        assert float(np.max(np.abs(y1a[fin_y1] + y1b[fin_y1]))) < 1e-10
+
+    # 4) Universal model predictions exact dual symmetry (even reg, even clf, odd reg)
+    for tgt_name, is_odd in (("Y_I2_log_rv", False), ("Y_I4_exhaust", False), ("Y_I1_ret", True)):
+        aud_a = run_universal_cross_scale_audit(stencils_a, targets_a, tgt_name, mode="loso", min_train_rows=40)
+        aud_b = run_universal_cross_scale_audit(stencils_b, targets_b, tgt_name, mode="loso", min_train_rows=40)
+        for k in DEFAULT_FOCAL_INDICES:
+            pa = aud_a["per_scale"][k]["oos_preds"]
+            pb = aud_b["per_scale"][k]["oos_preds"]
+            fin_p = np.isfinite(pa)
+            assert np.array_equal(fin_p, np.isfinite(pb))
+            if np.any(fin_p):
+                err = float(np.max(np.abs(pa[fin_p] + pb[fin_p]))) if is_odd else float(np.max(np.abs(pa[fin_p] - pb[fin_p])))
+                assert err < 1e-10, f"Universal pred dual-symmetry failed on {tgt_name} k={k}: {err}"
+
+    # 5) Direct standalone check on fit/predict primitives
+    rng = np.random.default_rng(11)
+    x_e = rng.normal(size=(120, 5))
+    y_e = 0.5 + x_e @ np.array([0.4, -0.3, 0.2, 0.0, 0.1])
+    y_bin = (y_e > np.median(y_e)).astype(float)
+    x_o = rng.normal(size=(120, 5))
+    y_o = x_o @ np.array([0.5, -0.2, 0.3, 0.1, -0.4])
+
+    m_er_a, m_er_b = fit_even_ridge(x_e, y_e), fit_even_ridge(x_e, y_e)
+    assert float(np.max(np.abs(predict_even_ridge(m_er_a, x_e) - predict_even_ridge(m_er_b, x_e)))) < 1e-12
+    m_el_a, m_el_b = fit_even_logreg(x_e, y_bin), fit_even_logreg(x_e, y_bin)
+    assert float(np.max(np.abs(predict_even_logreg(m_el_a, x_e) - predict_even_logreg(m_el_b, x_e)))) < 1e-12
+    m_or_a, m_or_b = fit_odd_ridge(x_o, y_o), fit_odd_ridge(-x_o, -y_o)
+    assert float(np.max(np.abs(predict_odd_ridge(m_or_a, x_o) + predict_odd_ridge(m_or_b, -x_o)))) < 1e-12
+
+
+def test_zero_absolute_period_names_and_family_coverage(synth_bundle) -> None:
+    """Verify zero absolute timeframe/period tokens in feature names & valid family coverage."""
+    _, ladder_state, stencils, _ = synth_bundle
+
+    assert DEFAULT_SCALE_LADDER == (5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597)
+    assert DEFAULT_FOCAL_INDICES == (2, 3, 4, 5, 6, 7, 8)
+    assert RELATIVE_OFFSETS == (-2, -1, 0, 1, 2, 3, 4)
+
+    forbidden_tokens = ("1d", "4h", "1h", "1m", "55", "233", "987", "1597", "377", "610", "144", "89", "34", "21", "13")
+    ref_even_names = stencils[DEFAULT_FOCAL_INDICES[0]]["even_names"]
+    ref_odd_names = stencils[DEFAULT_FOCAL_INDICES[0]]["odd_names"]
+
+    for k in DEFAULT_FOCAL_INDICES:
+        st = stencils[k]
+        # Identical schema across all focal scales (scale translation invariance of feature space)
+        assert st["even_names"] == ref_even_names
+        assert st["odd_names"] == ref_odd_names
+
+        for nm in st["even_names"] + st["odd_names"]:
+            low_nm = nm.lower()
+            for tok in forbidden_tokens:
+                assert tok not in low_nm, f"Forbidden absolute token '{tok}' found in feature name '{nm}'"
+            assert not re.search(r"(^|_)(5|8|13|21|34|55|89|144|233|377|610|987|1597)(_|$)", low_nm), (
+                f"Absolute period number found in feature name '{nm}'"
+            )
+
+        # Exact partition of even_names across the 5 families
+        fams = st["families"]
+        assert tuple(fams.keys()) == FEATURE_FAMILIES
+        flattened = [nm for fam in FEATURE_FAMILIES for nm in fams[fam]]
+        assert len(flattened) == len(set(flattened)), "Duplicate feature name across families"
+        assert set(flattened) == set(st["even_names"]), "Every even_name must belong to families"
+        for fam in FEATURE_FAMILIES:
+            assert len(fams[fam]) > 0, f"Family {fam} is empty"
+
+        # Verify required 3+ scale relational primitives exist
+        for req_feat in (
+            "triad_coh_sub_self_par",
+            "triad_coh_self_par_macro",
+            "triad_curv_diff",
+            "sub_self_pos_shear",
+            "sub_self_slope_shear",
+            "abs_pos_self_x_par2",
+            "abs_pos_par2_x_par4",
+            "band_cliff_density",
+            "band_cliff_max",
+            "band_opp_wall_sym",
+            "band_macro_box_chop",
+            "band_ix_urgency",
+            "self_leg_log_age",
+            "self_abs_leg_exc",
+        ):
+            assert req_feat in st["even_names"], f"Missing required relative feature '{req_feat}'"
+
+    # Verify TARGET_SPECIALIZED_FAMILIES are valid non-empty subsets for I2..I5
+    assert set(TARGET_SPECIALIZED_FAMILIES.keys()) == {"I2", "I3", "I4", "I5"}
+    for grp, fam_subset in TARGET_SPECIALIZED_FAMILIES.items():
+        assert len(fam_subset) > 0
+        assert set(fam_subset).issubset(set(FEATURE_FAMILIES)), f"Invalid family subset for {grp}: {fam_subset}"
+
+    # Boundary validation on k_idx
+    with pytest.raises(ValueError):
+        build_scale_relative_stencil(ladder_state, 1)
+    with pytest.raises(ValueError):
+        build_scale_relative_stencil(ladder_state, 9)
+
+
+def test_loso_extrapolation_and_five_state_spectrum_e2e(synth_bundle, synth_inv_bundle) -> None:
+    """E2E test for LOSO, short->long extrapolation, per-scale baseline, and 5-state spectrum."""
+    _, ladder_a, stencils_a, targets_a = synth_bundle
+    _, ladder_b, stencils_b, targets_b = synth_inv_bundle
+
+    # 1) LOSO across all focal scales on continuous (I2) and binary (I4) targets
+    loso_i2 = run_universal_cross_scale_audit(
+        stencils_a, targets_a, "Y_I2_log_rv", mode="loso", min_train_rows=40
+    )
+    loso_i4 = run_universal_cross_scale_audit(
+        stencils_a, targets_a, "Y_I4_exhaust", mode="loso", min_train_rows=40
+    )
+    assert loso_i2["summary"]["n_scales_evaluated"] == len(DEFAULT_FOCAL_INDICES)
+    assert np.isfinite(loso_i2["summary"]["mean_ic"])
+    assert np.isfinite(loso_i2["summary"]["mean_r2"])
+    assert loso_i4["summary"]["n_scales_evaluated"] >= 5
+    assert np.isfinite(loso_i4["summary"]["mean_auroc"])
+    for k in DEFAULT_FOCAL_INDICES:
+        assert k not in loso_i2["per_scale"][k]["train_ks"]
+        assert loso_i2["per_scale"][k]["n_oos"] > 0
+
+    # 2) Short -> Long Extrapolation (train on k=2..5, predict on disjoint k=6..8)
+    extrap_i2 = run_universal_cross_scale_audit(
+        stencils_a,
+        targets_a,
+        "Y_I2_log_rv",
+        mode="extrapolate",
+        train_ks=(2, 3, 4, 5),
+        test_ks=(6, 7, 8),
+        min_train_rows=40,
+    )
+    assert set(extrap_i2["per_scale"].keys()) == {6, 7, 8}
+    for k in (6, 7, 8):
+        assert extrap_i2["per_scale"][k]["train_ks"] == [2, 3, 4, 5]
+        assert extrap_i2["per_scale"][k]["n_oos"] > 0
+        assert np.isfinite(extrap_i2["per_scale"][k]["ic"])
+
+    # Overlapping train_ks/test_ks in extrapolate mode must fail fast
+    with pytest.raises(ValueError):
+        run_universal_cross_scale_audit(
+            stencils_a, targets_a, "Y_I2_log_rv", mode="extrapolate", train_ks=(2, 3, 4), test_ks=(4, 5)
+        )
+
+    # 3) Per-scale baseline comparison
+    per_i2 = run_universal_cross_scale_audit(
+        stencils_a, targets_a, "Y_I2_log_rv", mode="per_scale", test_ks=(2, 3, 4, 5, 6), min_train_rows=40
+    )
+    for k in (2, 3, 4, 5, 6):
+        assert per_i2["per_scale"][k]["train_ks"] == [k]
+        assert per_i2["per_scale"][k]["n_oos"] > 0
+        assert np.isfinite(per_i2["per_scale"][k]["ic"])
+
+    # 4) 5-State Situational Spectrum + Non-Fractal Friction Viability + Exact Dual Symmetry
+    loso_i2_b = run_universal_cross_scale_audit(
+        stencils_b, targets_b, "Y_I2_log_rv", mode="loso", min_train_rows=40
+    )
+    loso_i4_b = run_universal_cross_scale_audit(
+        stencils_b, targets_b, "Y_I4_exhaust", mode="loso", min_train_rows=40
+    )
+
+    exec_rates: dict[int, float] = {}
+    for k in DEFAULT_FOCAL_INDICES:
+        S_k = DEFAULT_SCALE_LADDER[k]
+        sig_a = ladder_a["scales"][S_k]["sigma"]
+        sig_b = ladder_b["scales"][S_k]["sigma"]
+
+        preds_a = {
+            "Y_I2_log_rv": loso_i2["per_scale"][k]["oos_preds"],
+            "Y_I4_exhaust": loso_i4["per_scale"][k]["oos_preds"],
+        }
+        preds_b = {
+            "Y_I2_log_rv": loso_i2_b["per_scale"][k]["oos_preds"],
+            "Y_I4_exhaust": loso_i4_b["per_scale"][k]["oos_preds"],
+        }
+
+        sit_a = classify_scale_k_situation(stencils_a[k], preds_a, sig_a, friction_cost=0.0040)
+        sit_b = classify_scale_k_situation(stencils_b[k], preds_b, sig_b, friction_cost=0.0040)
+
+        for st_name in FIVE_STATE_NAMES:
+            va, vb = sit_a[st_name], sit_b[st_name]
+            fin = np.isfinite(va)
+            assert np.array_equal(fin, np.isfinite(vb))
+            assert int(np.sum(fin)) > 0
+            assert float(np.min(va[fin])) > 0.0 and float(np.max(va[fin])) < 1.0
+            assert float(np.max(np.abs(va[fin] - vb[fin]))) < 1e-10, (
+                f"5-state dual symmetry failed on {st_name}, k={k}"
+            )
+
+        assert np.array_equal(sit_a["dominant_state"], sit_b["dominant_state"])
+        assert np.array_equal(sit_a["is_executable"], sit_b["is_executable"])
+        fin_fm = np.isfinite(sit_a["friction_margin"])
+        assert float(np.max(np.abs(sit_a["friction_margin"][fin_fm] - sit_b["friction_margin"][fin_fm]))) < 1e-10
+
+        exec_rates[k] = float(np.mean(sit_a["is_executable"][fin_fm]))
+
+    # Non-fractal friction separation: small scale k=2 mostly sub-friction vs large scale k=8 executable
+    assert exec_rates[DEFAULT_FOCAL_INDICES[0]] < 0.25, f"Small scale unexpectedly executable: {exec_rates}"
+    assert exec_rates[DEFAULT_FOCAL_INDICES[-1]] > 0.90, f"Large scale unexpectedly non-executable: {exec_rates}"
+    assert exec_rates[DEFAULT_FOCAL_INDICES[-1]] > exec_rates[DEFAULT_FOCAL_INDICES[0]]
+
+    # Also verify standalone ZigZag handles all-NaN / short edge cases cleanly
+    zz_empty = compute_scale_covariant_zigzag(
+        np.array([1.0, 2.0, 3.0]), np.array([0.5, 1.5, 2.5]), np.array([0.8, 1.8, 2.8]), np.full(3, np.nan)
+    )
+    assert zz_empty["pivots"] == []
