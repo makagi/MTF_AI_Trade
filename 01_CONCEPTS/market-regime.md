@@ -6,7 +6,7 @@
 **Owner:** @makagi  
 **Last Updated:** 2026-10-12  
 **Related Issues:** [#5](https://github.com/makagi/MTF_AI_Trade/issues/5)  
-**Related Docs:** [00_GOVERNANCE/principles.md](../00_GOVERNANCE/principles.md), [volatility.md](volatility.md), [02_SPECIFICATIONS/evaluation.md](../02_SPECIFICATIONS/evaluation.md)  
+**Related Docs:** [00_GOVERNANCE/principles.md](../00_GOVERNANCE/principles.md), [scale-relative-universal-model.md](scale-relative-universal-model.md), [volatility.md](volatility.md), [02_SPECIFICATIONS/evaluation.md](../02_SPECIFICATIONS/evaluation.md)  
 
 ---
 

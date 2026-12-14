@@ -60,6 +60,7 @@
 
 * MTF Framework
 * Ideal Information Hierarchy (Oracle → 近似 → 意思決定体系)
+* Scale-Relative Universal Model (視点 k 相対座標系・普遍モデル)
 * Market Structure
 * Market Regime
 * Volatility

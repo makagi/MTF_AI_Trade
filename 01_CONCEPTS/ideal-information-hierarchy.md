@@ -6,7 +6,7 @@
 **Owner:** @makagi  
 **Last Updated:** 2026-12-08  
 **Related Issues:** [#188](https://github.com/makagi/MTF_AI_Trade/issues/188)  
-**Related Docs:** [mtf-framework.md](mtf-framework.md), [market-structure.md](market-structure.md), [expected-value.md](expected-value.md), [../02_SPECIFICATIONS/evaluation.md](../02_SPECIFICATIONS/evaluation.md), [../03_KNOWLEDGE/knowledge-lineage.md](../03_KNOWLEDGE/knowledge-lineage.md)  
+**Related Docs:** [scale-relative-universal-model.md](scale-relative-universal-model.md), [mtf-framework.md](mtf-framework.md), [market-structure.md](market-structure.md), [expected-value.md](expected-value.md), [../02_SPECIFICATIONS/evaluation.md](../02_SPECIFICATIONS/evaluation.md), [../03_KNOWLEDGE/knowledge-lineage.md](../03_KNOWLEDGE/knowledge-lineage.md)  
 
 ---
 
