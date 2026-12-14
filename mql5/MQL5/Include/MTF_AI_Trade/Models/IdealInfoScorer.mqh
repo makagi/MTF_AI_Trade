@@ -391,7 +391,7 @@ bool BuildIdealInfo32fVector(const CMtfBbFieldEngine &pyr_1d,
    out_x32[29] = c4.abs_leg_excursion;
    double h1_pos_mac = MtfIsValid(s1h.macro[BB_CH_POS]) ? s1h.macro[BB_CH_POS] : s1h.effective_macro[BB_CH_POS];
    out_x32[30] = MtfIsValid(h1_pos_mac) ? (MathAbs(s1d.continuum[BB_CH_POS]) * MathAbs(h1_pos_mac)) : EMPTY_VALUE;
-   out_x32[31] = (s4.continuum[BB_CH_WIDTH_NORM] > 1e-6 || MtfIsValid(s4.fast[BB_CH_WIDTH_NORM]))
+   out_x32[31] = (MtfIsValid(s4.fast[BB_CH_WIDTH_NORM]) && MtfIsValid(s4.continuum[BB_CH_WIDTH_NORM]))
                  ? (s4.fast[BB_CH_WIDTH_NORM] / MathMax(s4.continuum[BB_CH_WIDTH_NORM], 1e-6))
                  : EMPTY_VALUE;
 

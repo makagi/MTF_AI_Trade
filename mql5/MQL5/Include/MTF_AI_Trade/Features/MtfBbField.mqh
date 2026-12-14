@@ -348,7 +348,47 @@ public:
                 const bool compute_sq_pct = true,
                 const int max_fib_scale = MTF_FIB_MAX_SCALE)
      {
-      m_num_scales = MtfBuildOddFibPyramidScales(max_fib_scale, m_scales);
+      int scales_tmp[];
+      MtfBuildOddFibPyramidScales(max_fib_scale, scales_tmp);
+      return ComputeWithScales(rates, scales_tmp, atr_period, band_sigma, compute_sq_pct);
+     }
+
+   bool ComputeCustomScales(const MqlRates &rates[],
+                            const int &custom_scales[],
+                            const int atr_period = 20,
+                            const double band_sigma = 2.0,
+                            const bool compute_sq_pct = true)
+     {
+      return ComputeWithScales(rates, custom_scales, atr_period, band_sigma, compute_sq_pct);
+     }
+
+private:
+   bool ComputeWithScales(const MqlRates &rates[],
+                          const int &scales_in[],
+                          const int atr_period,
+                          const double band_sigma,
+                          const bool compute_sq_pct)
+     {
+      int cnt = ArraySize(scales_in);
+      if(cnt < 3 || cnt > MTF_BB_MAX_SCALES || (cnt % 2) == 0)
+        {
+         m_n_bars     = 0;
+         m_num_scales = 0;
+         return false;
+        }
+      ArrayResize(m_scales, cnt);
+      ArraySetAsSeries(m_scales, false);
+      for(int i = 0; i < cnt; i++)
+        {
+         if(scales_in[i] <= 0)
+           {
+            m_n_bars     = 0;
+            m_num_scales = 0;
+            return false;
+           }
+         m_scales[i] = scales_in[i];
+        }
+      m_num_scales = cnt;
       int n = ArraySize(rates);
       m_n_bars = n;
       if(ArrayResize(m_bars, n) < 0)

@@ -243,6 +243,17 @@ $mqlRoot = "$env:APPDATA\MetaQuotes\Terminal\D0E8209F77C8CF37AD8BF550E51FF075\MQ
 
 ---
 
+### 5.5 Phase 4C：Overlay `v3.00`・`EXT_1H_SCALES` (`5..1597`) / `sq_pct` パリティ修正・Pre-Holdout 監査
+
+| Phase 4C 改善項目 | 対象ファイル | 内容 |
+|---|---|---|
+| `EXT_1H_SCALES` & `sq_pct` パリティ修正 | `SymbolUtils.mqh`, `MtfBbField.mqh`, `IdealInfoScorer.mqh` | `MTF_EXT_1H_SCALES[13] = {5..1597}` + `ComputeCustomScales()` を追加し、9 スケール `CS-06` (`3..144`) と分離した上で `g_d1_pyr / g_h4_pyr / g_h1_pyr_ext` で `compute_sq_pct=true` を有効化（Ideal Info 32f がサイレント無効化されるバグと `out_x32[31]` `EMPTY_VALUE` ガードを修正）。 |
+| スタンドアロン Overlay `v3.00` | `Indicators/.../MTF_SA_ReversalTrail_Overlay.mq5` | 全 11 プロット（Plot 10 `CS-14 Active Stop`, Plot 11 `CS-14 L_swing Stop` 追加）、`ParentTideExitEngine` 非リペイント状態スナップショット、1D Clean MacroBox + CS-14 Tide/Cliff/OppWall + Ideal32f HUD、7 重み JSON `#property tester_file` 宣言を統合。 |
+| EA `v3.10` & RegimeSubwindow `v3.10` | `MTF_SA_VisualValidator_EA.mq5`, `MTF_SA_RegimeSubwindow.mq5` | EA で `g_h1_pyr_ext` (`MTF_EXT_1H_SCALES`, `sq_pct=true`) とウォームアップ確保 (`1H>=2800h/3000本`, `1D>=550d/650本`) を適用。RegimeSubwindow に `OppWall` (`Wall=L../S..`) 表示を追加。 |
+| `Export_Parity_CSV v3.00` & Pre-Holdout 監査 | `Export_Parity_CSV.mq5`, `mql5/scripts/verify_mt5_parity.py` | 既定 `InpRespectHoldoutSeal=true` (`< 2026-04-01 UTC` のみ出力)・全 32 列出力（`h1_ext_pos_cont`, `h1_ext_slp_cont`, `z_i3/i4/i5`, `cs14_core_exp` 追加）および Python 側 `--self-test` / `--csv` 自動監査スクリプトを追加。 |
+
+---
+
 ## 6. 拡張性コントラクト（将来の戦略移行に備える設計ルール）
 
 1. **Headless ロジック優先**: 将来の自動売買 EA (`CS-06` 以降) は `Indicators/` に対して `iCustom` 依存せず、`Include/MTF_AI_Trade/` を直接 `#include` して高速・完全に決定的（Deterministic）に実行できるようにすること。

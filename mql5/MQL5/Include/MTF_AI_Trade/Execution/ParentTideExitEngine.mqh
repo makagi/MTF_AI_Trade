@@ -100,6 +100,28 @@ public:
       m_curv_roll_k     = curv_roll_k;
      }
 
+   void CopyFrom(const CParentTidePosition &src)
+     {
+      m_profile           = src.m_profile;
+      m_l_swing_buf_atr   = src.m_l_swing_buf_atr;
+      m_curv_roll_k       = src.m_curv_roll_k;
+      m_open              = src.m_open;
+      m_dir               = src.m_dir;
+      m_entry_time        = src.m_entry_time;
+      m_entry_log         = src.m_entry_log;
+      m_ext_log           = src.m_ext_log;
+      m_l_rev_log         = src.m_l_rev_log;
+      m_has_l_stop        = src.m_has_l_stop;
+      m_l_stop_log        = src.m_l_stop_log;
+      m_entry_atr_4h      = src.m_entry_atr_4h;
+      m_weight            = src.m_weight;
+      m_last_eff_stop_log = src.m_last_eff_stop_log;
+      m_last_k_cur        = src.m_last_k_cur;
+      m_last_exit_time    = src.m_last_exit_time;
+      m_last_exit_px      = src.m_last_exit_px;
+      m_last_exit_reason  = src.m_last_exit_reason;
+     }
+
    bool                  IsOpen()          const { return m_open; }
    int                   Dir()             const { return m_dir; }
    double                Weight()          const { return m_weight; }

@@ -12,6 +12,7 @@
 #define MTF_FIB_ALL_COUNT         21
 #define MTF_FIB_PYRAMID_MAX_SCALES 19
 #define MTF_FIB_MAX_SCALE         17711
+#define MTF_EXT_1H_SCALE_COUNT    13
 
 const int MTF_FIB_SERIES_ALL[MTF_FIB_ALL_COUNT] =
   {
@@ -23,6 +24,11 @@ const int MTF_PYRAMID_SCALES_19[MTF_FIB_PYRAMID_MAX_SCALES] =
   {
    3, 5, 8, 13, 21, 34, 55, 89, 144, 233,
    377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711
+  };
+
+const int MTF_EXT_1H_SCALES[MTF_EXT_1H_SCALE_COUNT] =
+  {
+   5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597
   };
 
 //+------------------------------------------------------------------+
