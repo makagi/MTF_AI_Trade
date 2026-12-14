@@ -439,6 +439,11 @@ graph TD
     K143 --> CS14
     CS14 --> K144["K-144: 動的1D親波役割分離 DynTide でK-143 Short敗退解消(LS10_CurvAll Cal 3.94 L+118.8/S+2.6% & NoLS_CurvWith B26Cal 2.96 L+108.0/S+14.6%)<br/>(Supported Parent-Tide Resolution 🏆🔬)"]:::supported
     CS14 --> K145["K-145: クリーン統合最終候補 CS14_P1(Cal 5.09/1mDD -39.57%/B26Cal 3.24) & CS14_P2(Cal 5.07/B26 +100.59%/B26Cal 3.65/L+201.2 S+0.7/Purged 6/6)<br/>(Supported Phase 4B Frontier 🎯)"]:::supported
+    CS15["CS-15 (#208): 208-cs15-scale-relative-universal-audit"]
+    K134 --> CS15
+    K145 --> CS15
+    CS15 --> K146["K-146: CONC-SCL-001 普遍クロススケール転移成立(LOSO 4/4群 PASS・I4_exhaust AUC 0.731/BS +10.0%・長期k=7,8個別学習比12/14勝 & 因果0.0/双対<1e-10)<br/>(Supported Universal Model 🏆🔬)"]:::supported
+    CS15 --> K147["K-147: 非フラクタル8x摩擦境界(k>=4: 34h~233h)・Covariant σ_s転移改善 & 実行可能スペクトルCS14_P2経済分離(I3 T3 +0.97%/S4 T1 +0.94%)<br/>(Supported Friction Boundary & Lift 🎯🔬)"]:::supported
 ```
 
 ---
@@ -2345,6 +2350,34 @@ graph TD
 
 ---
 
+### K-146: スケール相対・普遍モデル (`CONC-SCL-001`) クロススケール転移と長期過学習抑止則
+* **発見元**: `CS-15` ([#208](https://github.com/makagi/MTF_AI_Trade/issues/208))
+* **ステータス**: **支持普遍モデル知見 (Supported Universal Model 🏆🔬)**
+* **概要**: `src/scale_relative.py` による絶対期間名ゼロ・相対ステンシル (`k-2..k+4`) と単一重み共有モデル $f_\theta$ を、実 `BTCUSD 1H` (`N=54,767`, `2020-01-01..2026-03-31`, `B2..B6` カレンダー Purged Expanding WF) で監査した結果：
+  1. **実データ不変条件の完全成立**: `t >= 2024-06-01` ×`1.45` 因果ショック差分 `0.00e+00`（全7視点特徴量 & LOSO OOS）、対数双対反転最大誤差 `9.452e-11`（ZigZag ピボット・バイナリラベル不一致 `0`）。
+  2. **未知スケール転移 (LOSO & 不連続外挿, H1 突破 4/4 群)**: 学習除外視点 $k^*$ に対する LOSO で `Y_I2_log_rv` (`IC +0.3689, R² +0.1496, 7/7 5/5`)、`Y_I3_lvl_hold` (`IC +0.1657, AUC 0.5957, BS +2.60%`)、**`Y_I4_exhaust` (`IC +0.3019, AUC 0.7312, BS +9.98%, 7/7 5/5`)**、`Y_I5_macro_trend` (`IC +0.1836, AUC 0.6125, BS +3.10%, 7/7 5/5`) が成立。短期 (`13h..55h`) のみで学習した `S→L` 外挿でも `144h/233h` で `I4_exhaust AUC 0.7491 / BS +10.90%` を維持（一方、奇対称 `Y_I1_ret` は `IC +0.0080` のノイズ壁）。
+  3. **長期視点における重み共有の過学習抑止 (H2 突破 12/14 勝)**: 長期スケール `k=7 (144h), k=8 (233h)` で普遍 LOSO が個別学習に 14 比較中 12 勝（`k=8` `I4_exhaust` BS `-3.17% → +11.88%`, `I3_hold` `-8.66% → +1.24%`, `I4_rev` `-10.45% → +0.93%`, `I5_trnd` `-2.93% → +4.24%`）。
+* **有効境界・無効化基準**: `Y_I5_eff_ratio` はランク相関 (`IC +0.0776`, `k=7,8` で `+0.140/+0.151`) を保つ一方、経路効率の $1/\sqrt{S_k}$ 水準ドリフトにより無正規化 `R²` は `-0.1863` へ低下（`L→S` 外挿は崩壊 `IC +0.0086`）。また大標本プーリング (`N~150k..220k`) 下では全53偶特徴投入が特化サブセットを微差で上回る局面がある (`I2/I4`)。
+* **実験条件**: `BTCUSD 1H (2020-01-01..2026-03-31)`, `Holdout >= 2026-04-01 SEALED`, `sigma_mode="covariant"`, `scale_reg_by_pool=True`
+* **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/208-cs15-scale-relative-universal-audit/record.md`](experiments/208-cs15-scale-relative-universal-audit/record.md) ([#208](https://github.com/makagi/MTF_AI_Trade/issues/208))
+* **仕様への影響**: 次期統合 (`CS-16`) では単一固定視点から普遍クロススケール予測（`I5` は二値 `Y_I5_macro_trend` 主軸）への段階的置換・統合候補として採用可能。
+
+---
+
+### K-147: 非フラクタル `8x` 摩擦境界 (`S_k >= 34h`)・Covariant $\sigma_s$ 改善・多視点スペクトルの `CS-14` 経済分離則
+* **発見元**: `CS-15` ([#208](https://github.com/makagi/MTF_AI_Trade/issues/208))
+* **ステータス**: **支持境界＆経済リフト知見 (Supported Friction Boundary & Lift 🎯🔬)**
+* **概要**: 普遍モデルに非フラクタル摩擦境界と Phase 1 構造是正を組み合わせた実データ診断の結果：
+  1. **非フラクタル `8x` 摩擦実行可能境界の確定**: `0.40%` 往復コスト下で `sigma_k / 0.40% >= 8.0` 実行可能率は `k=2 (13h) 23.31%` / `k=3 (21h) 42.68%` から **`k=4 (34h) 64.18%` (`9.41x`)・`k=5..8 (55h..233h) 82.25%..100.00%` (`11.95x..25.33x`)** へ単調遷移し、直売買視点は `k >= 4`（`>= 34h`）に明確分離される。
+  2. **`covariant sigma_s` と `PoolReg` 是正の効果**: 固定 `atr20` 比で `sigma_s = sqrt(S) * atr_s` は `I3_lvl_hold` (`IC 0.1657 vs 0.1487, BS +2.60% vs +2.06%`)・`I4_rev_near` (`IC 0.1382 vs 0.0998, BS +1.20% vs -1.03%`)・`I5_eff` (`IC 0.0776 vs 0.0640`) のクロススケール転移を実質改善（`I2` の `fixed_atr` 高 `IC` は `atr20` 平均回帰追従による見かけ上乗せ）。
+  3. **`CS14_P1 / P2` トレード上の経済分離と非冗長性 (`B2..B6`)**: 実行可能帯域 `k ∈ {4..8}` 平均スペクトルは `CS14_P2` (`N=219, +93.70%`) で `spec_I3_hold` (`T3 +0.974% [+71.12%] vs T1 +0.136% [+9.92%]`)・`spec_S4_Turbulence` (`T1 +0.937% [+68.37%] vs T3 +0.065% [+4.65%]`)・`spec_I4_rev` (`T3 -0.072% [-5.22%], IC_mae +0.1602`) を分離し、特に `R3` スリーブでは `spec_S1_Trend` (`IC_net40 +0.1762` on `P1`, `+0.1495` on `P2`) が独立補完情報（`fixed32f` 相関 `|r| <= 0.25`）を示した。
+* **有効境界・無効化基準**: 現在の決定論 `S1..S5` ロジットは `S2_MacroBox` 帰属が `80%..96%` と過密なため、連続値または `CS-16` 統合時のロジット較正が望ましい。
+* **実験条件**: `BTCUSD 1H + 1M (2020-01-01..2026-03-31)`, `0.40% RT`, `CS14_P1/P2` `B2..B6` OOS 射影
+* **証拠・出典リンク**: [`03_KNOWLEDGE/experiments/208-cs15-scale-relative-universal-audit/record.md`](experiments/208-cs15-scale-relative-universal-audit/record.md) ([#208](https://github.com/makagi/MTF_AI_Trade/issues/208))
+* **仕様への影響**: 多視点統合時は `k >= 4 (34h)` を実行可能帯域、`k < 4` を子スケール状態観測専用として階層分離する。
+
+---
+
 ## 4. Change History
 
 | 日付 | Version | 変更概要 | 担当者 / PR |
@@ -2416,3 +2449,4 @@ graph TD
 | 2026-12-09 | 6.0.0 | CS-12 (#196) 反映、一律 `SA` 鈍感化 (`Conf2 -17.76%/DZ -34.50%`) および `SA_1DShield` (`+57.66%` の裏で `Long -17.55%pt/Giveback -68.44%` 歪み発生) を非採用パッチへ是正（K-140 Constrained / Refuted Exit Patch 🛑🔬）、および不足していた超長期 34..144日ボックス/ウィップソー `sf_macro_chop_z` × `4H` 曲率減速トレール統合 (`CS12_P3 Calmar 5.00/1mDD -37.64%/B26Cal 2.58/p=0.0240`, `R3_CurvRollTrail B2..B6 5/5 +44.45%`)（K-141 Supported Missing Info Breakthrough 🏆）を登録・計141知見へ拡充 | @makagi / [#196](https://github.com/makagi/MTF_AI_Trade/issues/196) |
 | 2026-12-10 | 6.1.0 | CS-13 (#198) 反映、クリーン `MacroBox` 下で `4h_sa_flip` を撤廃し `1m L_swing_inv + 4H CurvRoll` に置換した構造的エグジット・フロンティア `CS13_P2` (`Calmar 4.95 / 1mDD -39.12% / B26Cal 3.16 / Purged 6/6 / p=0.0280`, `4x4` 全16セル正) および `R3_LSwing10_CurvRoll` (`+89.50%/PF 1.34/F_I2 46->26`)（K-142 Supported Structural Exit Frontier 🏆🔬）、および上位構造反転なしの `4H Short` 非対称敗退 (`-26.29%..-60.48%`) vs `4H` ピラミッド連続反転 `PyrStructFlip` 両黒保持 (`Long +37.19%/Short +19.07%/B26 +22.22%`)（K-143 Supported Symmetry Constraint ⚠️）を登録・計143知見へ拡充 | @makagi / [#198](https://github.com/makagi/MTF_AI_Trade/issues/198) |
 | 2026-12-10 | 6.2.0 | CS-14 (#200) 反映、動的 `1D` 親波構造役割分離 `DynTide` による `K-143` `4H Short` 非対称解消（`LS10_CurvAll` `1mDD -30.82% / Cal 3.94 / L+118.75 S+2.64%` & `NoLS_CurvWith` `B26Cal 2.96 / L+107.99 S+14.55% / 5/6 SaFlip超え`, `4x4` 全16セル 40/60bps 両黒字）（K-144 Supported Parent-Tide Exit Resolution 🏆🔬）、およびクリーン統合最終候補 `CS14_P1` (`Cal 5.09 / 1mDD -39.57% / B26Cal 3.24 / p=0.0250`)・`CS14_P2` (`Cal 5.07 / B26 +100.59% / B26Cal 3.65 / L+201.2 S+0.7% / Purged 6/6`)（K-145 Supported MT5 Phase 4B Frontier 🎯）を登録・計145知見へ拡充 | @makagi / [#200](https://github.com/makagi/MTF_AI_Trade/issues/200) |
+| 2026-12-15 | 6.3.0 | CS-15 (#208) 反映、`CONC-SCL-001` (`src/scale_relative.py`) の実市場 `BTCUSD` `B2..B6` クロススケール監査で LOSO 未知スケール転移（4/4群 PASS・`I4_exhaust AUC 0.7312/BS +9.98%`・長期 `k=7,8` で個別学習比 12/14 勝、因果 `0.00`・双対 `<1e-10`）を実証（K-146 Supported Universal Model 🏆🔬）、および非フラクタル `8x` 摩擦境界 (`k>=4: 34h~233h`)・`covariant sigma_s` 改善・`CS14_P1/P2` 上での `spec_I3_hold / spec_S4_Turbulence / spec_S1_Trend` 非冗長経済リフトを確定（K-147 Supported Friction Boundary & Lift 🎯🔬）登録・計147知見へ拡充 | @makagi / [#208](https://github.com/makagi/MTF_AI_Trade/issues/208) |

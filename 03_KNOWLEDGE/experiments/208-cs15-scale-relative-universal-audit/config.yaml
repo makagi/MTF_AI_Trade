@@ -1,0 +1,46 @@
+issue: 208
+experiment_id: CS-15
+title: "Scale-Relative Universal Model (CONC-SCL-001) — Cross-Scale Generalization & LOSO Audit"
+concept_doc: 01_CONCEPTS/scale-relative-universal-model.md (CONC-SCL-001 v0.1.0)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  primary_grid: 1h
+  exec_grid: 1m_mtm_mark_to_market
+  dev_universe: "2020-01-01..2026-03-31"
+  holdout_sealed_after: "2026-04-01"
+  wf_eval_blocks:
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+scale_ladder:
+  ladder: [5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597]
+  focal_indices: [2, 3, 4, 5, 6, 7, 8]
+  relative_offsets: [-2, -1, 0, 1, 2, 3, 4]
+  sigma_mode: covariant
+  scale_reg_by_pool: true
+  reg_lambda: 25.0
+  friction_min_margin: 8.0
+  friction_cost_rt: 0.0040
+targets:
+  - Y_I2_log_rv
+  - Y_I2_sym_mae
+  - Y_I3_lvl_hold
+  - Y_I4_rev_near
+  - Y_I4_exhaust
+  - Y_I5_eff_ratio
+  - Y_I5_macro_trend
+  - Y_I1_ret
+ablation_variants:
+  - covariant_reg_scaled
+  - covariant_reg_unscaled
+  - fixed_atr_reg_scaled
+economic_lift_baselines:
+  - CS14_P1_Clean_DynTide_LS10_Curv
+  - CS14_P2_Clean_DynTide_NoLS_CurvWith
+knowledge_ids:
+  - K-146
+  - K-147
