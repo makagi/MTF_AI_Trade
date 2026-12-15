@@ -218,16 +218,22 @@ def compute_scale_ladder_state(
     ladder: tuple[int, ...] = DEFAULT_SCALE_LADDER,
     atr_period: int = 20,
     band_sigma: float = 2.0,
+    sigma_mode: str = "covariant",
 ) -> dict[str, Any]:
     """Compute strictly causal, dual log-symmetric per-scale ladder state.
 
     Works agnostically across any OHLC timeframe (`1m`, `1H`, `4H`, `1D`, ...)
     and any strictly increasing integer scale tuple `ladder`.
+    When ``sigma_mode == "covariant"``, uses scale-covariant ``atr_s = rolling_mean(tr_log, S)``
+    so ``sigma_s = sqrt(S) * atr_s`` tracks scale-matched volatility; ``"fixed_atr"``
+    uses global ``atr20`` for backward compatibility / ablation.
     """
     if len(ladder) < 7:
         raise ValueError(f"Scale ladder must contain at least 7 scales for offsets -2..+4; got {ladder}")
     if any(int(s) < 3 for s in ladder) or list(ladder) != sorted(set(int(s) for s in ladder)):
         raise ValueError(f"Scale ladder must be strictly increasing integers >= 3; got {ladder}")
+    if sigma_mode not in ("covariant", "fixed_atr"):
+        raise ValueError(f"Unsupported sigma_mode '{sigma_mode}'; expected 'covariant' or 'fixed_atr'")
 
     close = df["close"].to_numpy(dtype=float)
     high = df["high"].to_numpy(dtype=float)
@@ -237,9 +243,16 @@ def compute_scale_ladder_state(
     lc = np.log(close)
     lh = np.log(high)
     ll = np.log(low)
+    tr_log = np.empty(n, dtype=float)
+    if n > 0:
+        tr_log[0] = lh[0] - ll[0]
+    if n > 1:
+        pc = lc[:-1]
+        tr_log[1:] = np.maximum(
+            lh[1:] - ll[1:],
+            np.maximum(np.abs(lh[1:] - pc), np.abs(ll[1:] - pc)),
+        )
     atr20 = calc_log_atr(lh, ll, lc, period=atr_period)
-    atr_safe = np.maximum(atr20, 1e-8)
-    fin_atr = np.isfinite(atr20)
 
     r1 = np.full(n, np.nan, dtype=float)
     if n > 1:
@@ -258,19 +271,24 @@ def compute_scale_ladder_state(
     for s in ladder:
         S = int(s)
         d_s = max(1, int(round(S / 5.0)))
-        win_sq = min(252, max(60, 4 * S))
-        sm_st = max(3, min(21, int(round(0.10 * S))))
+        win_sq = min(600, max(12, int(round(2.5 * S))))
+        sm_st = max(1, int(round(0.10 * S)))
+        min_z_s = max(20, min(300, S))
+
+        atr_s = _two_pass_rolling_mean(tr_log, S) if sigma_mode == "covariant" else atr20
+        fin_atr_s = np.isfinite(atr_s)
+        atr_s_safe = np.maximum(atr_s, 1e-8)
 
         # Two-pass centered rolling mean and std in log-price space
         mid, raw_std = _two_pass_rolling_mean_std(lc, S)
         std = np.where(np.isfinite(raw_std), np.maximum(raw_std, 1e-8), np.nan)
 
-        sigma_s = np.where(fin_atr, np.sqrt(float(S)) * atr20, np.nan)
+        sigma_s = np.where(fin_atr_s, np.sqrt(float(S)) * atr_s, np.nan)
         sigma_s_safe = np.maximum(sigma_s, 1e-8)
 
         width_raw = 2.0 * sigma_mult * std
         width_norm = np.where(
-            np.isfinite(width_raw) & fin_atr,
+            np.isfinite(width_raw) & fin_atr_s,
             width_raw / (sigma_s_safe + 1e-8),
             np.nan,
         )
@@ -291,15 +309,15 @@ def compute_scale_ladder_state(
 
         mid_s1 = _shift_causal(mid, d_s)
         mid_s2 = _shift_causal(mid, 2 * d_s)
-        # Scale-invariant Brownian normalization: std(mid[t] - mid[t-d_s]) ~ sqrt(d_s) * atr
-        denom_slope = np.sqrt(float(d_s)) * atr_safe + 1e-8
+        # Scale-invariant Brownian normalization: std(mid[t] - mid[t-d_s]) ~ sqrt(d_s) * atr_s
+        denom_slope = np.sqrt(float(d_s)) * atr_s_safe + 1e-8
         slope_mid = np.where(
-            np.isfinite(mid) & np.isfinite(mid_s1) & fin_atr,
+            np.isfinite(mid) & np.isfinite(mid_s1) & fin_atr_s,
             (mid - mid_s1) / denom_slope,
             np.nan,
         )
         curv_mid = np.where(
-            np.isfinite(mid) & np.isfinite(mid_s1) & np.isfinite(mid_s2) & fin_atr,
+            np.isfinite(mid) & np.isfinite(mid_s1) & np.isfinite(mid_s2) & fin_atr_s,
             (mid - 2.0 * mid_s1 + mid_s2) / denom_slope,
             np.nan,
         )
@@ -323,7 +341,7 @@ def compute_scale_ladder_state(
         # Scale-specific realized volatility & causal expanding vol-z
         rv_sq_mean = _two_pass_rolling_mean(r1_sq, S)
         rv_s = np.where(np.isfinite(rv_sq_mean), np.sqrt(np.maximum(rv_sq_mean, 1e-16)), np.nan)
-        vol_z_s = _expanding_causal_z(np.log(np.maximum(std, 1e-8)), min_samples=30, clip_abs=3.0)
+        vol_z_s = _expanding_causal_z(np.log(np.maximum(std, 1e-8)), min_samples=min_z_s, clip_abs=3.0)
 
         # Strictly causal, even trailing-edge drop-out cliff magnitude at scale S
         w_cliff = min(max(1, int(round(0.05 * S))), max(1, (S - 1) // 2))
@@ -334,8 +352,8 @@ def compute_scale_ladder_state(
             t_drop = idx_c - (S - 1)
             pre_c = np.abs(lc[t_drop] - lc[t_drop - w_cliff])
             post_c = np.abs(lc[t_drop + w_cliff] - lc[t_drop])
-            denom_c = np.sqrt(float(w_cliff)) * atr_safe[idx_c]
-            cliff_mag[idx_c] = np.where(fin_atr[idx_c], np.maximum(pre_c, post_c) / denom_c, np.nan)
+            denom_c = np.sqrt(float(w_cliff)) * atr_s_safe[idx_c]
+            cliff_mag[idx_c] = np.where(fin_atr_s[idx_c], np.maximum(pre_c, post_c) / denom_c, np.nan)
 
         # Scale-covariant box-chop primitives: KER, box containment, scale-invariant flip rate
         lc_lag_s = _shift_causal(lc, S)
@@ -373,6 +391,8 @@ def compute_scale_ladder_state(
             "scale": S,
             "d_k": d_s,
             "win_sq": win_sq,
+            "sm_st": sm_st,
+            "atr_s": atr_s,
             "mid": mid,
             "std": std,
             "width_raw": width_raw,
@@ -401,6 +421,7 @@ def compute_scale_ladder_state(
         "ladder": tuple(int(s) for s in ladder),
         "atr_period": int(atr_period),
         "band_sigma": sigma_mult,
+        "sigma_mode": sigma_mode,
         "close": close,
         "lc": lc,
         "lh": lh,
@@ -1333,6 +1354,7 @@ def run_universal_cross_scale_audit(
     min_train_rows: int = 60,
     min_test_rows: int = 10,
     equal_scale_weight: bool = True,
+    scale_reg_by_pool: bool = True,
 ) -> dict[str, Any]:
     """Run strictly purged expanding walk-forward universal cross-scale audit.
 
@@ -1458,16 +1480,17 @@ def run_universal_cross_scale_audit(
             model_cache[key] = None
             return None
 
+        eff_reg = float(reg_lambda) * float(len(xs)) if scale_reg_by_pool else float(reg_lambda)
         if kind == "reg":
             if parity == "odd":
-                mod = fit_odd_ridge(x_pool, y_pool, lam=reg_lambda, sample_weight=w_pool)
+                mod = fit_odd_ridge(x_pool, y_pool, lam=eff_reg, sample_weight=w_pool)
             else:
-                mod = fit_even_ridge(x_pool, y_pool, lam=reg_lambda, sample_weight=w_pool)
+                mod = fit_even_ridge(x_pool, y_pool, lam=eff_reg, sample_weight=w_pool)
         else:
             if len(np.unique(y_pool)) < 2:
                 model_cache[key] = None
                 return None
-            mod = fit_even_logreg(x_pool, y_pool, l2=reg_lambda, sample_weight=w_pool)
+            mod = fit_even_logreg(x_pool, y_pool, l2=eff_reg, sample_weight=w_pool)
         model_cache[key] = mod
         return mod
 
@@ -1537,6 +1560,7 @@ def run_universal_cross_scale_audit(
         "parity": parity,
         "families": list(used_families) if isinstance(used_families, tuple) else used_families,
         "feature_names": feat_names,
+        "scale_reg_by_pool": bool(scale_reg_by_pool),
         "fold_bounds": bounds,
         "per_scale": per_scale_out,
         "summary": summary,
@@ -1597,6 +1621,7 @@ def classify_scale_k_situation(
     sigma_k: np.ndarray | float,
     friction_cost: float = STANDARD_FRICTION_COST,
     min_friction_margin: float = FRICTION_MIN_MARGIN,
+    i2_center: float = 0.50,
 ) -> dict[str, np.ndarray]:
     """Classify focal-scale `k` continuous 5-state situational affinities & friction viability.
 
@@ -1634,11 +1659,30 @@ def classify_scale_k_situation(
     overext = _extract_stencil_feature(stencil_row_or_mat, "abs_pos_self_x_par2", n, default=0.5)
 
     # Universal model predicted scores (all strictly EVEN)
-    p_i2 = _extract_pred_score(pred_scores, ("I2", "Y_I2_log_rv"), n, neutral=0.0)
+    p_i2 = _extract_pred_score(pred_scores, ("I2", "Y_I2_log_rv"), n, neutral=float(i2_center))
     p_i3 = _extract_pred_score(pred_scores, ("I3", "Y_I3_lvl_hold"), n, neutral=0.5)
-    p_i4_rev = _extract_pred_score(pred_scores, ("I4", "I4_rev", "Y_I4_rev_near"), n, neutral=0.5)
-    p_i4_exh = _extract_pred_score(pred_scores, ("I4_exhaust", "Y_I4_exhaust"), n, neutral=0.5)
-    p_i4 = 0.5 * (p_i4_rev + p_i4_exh) if (pred_scores and ("Y_I4_exhaust" in pred_scores or "I4_exhaust" in pred_scores)) else p_i4_rev
+    has_rev = bool(
+        pred_scores and any(k in pred_scores and pred_scores[k] is not None for k in ("I4", "I4_rev", "Y_I4_rev_near"))
+    )
+    has_exh = bool(
+        pred_scores and any(k in pred_scores and pred_scores[k] is not None for k in ("I4_exhaust", "Y_I4_exhaust"))
+    )
+    if has_rev and has_exh:
+        raw_rev = _extract_pred_score(pred_scores, ("I4", "I4_rev", "Y_I4_rev_near"), n, neutral=np.nan)
+        raw_exh = _extract_pred_score(pred_scores, ("I4_exhaust", "Y_I4_exhaust"), n, neutral=np.nan)
+        fin_r = np.isfinite(raw_rev)
+        fin_e = np.isfinite(raw_exh)
+        p_i4 = np.where(
+            fin_r & fin_e,
+            0.5 * (raw_rev + raw_exh),
+            np.where(fin_r, raw_rev, np.where(fin_e, raw_exh, 0.5)),
+        )
+    elif has_rev:
+        p_i4 = _extract_pred_score(pred_scores, ("I4", "I4_rev", "Y_I4_rev_near"), n, neutral=0.5)
+    elif has_exh:
+        p_i4 = _extract_pred_score(pred_scores, ("I4_exhaust", "Y_I4_exhaust"), n, neutral=0.5)
+    else:
+        p_i4 = np.full(n, 0.5, dtype=float)
     p_i5 = _extract_pred_score(pred_scores, ("I5", "Y_I5_eff_ratio", "Y_I5_macro_trend"), n, neutral=0.35)
 
     valid = (
@@ -1683,7 +1727,7 @@ def classify_scale_k_situation(
         + 2.00 * (cliff_den - 0.25)
         + 1.60 * (opp_wall - 0.20)
         - 1.40 * (p_i3 - 0.50)
-        + 0.50 * np.clip(p_i2, -2.0, 2.0)
+        + 0.50 * np.clip(p_i2 - float(i2_center), -2.0, 2.0)
     )
     # S5: Counter to parent tide under normal/non-turbulent conditions
     raw_s5 = (

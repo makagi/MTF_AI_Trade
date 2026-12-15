@@ -395,3 +395,63 @@ def test_loso_extrapolation_and_five_state_spectrum_e2e(synth_bundle, synth_inv_
         np.array([1.0, 2.0, 3.0]), np.array([0.5, 1.5, 2.5]), np.array([0.8, 1.8, 2.8]), np.full(3, np.nan)
     )
     assert zz_empty["pivots"] == []
+
+
+def test_caveat_remedies_covariant_sigma_reg_scaling_and_situation_inputs(synth_bundle) -> None:
+    """Verify Phase 1 caveat fixes: covariant sigma_s, proportional windows, reg scaling & centering."""
+    df, ladder_cov, stencils_cov, targets_cov = synth_bundle
+    assert ladder_cov["sigma_mode"] == "covariant"
+
+    # 1) Scale-proportional win_sq & sm_st across all focal scales S in {13..233}
+    for k in DEFAULT_FOCAL_INDICES:
+        S_k = DEFAULT_SCALE_LADDER[k]
+        sc = ladder_cov["scales"][S_k]
+        assert sc["win_sq"] == int(round(2.5 * S_k))
+        assert sc["sm_st"] == max(1, int(round(0.10 * S_k)))
+        assert "atr_s" in sc
+
+    # Compare fixed_atr causality & dual-symmetry too
+    ladder_fix = compute_scale_ladder_state(df, sigma_mode="fixed_atr")
+    df_inv = invert_ohlc_log_dual(df)
+    ladder_fix_inv = compute_scale_ladder_state(df_inv, sigma_mode="fixed_atr")
+    for k in DEFAULT_FOCAL_INDICES:
+        st_f = build_scale_relative_stencil(ladder_fix, k)
+        st_fi = build_scale_relative_stencil(ladder_fix_inv, k)
+        fin_e = np.isfinite(st_f["even_mat"])
+        assert float(np.max(np.abs(st_f["even_mat"][fin_e] - st_fi["even_mat"][fin_e]))) < 1e-10
+
+    # 2) scale_reg_by_pool=True vs False: identical on single-scale per_scale, different on multi-scale loso
+    per_t = run_universal_cross_scale_audit(
+        stencils_cov, targets_cov, "Y_I2_log_rv", mode="per_scale", test_ks=(4,), min_train_rows=40, scale_reg_by_pool=True
+    )
+    per_f = run_universal_cross_scale_audit(
+        stencils_cov, targets_cov, "Y_I2_log_rv", mode="per_scale", test_ks=(4,), min_train_rows=40, scale_reg_by_pool=False
+    )
+    pt, pf = per_t["per_scale"][4]["oos_preds"], per_f["per_scale"][4]["oos_preds"]
+    fin_p = np.isfinite(pt)
+    assert np.array_equal(fin_p, np.isfinite(pf))
+    assert float(np.max(np.abs(pt[fin_p] - pf[fin_p]))) == 0.0
+
+    loso_scaled = run_universal_cross_scale_audit(
+        stencils_cov, targets_cov, "Y_I2_log_rv", mode="loso", test_ks=(5,), min_train_rows=40, scale_reg_by_pool=True
+    )
+    assert loso_scaled["scale_reg_by_pool"] is True
+    assert loso_scaled["per_scale"][5]["n_oos"] > 0
+
+    # 3) classify_scale_k_situation: i2_center matches neutral missing I2; exhaust-only is not halved by 0.5
+    st5 = stencils_cov[5]
+    sig5 = ladder_cov["scales"][DEFAULT_SCALE_LADDER[5]]["sigma"]
+    n = len(sig5)
+    sit_missing_i2 = classify_scale_k_situation(st5, None, sig5, i2_center=0.50)
+    sit_center_i2 = classify_scale_k_situation(st5, {"Y_I2_log_rv": np.full(n, 0.50)}, sig5, i2_center=0.50)
+    fin_s4 = np.isfinite(sit_missing_i2["S4_Turbulence"])
+    assert float(np.max(np.abs(sit_missing_i2["S4_Turbulence"][fin_s4] - sit_center_i2["S4_Turbulence"][fin_s4]))) == 0.0
+
+    exh_arr = np.linspace(0.10, 0.90, n)
+    sit_exh_only = classify_scale_k_situation(st5, {"Y_I4_exhaust": exh_arr}, sig5)
+    sit_exh_half = classify_scale_k_situation(
+        st5, {"Y_I4_rev_near": np.full(n, 0.50), "Y_I4_exhaust": exh_arr}, sig5
+    )
+    fin_s3 = np.isfinite(sit_exh_only["S3_Exhaust"])
+    assert float(np.std(sit_exh_only["S3_Exhaust"][fin_s3])) > float(np.std(sit_exh_half["S3_Exhaust"][fin_s3]))
+
