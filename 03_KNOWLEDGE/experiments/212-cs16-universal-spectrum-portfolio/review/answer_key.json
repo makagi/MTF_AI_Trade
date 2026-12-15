@@ -1,0 +1,102 @@
+{
+  "case_01": {
+    "case_id": "01",
+    "type": "M1",
+    "matched_m1_case_id": null,
+    "timestamp": "2021-05-31T10:00:00+00:00",
+    "mfe_72h_atr": 6.04,
+    "mfe_24h_atr": 3.93,
+    "mae_24h_atr": 0.44,
+    "net_ret_72h_pct": 7.51
+  },
+  "case_02": {
+    "case_id": "02",
+    "type": "C1",
+    "matched_m1_case_id": "08",
+    "timestamp": "2024-11-25T12:00:00+00:00",
+    "mfe_72h_atr": 0.23,
+    "mfe_24h_atr": 0.23,
+    "mae_24h_atr": 9.45,
+    "net_ret_72h_pct": -3.84
+  },
+  "case_03": {
+    "case_id": "03",
+    "type": "C2",
+    "matched_m1_case_id": null,
+    "timestamp": "2022-12-29T00:00:00+00:00",
+    "mfe_72h_atr": 2.07,
+    "mfe_24h_atr": 2.07,
+    "mae_24h_atr": 0.84,
+    "net_ret_72h_pct": -0.26
+  },
+  "case_04": {
+    "case_id": "04",
+    "type": "C1",
+    "matched_m1_case_id": "01",
+    "timestamp": "2023-07-07T16:00:00+00:00",
+    "mfe_72h_atr": 0.37,
+    "mfe_24h_atr": 0.34,
+    "mae_24h_atr": 1.32,
+    "net_ret_72h_pct": -0.94
+  },
+  "case_05": {
+    "case_id": "05",
+    "type": "C2",
+    "matched_m1_case_id": null,
+    "timestamp": "2023-03-29T12:00:00+00:00",
+    "mfe_72h_atr": 3.36,
+    "mfe_24h_atr": 3.36,
+    "mae_24h_atr": 0.94,
+    "net_ret_72h_pct": -0.01
+  },
+  "case_06": {
+    "case_id": "06",
+    "type": "M1",
+    "matched_m1_case_id": null,
+    "timestamp": "2025-01-18T20:00:00+00:00",
+    "mfe_72h_atr": 6.82,
+    "mfe_24h_atr": 2.18,
+    "mae_24h_atr": 0.46,
+    "net_ret_72h_pct": 1.85
+  },
+  "case_07": {
+    "case_id": "07",
+    "type": "M1",
+    "matched_m1_case_id": null,
+    "timestamp": "2023-12-30T15:00:00+00:00",
+    "mfe_72h_atr": 13.46,
+    "mfe_24h_atr": 3.14,
+    "mae_24h_atr": 0.33,
+    "net_ret_72h_pct": 7.49
+  },
+  "case_08": {
+    "case_id": "08",
+    "type": "M1",
+    "matched_m1_case_id": null,
+    "timestamp": "2020-03-23T18:00:00+00:00",
+    "mfe_72h_atr": 4.68,
+    "mfe_24h_atr": 3.86,
+    "mae_24h_atr": 0.01,
+    "net_ret_72h_pct": 6.04
+  },
+  "case_09": {
+    "case_id": "09",
+    "type": "C1",
+    "matched_m1_case_id": "06",
+    "timestamp": "2024-04-23T17:00:00+00:00",
+    "mfe_72h_atr": 0.37,
+    "mfe_24h_atr": 0.37,
+    "mae_24h_atr": 5.33,
+    "net_ret_72h_pct": -4.98
+  },
+  "case_10": {
+    "case_id": "10",
+    "type": "M1",
+    "matched_m1_case_id": null,
+    "timestamp": "2020-04-25T06:00:00+00:00",
+    "mfe_72h_atr": 4.92,
+    "mfe_24h_atr": 2.94,
+    "mae_24h_atr": 0.81,
+    "net_ret_72h_pct": 1.97
+  }
+}

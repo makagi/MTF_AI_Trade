@@ -1,0 +1,62 @@
+issue: 212
+experiment_id: CS-16
+title: "Universal Scale-Relative Spectrum Portfolio Integration (CONC-SCL-001 vs CS-14) & Blind MOR"
+concept_doc: 01_CONCEPTS/scale-relative-universal-model.md (CONC-SCL-001 v0.1.0)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: "2020-01-01..2026-03-31"
+  holdout_sealed_after: "2026-04-01"
+  mor_discovery_only_before: "2025-05-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+universal_spectrum:
+  mode: pooled
+  sigma_mode: covariant
+  scale_reg_by_pool: true
+  train_ks: [2, 3, 4, 5, 6, 7, 8]
+  executable_band_ks: [4, 5, 6, 7, 8]
+  targets:
+    - Y_I2_log_rv
+    - Y_I3_lvl_hold
+    - Y_I4_rev_near
+    - Y_I4_exhaust
+    - Y_I5_macro_trend
+  quarterly_min_bar_1h: 2880
+  quarterly_step_1h: 2160
+  welford_min_samples_1h: 720
+  welford_clip_abs: 3.0
+tracks:
+  track_a_clean_replacement:
+    - CS16_A1_R3_Univ_P1
+    - CS16_A2_R3_Univ_P2
+    - CS16_A3_P1_UnivFullReplace
+    - CS16_A4_P2_UnivFullReplace
+  track_b_complementary_soft_overlay:
+    - CS16_B1_P2_TurbDamper
+    - CS16_B2_P2_I3HoldQuality
+    - CS16_B3_P2_FullSpectrumSoft
+    - CS16_B4_P1_FullSpectrumSoft
+  track_c_hybrid_5050:
+    - CS16_C1_P1_Hybrid5050
+    - CS16_C2_P2_Hybrid5050
+    - CS16_C3_P2_Hybrid5050_SpecSoft
+plateau_4x4:
+  base: CS14_P2_Clean_DynTide_NoLS_CurvWith
+  beta_turb: [0.08, 0.14, 0.20, 0.26]
+  beta_i3: [0.06, 0.12, 0.18, 0.24]
+  r3_beta_s1: 0.10
+knowledge_ids:
+  - K-148
+  - K-149

@@ -455,3 +455,71 @@ def test_caveat_remedies_covariant_sigma_reg_scaling_and_situation_inputs(synth_
     fin_s3 = np.isfinite(sit_exh_only["S3_Exhaust"])
     assert float(np.std(sit_exh_only["S3_Exhaust"][fin_s3])) > float(np.std(sit_exh_half["S3_Exhaust"][fin_s3]))
 
+
+def test_pooled_mode_causality_and_dual_symmetry(synth_bundle) -> None:
+    """Verify mode='pooled' trains once per fold on all train_ks with 0.0 shock diff and exact dual symmetry."""
+    df, ladder, stencils, targets = synth_bundle
+
+    # Run pooled mode on subset test_ks=(4, 5, 6) trained on all DEFAULT_FOCAL_INDICES
+    aud_clf = run_universal_cross_scale_audit(
+        stencils,
+        targets,
+        "Y_I5_macro_trend",
+        mode="pooled",
+        train_ks=DEFAULT_FOCAL_INDICES,
+        test_ks=(4, 5, 6),
+        min_train_rows=40,
+    )
+    assert aud_clf["mode"] == "pooled"
+    assert sorted(aud_clf["per_scale"].keys()) == [4, 5, 6]
+    expected_tr = sorted(int(k) for k in DEFAULT_FOCAL_INDICES)
+    for k in (4, 5, 6):
+        assert aud_clf["per_scale"][k]["train_ks"] == expected_tr
+        assert aud_clf["per_scale"][k]["n_oos"] > 0
+
+    # Causality shock at bar t_shock = 2000
+    t_shock = 2000
+    df_shk = df.copy()
+    df_shk.iloc[t_shock:, df_shk.columns.get_indexer(["open", "high", "low", "close"])] *= 1.45
+    lad_shk = compute_scale_ladder_state(df_shk, sigma_mode="covariant")
+    st_shk = {k: build_scale_relative_stencil(lad_shk, k) for k in DEFAULT_FOCAL_INDICES}
+    tg_shk = {k: build_scale_covariant_targets(df_shk, lad_shk, k) for k in DEFAULT_FOCAL_INDICES}
+    aud_shk = run_universal_cross_scale_audit(
+        st_shk,
+        tg_shk,
+        "Y_I5_macro_trend",
+        mode="pooled",
+        train_ks=DEFAULT_FOCAL_INDICES,
+        test_ks=(4, 5, 6),
+        min_train_rows=40,
+    )
+    for k in (4, 5, 6):
+        pa = aud_clf["per_scale"][k]["oos_preds"][:t_shock]
+        ps = aud_shk["per_scale"][k]["oos_preds"][:t_shock]
+        assert np.array_equal(np.isfinite(pa), np.isfinite(ps))
+        fin = np.isfinite(pa)
+        if np.any(fin):
+            assert float(np.max(np.abs(pa[fin] - ps[fin]))) == 0.0
+
+    # Dual log-inversion symmetry (< 1e-10)
+    df_inv = invert_ohlc_log_dual(df)
+    lad_inv = compute_scale_ladder_state(df_inv, sigma_mode="covariant")
+    st_inv = {k: build_scale_relative_stencil(lad_inv, k) for k in DEFAULT_FOCAL_INDICES}
+    tg_inv = {k: build_scale_covariant_targets(df_inv, lad_inv, k) for k in DEFAULT_FOCAL_INDICES}
+    aud_inv = run_universal_cross_scale_audit(
+        st_inv,
+        tg_inv,
+        "Y_I5_macro_trend",
+        mode="pooled",
+        train_ks=DEFAULT_FOCAL_INDICES,
+        test_ks=(4, 5, 6),
+        min_train_rows=40,
+    )
+    for k in (4, 5, 6):
+        pa = aud_clf["per_scale"][k]["oos_preds"]
+        pb = aud_inv["per_scale"][k]["oos_preds"]
+        assert np.array_equal(np.isfinite(pa), np.isfinite(pb))
+        fin = np.isfinite(pa)
+        assert float(np.max(np.abs(pa[fin] - pb[fin]))) < 1e-10
+
+

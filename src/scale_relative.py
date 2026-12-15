@@ -1360,6 +1360,8 @@ def run_universal_cross_scale_audit(
 
     Modes:
       - `"loso"`: Leave-One-Scale-Out — for each `k*`, train on `K \\ {k*}`, predict on `k*`.
+      - `"pooled"`: Train ONE weight-shared universal model on `train_ks` (default all `all_ks`),
+        predict OOS in time on `test_ks` (default all `all_ks`).
       - `"extrapolate"`: Train on `train_ks`, predict on disjoint `test_ks`.
       - `"per_scale"`: Train and predict on each `k*` independently (baseline comparison).
 
@@ -1369,8 +1371,8 @@ def run_universal_cross_scale_audit(
     """
     if target_name not in TARGET_SPECS:
         raise ValueError(f"Unknown target '{target_name}'; expected one of {list(TARGET_SPECS.keys())}")
-    if mode not in ("loso", "extrapolate", "per_scale"):
-        raise ValueError(f"Unsupported mode '{mode}'; expected 'loso', 'extrapolate', or 'per_scale'")
+    if mode not in ("loso", "pooled", "extrapolate", "per_scale"):
+        raise ValueError(f"Unsupported mode '{mode}'; expected 'loso', 'pooled', 'extrapolate', or 'per_scale'")
 
     spec = TARGET_SPECS[target_name]
     kind = spec["kind"]
@@ -1431,6 +1433,13 @@ def run_universal_cross_scale_audit(
             if not tr_set:
                 raise ValueError(f"LOSO has empty training set for k_idx={k_te}")
             eval_plan.append((k_te, tr_set))
+    elif mode == "pooled":
+        tr_tuple = tuple(sorted(int(k) for k in train_ks)) if train_ks is not None else tuple(all_ks)
+        te_list = sorted(int(k) for k in test_ks) if test_ks is not None else list(all_ks)
+        if not tr_tuple:
+            raise ValueError("mode='pooled' requires a non-empty train_ks pool")
+        for k_te in te_list:
+            eval_plan.append((k_te, tr_tuple))
     elif mode == "per_scale":
         eval_ks = sorted(int(k) for k in test_ks) if test_ks is not None else all_ks
         for k_te in eval_ks:
