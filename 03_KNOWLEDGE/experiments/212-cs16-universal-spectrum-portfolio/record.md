@@ -1,40 +1,41 @@
-# CS-16 (#212): Universal Scale-Relative Spectrum Portfolio Integration (`CONC-SCL-001` vs `CS-14`) & Blind MOR
+# CS-16 (#212): スケール相対・普遍多視点スペクトルのポートフォリオ統合（`CONC-SCL-001` vs `CS-14`）＆ ブラインド MOR
 
 - **Issue**: [#212](https://github.com/makagi/MTF_AI_Trade/issues/212) (`analysis/212-cs16-universal-spectrum-portfolio`)
-- **Concept / Library**: `01_CONCEPTS/scale-relative-universal-model.md` (`CONC-SCL-001`), `src/scale_relative.py` (`mode="pooled"`, `sigma_mode="covariant"`, `scale_reg_by_pool=True`)
-- **Upstream Knowledge**: `K-144..K-145` (`CS-14` #200), `K-146..K-147` (`CS-15` #208)
-- **Evaluation Standard**: `SPEC-EVAL-001 v1.0.0`, `BTCUSD` Dev Universe (`2020-01-01..2026-03-31`, `1H N=54,767`, `1M N=3,284,343`), exact 1m MTM (`40bps` & `60bps`), `Final Holdout >= 2026-04-01 00:00Z` **100% SEALED** (`MOR` strictly `< 2025-05-01`), ZERO `SA_1DShield`, ZERO `4h_sa_flip`.
-- **Verdict**: **`CONSTRAINED` (End-to-End Universal Viability & MDD Reduction Confirmed; 4×4 OOS B2..B6 Plateau Does Not Beat `CS14_P2_Base`)**
+- **概念 / ライブラリ**: [`01_CONCEPTS/scale-relative-universal-model.md`](../../01_CONCEPTS/scale-relative-universal-model.md) (`CONC-SCL-001`), [`src/scale_relative.py`](../../../src/scale_relative.py) (`mode="pooled"`, `sigma_mode="covariant"`, `scale_reg_by_pool=True`)
+- **関連知見**: `K-144..K-145`（`CS-14` #200）, `K-146..K-147`（`CS-15` #208） / **新規登録知見**: `K-148`, `K-149`
+- **評価基準**: `SPEC-EVAL-001 v1.0.0`, `BTCUSD` Dev Universe（`2020-01-01..2026-03-31`, `1H N=54,767`, `1M N=3,284,343`）, 正確な 1m MTM（`40bps` & `60bps`）, **`Final Holdout >= 2026-04-01 00:00Z` 100% 厳格封印**（MOR は Discovery `< 2025-05-01` 限定）, `SA_1DShield` ゼロ, `4h_sa_flip` ゼロ
+- **総合判定**: **`CONSTRAINED`**（普遍モデル端対端の実行可能性と MDD 圧縮を確認。一方、4×4 `B2..B6` 感度プラトーは基準 `CS14_P2_Base` を上抜けできず）
 
 ---
 
-## 1. Purpose & Causal Universal Integration Design
+## 1. 実験目的と因果普遍統合設計
 
-Following `CS-15` (#208, `K-146..K-147`), `CS-16` implements end-to-end portfolio integration of `CONC-SCL-001` against clean `CS14_P1` and `CS14_P2` baselines (`0.40 C1_MC + 0.35 S1_MC + 0.25 R3_CS14`) with three pre-registered structural fixes:
-1. **`Y_I5_macro_trend` instead of `Y_I5_eff_ratio`**: Replaces the scale-drifting raw efficiency target with the well-calibrated binary macro-trend persistence classifier (`CS-15`: `AUROC 0.6125, BS +3.10%, 7/7 5/5`).
-2. **Non-Fractal Executable Band `k ∈ {4, 5, 6, 7, 8}` (`34h..233h`)**: Quarterly-expanding universal models (`min_bar=2880` / 120d warmup, `step=2160` / 90d refit, `mode="pooled"`) fit one weight-shared EVEN model per fold across `k ∈ {2..8}` and aggregate OOS predictions over `k ∈ {4..8}` (`>= 8x` friction margin).
-3. **Continuous Online Causal Z-Scores (`_expanding_causal_z`, `min_samples=720`, `clip=±3.0`)**: Uses bounded continuous signals (`u_z_i3_hold`, `u_z_i4_rev`, `u_z_i4_exh`, `u_z_i4_haz`, `u_z_i5_trnd`, `u_z_s1_trend`, `u_z_s4_turb`) instead of `argmax` 5-state discrete switching.
+`CS-15`（#208, `K-146..K-147`）で得られた 3 つの知見に基づき、`CONC-SCL-001` を現行のクリーン統合ベースライン `CS14_P1 / CS14_P2`（`0.40 C1_MC + 0.35 S1_MC + 0.25 R3_CS14`）へ組み込む端対端検証を実施した：
 
-Three tracks were evaluated:
-- **Track A (`UnivFullReplace`)**: Replace legacy 4H fixed-32f `z_i3_hold`, `z_i4_rev`, `z_i4_exhaust`, `z_i5_eff` with universal `u_z_*` inside `R3`, `C1_MC`, and `S1_MC`.
-- **Track B (`FullSpectrumSoft` Overlay)**: Keep `CS14_P1 / P2` fixed-32f controls and apply bounded soft overlay scaling via `u_z_s4_turb` damper, `u_z_i3_hold` quality factor, and `R3 u_z_s1_trend` boost.
-- **Track C (`Hybrid5050`)**: 50/50 ensemble of legacy 4H `fixed32` and universal `u_z_*`.
+1. **`Y_I5_eff_ratio` から `Y_I5_macro_trend` への切替**: スケール依存の $1/\sqrt{S_k}$ 水準ドリフトを起こす経路効率連続回帰を廃し、二値分類で高較正だった `Y_I5_macro_trend`（`CS-15`: `AUROC 0.6125, BS +3.10%, 7/7 5/5`）を採用。
+2. **非フラクタル実行可能帯域 `k ∈ {4, 5, 6, 7, 8}` (`34h..233h`) 集約**: 四半期ごとに再学習する普遍モデル（`min_bar=2880` ≒ 120日ウォームアップ, `step=2160` ≒ 90日更新, `mode="pooled"`）で全視点 $k \in \{2..8\}$ から単一重み共有 EVEN モデルを学習し、`>= 8x` 摩擦境界を満たす `k ∈ {4..8}` 上の OOS 予測を平均集約。
+3. **連続オンライン因果 Z スコア (`_expanding_causal_z`, `min_samples=720`, `clip=±3.0`)**: `S2_MacroBox` に過密する離散 `argmax` 切替を排し、連続確率・状態帰属度（`u_z_i3_hold`, `u_z_i4_rev`, `u_z_i4_exh`, `u_z_i4_haz`, `u_z_i5_trnd`, `u_z_s1_trend`, `u_z_s4_turb`）の有界ソフト調整のみを使用。
+
+比較した 3 トラック：
+- **Track A (`UnivFullReplace`)**: `R3`, `C1_MC`, `S1_MC` 内の旧 4H 固定 32f 代理変数（`z_i3_hold`, `z_i4_*`, `z_i5_eff`）をすべて普遍 `u_z_*` へ完全置換。
+- **Track B (`FullSpectrumSoft` オーバーレイ)**: `CS14_P1 / P2` の 4H-32f 制御を土台に、`u_z_s4_turb` 減衰・`u_z_i3_hold` 品質係数・`R3 u_z_s1_trend` ブーストをソフト重畳。
+- **Track C (`Hybrid5050`)**: 旧 4H `fixed32` と普遍 `u_z_*` の 50/50 均等アンサンブル。
 
 ---
 
-## 2. Pooled vs LOSO Parity & Redundancy Diagnostics (`B2..B6`)
+## 2. Pooled vs LOSO 等価性および旧 4H-32f 相関診断（`B2..B6`）
 
-### 2.1 `mode="pooled"` vs `mode="loso"` Parity (`k ∈ {4..8}`, `B2..B6`)
+### 2.1 `mode="pooled"` vs `mode="loso"` 整合性（`k ∈ {4..8}`, `B2..B6`）
 
-| Target | LOSO Mean IC | Pooled Mean IC | LOSO AUROC | Pooled AUROC | Band `r` (Pearson) | Band `ρ` (Spearman) |
+| ターゲット | LOSO Mean IC | Pooled Mean IC | LOSO AUROC | Pooled AUROC | 帯域 Pearson `r` | 帯域 Spearman `ρ` |
 |---|---:|---:|---:|---:|---:|---:|
 | `Y_I3_lvl_hold` | +0.15423 | +0.15507 | 0.58910 | 0.58959 | **0.99348** | **0.98982** |
 | `Y_I4_exhaust` | +0.31604 | +0.31765 | 0.73995 | 0.74116 | **0.99632** | **0.99595** |
 | `Y_I5_macro_trend` | +0.19609 | +0.19802 | 0.61949 | 0.62067 | **0.99387** | **0.99285** |
 
-### 2.2 Causal Correlation vs Legacy 4H Fixed-32f (`4H` closed bars, `B2..B6`)
+### 2.2 全因果 4H バー上の旧 4H 固定 32f Z スコアとの相関（`B2..B6`）
 
-| Universal Z-Score | `f_z_i3_hold` | `f_z_i4_rev` | `f_z_i4_exh` | `f_z_i4_haz` | `f_z_i5_eff` |
+| 普遍 Z スコア | `f_z_i3_hold` | `f_z_i4_rev` | `f_z_i4_exh` | `f_z_i4_haz` | `f_z_i5_eff` |
 |---|---:|---:|---:|---:|---:|
 | `u_z_i3_hold` | **+0.7573** | -0.1637 | -0.5275 | -0.4385 | -0.1563 |
 | `u_z_i4_rev` | -0.5230 | **-0.0325** | +0.3927 | +0.2453 | +0.2507 |
@@ -44,15 +45,15 @@ Three tracks were evaluated:
 | `u_z_s1_trend` | -0.2947 | -0.0405 | +0.4580 | +0.2846 | +0.0469 |
 | `u_z_s4_turb` | -0.3931 | +0.4837 | +0.4012 | **+0.5224** | -0.1742 |
 
-> **Key Structural Diagnosis**: While trade-level raw spectrum correlations reported in `CS-15` looked small (`|r| <= 0.25`), over all causal 4H bars `B2..B6` the universal executable-band proxies correlate strongly with fixed-32f counterparts (`u_z_i4_exh` vs `f_z_i4_exh` `r = +0.8406`; `u_z_i3_hold` `r = +0.7573`; `u_z_i5_trnd` `r = +0.6007`; `u_z_s4_turb` vs `f_z_i4_haz` `r = +0.5224`). Meanwhile, averaging `Y_I4_rev_near` over `34h..233h` decorrelates `u_z_i4_rev` from 4H-local `f_z_i4_rev` (`r = -0.0325`), explaining why 4H `R3` reversal timing drops in Track A.
+> **構造診断（`K-149` の核心）**: `CS-15` では限定トレード上の生値相関（`|r| <= 0.25`）を観測したが、全因果 4H バー（`B2..B6`）全体で見ると実行可能帯域の普遍代理指標は既存の 4H 固定 32f と実質的に強い相関（`u_z_i4_exh r = +0.8406`, `u_z_i3_hold r = +0.7573`, `u_z_i5_trnd r = +0.6007`, `u_z_s4_turb vs I4_haz r = +0.5224`）を持つ。一方で `34h..233h` 均等平均は 4H 局所の反転接近タイミング `u_z_i4_rev` を希薄化し、`f_z_i4_rev` と無相関（`r = -0.0325`）となる。
 
 ---
 
-## 3. Complete Performance Scorecard (`SPEC-EVAL-001` — 1m MTM, Full `75M B1..B6` & `OOS B2..B6`)
+## 3. 全 15 戦略ポートフォリオ・スコアカード（`SPEC-EVAL-001` — 1m MTM, Full 75M `B1..B6` ＆ OOS `B2..B6`）
 
-`BTC B&H Full = +851.91%`. All strategies verified to `align_err <= 8.53e-14`.
+`BTC B&H Full = +851.91%`。全戦略で 1m MTM 終端整合誤差 `<= 8.53e-14`。
 
-| Strategy | N | WR% | PF | Full Tot40% | Full Tot60% | 1m MDD% | Full Calmar | Long40% | Short40% | B26 Tot40% | B26 MDD% | B26 Calmar | B26 PosBlks | Boot p |
+| 戦略 | N | WR% | PF | Full Tot40% | Full Tot60% | 1m MDD% | Full Calmar | Long40% | Short40% | B26 Tot40% | B26 MDD% | B26 Calmar | B26 正ブロック | Boot p |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `CS14_R3_P1_Base` | 186 | 35.5% | 1.49 | +121.39% | +84.33% | -30.82% | 3.94 | +118.8% | +2.6% | +65.94% | -24.88% | 2.65 | 4/5 | 0.0570 |
 | `CS14_R3_P2_Base` | 167 | 42.5% | 1.46 | +122.54% | +89.26% | -51.42% | 2.38 | +108.0% | +14.6% | +82.93% | -28.02% | 2.96 | 4/5 | 0.0695 |
@@ -70,9 +71,9 @@ Three tracks were evaluated:
 | `CS16_C2_P2_Hybrid5050` | 305 | 43.9% | 2.22 | +197.73% | +185.69% | -45.05% | 4.39 | +199.9% | -2.2% | +86.66% | -28.19% | 3.07 | 4/5 | 0.0300 |
 | `CS16_C3_P2_Hybrid5050_SpecSoft` | 305 | 43.9% | 2.10 | +164.16% | +153.06% | **-35.08%** | 4.68 | +166.7% | -2.5% | +83.67% | -26.77% | 3.13 | 4/5 | 0.0300 |
 
-### 3.1 Per-Block 1m MTM Net Returns (`B1..B6`, 40bps)
+### 3.1 ブロック別 1m MTM 純リターン（`B1..B6`, 40bps）
 
-| Strategy | B1 Bull1 (`+540.2%`) | B2 Bear1 (`-63.8%`) | B3 ETF (`+326.8%`) | B4 Chop (`+33.5%`) | B5 Bull2 (`+15.8%`) | B6 Bear2 (`-37.7%`) |
+| 戦略 | B1 Bull1 (`+540.2%`) | B2 Bear1 (`-63.8%`) | B3 ETF (`+326.8%`) | B4 Chop (`+33.5%`) | B5 Bull2 (`+15.8%`) | B6 Bear2 (`-37.7%`) |
 |---|---:|---:|---:|---:|---:|---:|
 | `CS14_P1_Base` | +105.17% | +14.81% | +66.89% | -6.47% | +8.11% | +13.02% |
 | `CS14_P2_Base` | +101.21% | +12.66% | +69.55% | -5.25% | +8.72% | +14.91% |
@@ -86,11 +87,11 @@ Three tracks were evaluated:
 
 ---
 
-## 4. 4×4 Geometric Sensitivity Plateau (`beta_turb × beta_i3`, `r3_beta_s1=0.10` on `CS14_P2`)
+## 4. 4×4 幾何学的感度プラトー（`beta_turb × beta_i3`, `r3_beta_s1=0.10` on `CS14_P2`）
 
-Comparison anchor: `CS14_P2_Base` (`Tot40 +201.80%`, `1m MDD -39.76%`, `Full Calmar 5.07`, `B26 Tot40 +100.59%`, `B26 MDD -27.56%`, `B26 Calmar 3.65`).
+比較基準アンカー：`CS14_P2_Base`（`Tot40 +201.80%`, `1m MDD -39.76%`, `Full Calmar 5.07`, `B26 Tot40 +100.59%`, `B26 MDD -27.56%`, `B26 Calmar 3.65`）。
 
-| `beta_turb` | `beta_i3` | Tot40% | Tot60% | Full MDD% | Full Calmar | B26 Tot40% | B26 MDD% | B26 Calmar | Beats P2 B26Cal? |
+| `beta_turb` | `beta_i3` | Tot40% | Tot60% | Full MDD% | Full Calmar | B26 Tot40% | B26 MDD% | B26 Calmar | P2 B26Cal 超過 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|:---:|
 | 0.08 | 0.06 | +179.63% | +166.97% | -36.00% | 4.99 | +99.13% | -27.69% | 3.58 | False |
 | 0.08 | 0.12 | +175.44% | +163.29% | -35.96% | 4.88 | +99.55% | -28.35% | 3.51 | False |
@@ -109,39 +110,39 @@ Comparison anchor: `CS14_P2_Base` (`Tot40 +201.80%`, `1m MDD -39.76%`, `Full Cal
 | 0.26 | 0.18 | +143.16% | +132.27% | -34.58% | 4.14 | +96.80% | -28.59% | 3.39 | False |
 | 0.26 | 0.24 | +140.91% | +130.31% | -34.77% | 4.05 | +97.02% | -29.63% | 3.27 | False |
 
-- **16/16 cells** reduced Full 75M MDD (`-34.58%..-36.10%` vs `-39.76%`), confirming consistent drawdown compression.
-- **0/16 cells** beat `CS14_P2_Base` `B26Cal` (`3.65`, grid max `3.58`), failing pre-registered `H2`'s `>= 12/16` plateau gate because `u_z_s4_turb` also dampens profitable volatile impulses in `B1` (`+101.21% -> +59..64%`) and adds partially redundant hazard dampening on top of `f_z_i4_haz`.
+- **16/16 セル**で全期間 75M MDD を一貫して縮小（`-34.58%..-36.10%` vs `-39.76%`）し、ドローダウン圧縮効果を実証。
+- 一方、`CS14_P2_Base` の `B26Cal (3.65)` を超えたセルは **`0/16`**（最大 `3.58`）となり、`H2` のプラトー基準（`>= 12/16`）は未達。`u_z_s4_turb` が `B1` のボラタイルな強気トレンド急伸（`+101.21% -> +59..64%`）まで減衰し、さらに `f_z_i4_haz` と部分重複したためである。
 
 ---
 
-## 5. Hard Invariant Audits (`100% PASS`)
+## 5. ハード不変条件監査（`100% PASS`）
 
-1. **Causality Shock (`>= 2024-06-01T00:00:00Z` × `1.45`)**:
-   - All 8 universal causal z-score arrays (`u_z_*`): `max_abs_diff == 0.0` across all 38,712 pre-shock 1H bars.
-   - All 15 portfolios (`exit_sec < 2024-06-01`): `max_diff == 0.0` (exact trade count, timestamps, sides, weights, returns).
-2. **Exact Dual Log-Inversion Symmetry (`invert_ohlc_log_dual`)**:
-   - All 8 `u_z_*` arrays: `max_abs_err = 3.502e-12` (`< 1e-10`).
-   - All 5 audited portfolios (`CS14_P2_Base`, `CS16_A4_P2_UnivFullReplace`, `CS16_B3_P2_FullSpectrumSoft`, `CS16_C2_P2_Hybrid5050`, `CS16_C3_P2_Hybrid5050_SpecSoft`): `exact_flip = 5/5`, `max_weight_diff <= 1.2e-13`, `max_log_ret_diff == 0.0`. (Note: simple percentage return `e^d - 1` vs `1 - e^-d` is inherently asymmetric for large moves, so log-return parity is the exact mathematical invariant).
-
----
-
-## 6. Blind Missed Opportunity Review (`MOR-212-01`, Discovery `< 2025-05-01`)
-
-Conducted on `CS16_B1_P2_TurbDamper` (`seed=42`, `5 M1 + 3 C1 + 2 C2 = 10` blind cases) via independent blind `research` subagent (`Step 1` primary chart -> `Step 2` strictly causal `<= t` higher-order `SMA 377/610/987` & `30d range %` escalation on `unsure` cases `01, 02, 05, 08`):
-
-- **Stage A Blind Accuracy**: **`8/10 (80.0%)`** (`Step 2` escalated cases: **`4/4 = 100.0%`**!)
-- Hits: `01 (M1 +6.04 ATR)`, `02 (C1 -3.84% / -9.45 ATR avoided)`, `03 (C2 -0.26%)`, `04 (C1 -0.94%)`, `05 (C2 +3.36 ATR / -0.01%)`, `06 (M1 +6.82 ATR)`, `08 (M1 +4.68 ATR)`, `10 (M1 +4.92 ATR)`.
-- Misses:
-  - `Case 07 (M1 +13.46 ATR, +7.49%)`: Called `skip` in Step 1 on descending `SMA 34..233` staircase (`+0.82..+4.07 ATR`), while unseen rising `SMA 987` (`-3.43 ATR, Slope +0.0186`) anchored a tight `BB 2.17 ATR` coil that broke upward `+42h` later (which `CS16` itself captured 2 days later).
-  - `Case 09 (C1 +0.37 ATR, -4.98%)`: Looked like a clean `SMA 21..233` PO pullback in Step 1, but hit unseen descending `SMA 610 (+0.26 ATR)` / `SMA 987 (+0.84 ATR)` overhead at `+15h`.
-- **Candidate Hypotheses** (recorded in [`review/observations.yaml`](review/observations.yaml), strictly separated from `K-xxx`):
-  - `MOR-212-H1`: Higher-Order `SMA 610/987` Ceiling vs Rising Macro Support Coil (`Case 09 C1` vs `Case 06/10/07 M1`).
-  - `MOR-212-H2`: Escalation Step 2 Separates Low-Range Vacuum Reversions from 30d Extreme Overextension (`4/4 100%`).
-  - `MOR-212-H3`: Compression-to-Coil Breakout Delay (`Case 07` staircase convergence atop rising `SMA 987`).
+1. **因果性ショック（`>= 2024-06-01T00:00:00Z` × `1.45`）**:
+   - 全 8 系列の普遍因果 Z スコア（`u_z_*`）：ショック前 38,712 本の 1H 足すべてで `max_abs_diff == 0.0`。
+   - 全 15 戦略（`exit_sec < 2024-06-01`）：`max_diff == 0.0`（トレード数・時刻・方向・重み・リターン完全一致）。
+2. **厳密対数双対反転対称性（`invert_ohlc_log_dual`）**:
+   - 全 8 系列 `u_z_*`：`max_abs_err = 3.502e-12`（`< 1e-10`）。
+   - 主要 5 ポートフォリオ（`CS14_P2_Base`, `CS16_A4_P2_UnivFullReplace`, `CS16_B3_P2_FullSpectrumSoft`, `CS16_C2_P2_Hybrid5050`, `CS16_C3_P2_Hybrid5050_SpecSoft`）：`exact_flip = 5/5`, `max_weight_diff <= 1.2e-13`, `max_log_ret_diff == 0.0`。（※単利リターン $e^\Delta - 1$ vs $1 - e^{-\Delta}$ は大振幅時に算術非対称が生じるため、対数リターン一致が数学的に厳密な不変条件となる。）
 
 ---
 
-## 7. Diagnostics Plots
+## 6. ブラインド MOR（`MOR-212-01`, Discovery `< 2025-05-01` 限定）
+
+`CS16_B1_P2_TurbDamper`（`seed=42`, `M1 5件 + C1 3件 + C2 2件 = 計 10件`）について、正解ラベル・Stage B を一切遮断した独立 `research` サブエージェントにより 2 段階ブラインド判定（`Step 1` 主軸階層 → 迷いケース `01, 02, 05, 08` への因果 `<= t` 上位階層 `Step 2` 照会）を実施：
+
+- **Stage A ブラインド正答率**: **`8/10 (80.0%)`**（うち **`Step 2` エスカレーション解決率：`4/4 = 100.0%`**）
+- 的中 8 件：`01 (M1 +6.04 ATR)`, `02 (C1 -3.84% / -9.45 ATR 回避)`, `03 (C2 -0.26%)`, `04 (C1 -0.94%)`, `05 (C2 +3.36 ATR / -0.01%)`, `06 (M1 +6.82 ATR)`, `08 (M1 +4.68 ATR)`, `10 (M1 +4.92 ATR)`。
+- 不正解 2 件：
+  - `Case 07 (M1 +13.46 ATR, +7.49%)`：Step 1 で直上の下降 `SMA 34..233` 階段抵抗（`+0.82..+4.07 ATR`）を見て `skip` したが、未表示の **`SMA 987`（`-3.43 ATR, Slope +0.0186`）** が下方支持する `BB 2.17 ATR` 極限コイル収縮で、`+42h` 横ばい後に上抜け急騰（なお `CS16` モデル自体は 2 日後にブレイクを捕捉）。
+  - `Case 09 (C1 +0.37 ATR, -4.98%)`：Step 1 (`SMA 21..233`) では綺麗な順張り押し目に見えたが、未表示の下降 **`SMA 610 (+0.26 ATR)` / `SMA 987 (+0.84 ATR)`** 天井に `+15h` で頭を叩かれて `-5.33 ATR` 急落。
+- **仮説候補**（[`review/observations.yaml`](review/observations.yaml) に記録・`K-xxx` とは厳格分離）：
+  - `MOR-212-H1`：上位親ライン `SMA 610/987` 天井 vs 上向きマクロ支持コイルの識別（`Case 09 C1` vs `Case 06/10/07 M1`）
+  - `MOR-212-H2`：Step 2 エスカレーションによる安値圏空白地帯回帰と 30d 高値圏過伸長の完全分離（`4/4 100%`）
+  - `MOR-212-H3`：下降階段圧縮が上向き `SMA 987` 支持上で収束完了するブレイク遅延構造（`Case 07`）
+
+---
+
+## 7. 診断図表
 
 - [`plots/obs_cs16_portfolio_equity_and_blocks.png`](plots/obs_cs16_portfolio_equity_and_blocks.png)
 - [`plots/obs_cs16_ablation_and_4x4_plateau.png`](plots/obs_cs16_ablation_and_4x4_plateau.png)
@@ -149,8 +150,8 @@ Conducted on `CS16_B1_P2_TurbDamper` (`seed=42`, `5 M1 + 3 C1 + 2 C2 = 10` blind
 
 ---
 
-## 8. Honest Verdict & Next Steps
+## 8. 総括と次期方針（`K-148`, `K-149`）
 
-- **H1 (Clean Replacement)**: **Constrained/Partial** — standalone universal portfolio achieves `Full Calmar 4.00–4.11`, higher `PF (2.24–2.31 vs 2.16–2.19)`, positive `60bps`, and strong `B1 (+115.4%)`, but trails `CS14_P1/P2` on `B26Cal (2.67/2.80 vs 3.24/3.65)` and `R3 Short` (`-8.1%/-8.3%`) because cross-scale averaging dilutes 4H-local `I4_rev` timing (`r = -0.03`).
-- **H2 (Complementary Soft Overlay)**: **Constrained** — `CS16_B2_P2_I3HoldQuality` improves Full Calmar (`5.14 vs 5.07`) and `Short (+3.5%)` and `CS16_B1_P2_TurbDamper` tightens `1mDD (-35.15% vs -39.76%)` (`B26Cal 3.66`), and `16/16` plateau cells cut Full MDD, but `0/16` beat `CS14_P2_Base` `B26Cal (3.65)` due to signal redundancy (`r = 0.52..0.84`) and volatile-trend over-dampening.
-- **Implication**: Future work targeting universal replacement or enhancement should test **sleeve-matched scale selection** (`k ∈ {4..5}` for 4H `R3`, `k ∈ {7..8}` for 1D `C1/S1`) rather than uniform `k=4..8` averaging, while keeping **`CS14_P1` / `CS14_P2`** (optionally alongside standalone `CS16_B2_I3HoldQuality` insights) as the uncompromised champion reference.
+- **H1（クリーン置換 `Track A`）**: **Constrained / 部分成立** — `Full Calmar 4.00–4.11`、高い `PF (2.24–2.31)`、強い `B1 (+115.4%)` で独立運用可能性を実証したが、`B26Cal (2.67/2.80 vs 3.24/3.65)` と `R3 Short (-8.1%/-8.3%)` では `CS14_P1/P2` に及ばず（`k=4..8` 均等平均が 4H 局所 `I4_rev` を `r = -0.0325` まで希薄化したため）。
+- **H2（補完ソフト重畳 `Track B`）**: **Constrained** — `CS16_B2_P2_I3HoldQuality` が最高 `Full Calmar 5.14`（Short `+3.5%`）、`CS16_B1_P2_TurbDamper` が `1mDD -35.15% / B26Cal 3.66` を達成し `16/16` で MDD を縮小したものの、既存 4H-32f との重複と `B1` 高ボラトレンド減衰により `4×4 B26Cal` 超過は `0/16`。
+- **次期検証（`CS-17` 提案）**: 現行基準チャンピオンは **`CS14_P1 / CS14_P2`**（`K-145`）を維持しつつ、次課題では **① スリーブ適合スケール選択**（`4H R3 → k ∈ {3,4}/{4,5}`, `1D C1/S1 → k ∈ {7,8}` ＋ チョップ条件付き `S4_Turb`）、および **② `MOR-212-H1/H3` 上位天井リスク・マクロ支持コイル** を検証する。
