@@ -1,0 +1,52 @@
+issue: 216
+experiment_id: CS-18
+title: "Clean HOCap × Coil Frontier & B4 Chop Audit + CONC-SCL-001 Covariant Local-Reversal Targets (Y_I4_swing_rev / Y_I4_whipsaw)"
+concept_doc: 01_CONCEPTS/scale-relative-universal-model.md (CONC-SCL-001 v0.1.0)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: "2020-01-01..2026-03-31"
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+part1_clean_frontier:
+  base: CS14_P2_Base
+  alpha_cap: [0.30, 0.50, 0.70, 0.90]
+  beta_coil: [0.10, 0.20, 0.30, 0.40]
+  primary_variants:
+    - CS18_A1_P2_HOCapSoft_Coil
+    - CS18_A2_P2_HOCapHardVeto_Coil
+    - CS18_A3_P2_HOCapR3Soft_Coil
+    - CS18_A4_P1_HOCapSoft_Coil
+    - CS18_A5_P1_HOCapHardVeto_Coil
+part2_universal_v2:
+  mode: pooled
+  sigma_mode: covariant
+  scale_reg_by_pool: true
+  train_ks: [2, 3, 4, 5, 6, 7, 8]
+  new_targets: [Y_I4_swing_rev, Y_I4_whipsaw]
+  swing_rev_sigma_mult: 1.5
+  whipsaw_sigma_mult: 0.50
+  bands:
+    k45: [4, 5]
+    k78: [7, 8]
+    k48: [4, 5, 6, 7, 8]
+  quarterly_min_bar_1h: 2880
+  quarterly_step_1h: 2160
+  welford_min_samples_1h: 720
+  welford_clip_abs: 3.0
+knowledge_ids:
+  - K-153
+  - K-154
+  - K-155

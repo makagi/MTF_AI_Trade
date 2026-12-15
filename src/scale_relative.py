@@ -70,6 +70,8 @@ TARGET_SPECS: dict[str, dict[str, str]] = {
     "Y_I3_lvl_hold": {"group": "I3", "kind": "clf", "parity": "even"},
     "Y_I4_rev_near": {"group": "I4", "kind": "clf", "parity": "even"},
     "Y_I4_exhaust": {"group": "I4", "kind": "clf", "parity": "even"},
+    "Y_I4_swing_rev": {"group": "I4", "kind": "clf", "parity": "even"},
+    "Y_I4_whipsaw": {"group": "I4", "kind": "clf", "parity": "even"},
     "Y_I5_eff_ratio": {"group": "I5", "kind": "reg", "parity": "even"},
     "Y_I5_macro_trend": {"group": "I5", "kind": "clf", "parity": "even"},
 }
@@ -974,6 +976,8 @@ def build_scale_covariant_targets(
     k_idx: int,
     horizon_mult: float = 1.0,
     zz_sigma_mult: float = 1.0,
+    swing_rev_sigma_mult: float = 1.5,
+    whipsaw_sigma_mult: float = 0.50,
     barrier_sigma_mult: float = 0.50,
     trend_sigma_mult: float = 0.65,
 ) -> dict[str, Any]:
@@ -1099,6 +1103,19 @@ def build_scale_covariant_targets(
     y_i4_exhaust = np.where(np.isfinite(rem_f), np.where(rem_f < 0.25, 1.0, 0.0), np.nan)
     conf_i4 = zz["next_confirm_idx"].copy()
 
+    # I4_v2: Structural 2*sigma_k swing reversal + scale-covariant two-sided whipsaw
+    zz_struct = compute_scale_covariant_zigzag(lh, ll, lc, float(swing_rev_sigma_mult) * sigma_k)
+    t_rev_struct = zz_struct["time_to_rev"]
+    y_i4_swing_rev = np.where(
+        np.isfinite(t_rev_struct), np.where(t_rev_struct <= float(H_k), 1.0, 0.0), np.nan
+    )
+    conf_i4_struct = zz_struct["next_confirm_idx"].copy()
+    y_i4_whipsaw = np.where(
+        np.isfinite(y_i2_sym_mae),
+        np.where(y_i2_sym_mae >= float(whipsaw_sigma_mult) + 1e-12, 1.0, 0.0),
+        np.nan,
+    )
+
     return {
         "k_idx": int(k_idx),
         "scale_k": S_k,
@@ -1111,6 +1128,8 @@ def build_scale_covariant_targets(
         "lvl_test_dir": lvl_test_dir,
         "Y_I4_rev_near": y_i4_rev_near,
         "Y_I4_exhaust": y_i4_exhaust,
+        "Y_I4_swing_rev": y_i4_swing_rev,
+        "Y_I4_whipsaw": y_i4_whipsaw,
         "Y_I5_eff_ratio": y_i5_eff_ratio,
         "Y_I5_macro_trend": y_i5_macro_trend,
         "confirm_idx": {
@@ -1120,10 +1139,13 @@ def build_scale_covariant_targets(
             "Y_I3_lvl_hold": conf_i3,
             "Y_I4_rev_near": conf_i4,
             "Y_I4_exhaust": conf_i4,
+            "Y_I4_swing_rev": conf_i4_struct,
+            "Y_I4_whipsaw": conf_h,
             "Y_I5_eff_ratio": conf_h,
             "Y_I5_macro_trend": conf_h,
         },
         "zigzag": zz,
+        "zigzag_struct": zz_struct,
     }
 
 

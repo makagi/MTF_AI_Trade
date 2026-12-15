@@ -523,3 +523,53 @@ def test_pooled_mode_causality_and_dual_symmetry(synth_bundle) -> None:
         assert float(np.max(np.abs(pa[fin] - pb[fin]))) < 1e-10
 
 
+def test_i4v2_swing_rev_and_whipsaw_causality_and_dual_symmetry(synth_bundle) -> None:
+    """Verify Y_I4_swing_rev and Y_I4_whipsaw pass causality shock (0.0) and dual log-inversion symmetry."""
+    df, ladder, stencils, targets = synth_bundle
+
+    t_shock = 2000
+    df_shk = df.copy()
+    df_shk.iloc[t_shock:, df_shk.columns.get_indexer(["open", "high", "low", "close"])] *= 1.45
+    lad_shk = compute_scale_ladder_state(df_shk, sigma_mode="covariant")
+    st_shk = {k: build_scale_relative_stencil(lad_shk, k) for k in DEFAULT_FOCAL_INDICES}
+    tg_shk = {k: build_scale_covariant_targets(df_shk, lad_shk, k) for k in DEFAULT_FOCAL_INDICES}
+
+    df_inv = invert_ohlc_log_dual(df)
+    lad_inv = compute_scale_ladder_state(df_inv, sigma_mode="covariant")
+    st_inv = {k: build_scale_relative_stencil(lad_inv, k) for k in DEFAULT_FOCAL_INDICES}
+    tg_inv = {k: build_scale_covariant_targets(df_inv, lad_inv, k) for k in DEFAULT_FOCAL_INDICES}
+
+    for tgt in ("Y_I4_swing_rev", "Y_I4_whipsaw"):
+        # Binary label symmetry across scales with completed ZigZag pivots in synthetic sample (n=2600)
+        check_ks = (2, 3, 4, 5, 6) if tgt == "Y_I4_swing_rev" else DEFAULT_FOCAL_INDICES
+        for k in check_ks:
+            ya, yb = targets[k][tgt], tg_inv[k][tgt]
+            assert np.array_equal(np.isfinite(ya), np.isfinite(yb))
+            fin = np.isfinite(ya)
+            assert int(np.sum(fin)) > 0
+            assert int(np.sum(ya[fin] != yb[fin])) == 0, f"Dual label mismatch on {tgt} k={k}"
+
+        aud_base = run_universal_cross_scale_audit(
+            stencils, targets, tgt, mode="loso", test_ks=(4, 5), min_train_rows=40
+        )
+        aud_shk = run_universal_cross_scale_audit(
+            st_shk, tg_shk, tgt, mode="loso", test_ks=(4, 5), min_train_rows=40
+        )
+        aud_inv = run_universal_cross_scale_audit(
+            st_inv, tg_inv, tgt, mode="loso", test_ks=(4, 5), min_train_rows=40
+        )
+        for k in (4, 5):
+            pa = aud_base["per_scale"][k]["oos_preds"]
+            ps = aud_shk["per_scale"][k]["oos_preds"]
+            pi = aud_inv["per_scale"][k]["oos_preds"]
+            fin_s = np.isfinite(pa[:t_shock])
+            assert np.array_equal(fin_s, np.isfinite(ps[:t_shock]))
+            if np.any(fin_s):
+                assert float(np.max(np.abs(pa[:t_shock][fin_s] - ps[:t_shock][fin_s]))) == 0.0
+            fin_i = np.isfinite(pa)
+            assert np.array_equal(fin_i, np.isfinite(pi))
+            if np.any(fin_i):
+                assert float(np.max(np.abs(pa[fin_i] - pi[fin_i]))) < 1e-10
+
+
+
