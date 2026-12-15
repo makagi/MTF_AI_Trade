@@ -1,0 +1,56 @@
+issue: 214
+experiment_id: CS-17
+title: "Sleeve-Matched Universal Scales (K-149) & Higher-Order Ceiling / Support-Coil Validation (MOR-212-H1/H3)"
+concept_doc: 01_CONCEPTS/scale-relative-universal-model.md (CONC-SCL-001 v0.1.0)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: "2020-01-01..2026-03-31"
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+universal_sleeve_matched:
+  mode: pooled
+  sigma_mode: covariant
+  scale_reg_by_pool: true
+  train_ks: [2, 3, 4, 5, 6, 7, 8]
+  bands:
+    k34_meso: [3, 4]
+    k45_meso: [4, 5]
+    k78_macro: [7, 8]
+  targets:
+    - Y_I2_log_rv
+    - Y_I3_lvl_hold
+    - Y_I4_rev_near
+    - Y_I4_exhaust
+    - Y_I5_macro_trend
+  quarterly_min_bar_1h: 2880
+  quarterly_step_1h: 2160
+  welford_min_samples_1h: 720
+  welford_clip_abs: 3.0
+mor212_structural_operators:
+  ho_ceiling_scales: [377, 610, 987, 1597]
+  ho_ceiling_window_atr: 3.0
+  coil_macro_support_scales: [610, 987, 1597]
+  coil_meso_squeeze_scales: [34, 55, 89, 144, 233]
+  coil_sq_pct_thresh: 0.35
+plateau_4x4:
+  base: CS14_P2_Base
+  alpha_cap: [0.30, 0.50, 0.70, 0.90]
+  beta_i3_matched: [0.06, 0.12, 0.18, 0.24]
+  chop_turb_damper_k78: 0.12
+knowledge_ids:
+  - K-150
+  - K-151
+  - K-152
