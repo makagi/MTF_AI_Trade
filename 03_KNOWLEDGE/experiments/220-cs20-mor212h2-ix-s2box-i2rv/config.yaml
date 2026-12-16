@@ -1,0 +1,38 @@
+issue: 220
+experiment_id: CS-20
+title: "MOR-212-H2 Overextension/Fade, Future Intersection Urgency, S2_MacroBox & Y_I2_log_rv Audit (Candidate A)"
+concept_doc: 01_CONCEPTS/scale-relative-universal-model.md (CONC-SCL-001 v0.1.0)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: "2020-01-01..2026-03-31"
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+candidate_a_components:
+  h1_structural_and_odd:
+    - ix_cap_risk: "F5 band_ix_urgency * proximity(d * band_ix_room_signed) over k={4..7}"
+    - mor_h2_overext: "d * band_ribbon_asym * (0.45*bnd_top + 0.30*fade_1m_30m + 0.25*flat_macro) over k={5..7}"
+  h2_s2_macro_box:
+    - z_s2_box: "classify_scale_k_situation S2_MacroBox expanding z-score over k={7,8}"
+  h3_coil_s1_release:
+    - lam_coil: [0.0, 0.75, 1.50, 2.25]
+    - beta_whip_1d: [0.10, 0.15, 0.20, 0.25]
+  h4_i2_log_rv_and_i5_eff:
+    - z_i2_rv: "Y_I2_log_rv LOSO/pooled prediction z-score over k={7,8}"
+    - z_i5_eff: "Y_I5_eff_ratio LOSO/pooled prediction z-score over k={7,8}"
+knowledge_ids:
+  - K-159
+  - K-160
+  - K-161
