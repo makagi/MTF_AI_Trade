@@ -1,0 +1,43 @@
+issue: 218
+experiment_id: CS-19
+title: "Trend-Gated 1D Whipsaw Defense (K-155 Resolution) & Zero-32f Role-Matched Universal V2 Frontier"
+concept_doc: 01_CONCEPTS/scale-relative-universal-model.md (CONC-SCL-001 v0.1.0)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: "2020-01-01..2026-03-31"
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+hypotheses:
+  h1_k155_resolution:
+    target_sleeves: [C1, S1]
+    untouched_sleeves: [R3]
+    gate_modes: [ungated, trnd_gate, excess, mc_gate]
+    plateau_4x4:
+      beta_whip_1d: [0.10, 0.15, 0.20, 0.25]
+      gamma_trnd: [0.50, 0.75, 1.00, 1.25]
+  h2_hybrid_r3_swinghaz:
+    r3_variant: CS18_B2_R3_UnivV2_SwingHaz
+    overlays: [HOCapSoft_Coil, HOCapHardVeto_Coil, Whip1D_TrndGate]
+  h3_pure_zero_32f_role_matched:
+    sleeves_1d: [C1_V2W, S1_V2W]
+    sleeve_4h: R3_V2S
+    plateau_4x4:
+      alpha_cap: [0.30, 0.50, 0.70, 0.90]
+      beta_coil: [0.10, 0.20, 0.30, 0.40]
+knowledge_ids:
+  - K-156
+  - K-157
+  - K-158

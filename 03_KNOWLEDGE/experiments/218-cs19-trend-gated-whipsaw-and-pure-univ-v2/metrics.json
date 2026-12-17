@@ -1,0 +1,2361 @@
+{
+  "issue": 218,
+  "experiment_id": "CS-19",
+  "concept_doc": "01_CONCEPTS/scale-relative-universal-model.md (CONC-SCL-001)",
+  "spec": "SPEC-EVAL-001 v1.0.0",
+  "universe": "2020-01-01..2026-03-31",
+  "holdout_sealed_after": "2026-04-01",
+  "btc_full_bh_pct": 851.91,
+  "best_cs19_portfolio": "CS19_T1d_A1_Whip1D_MCGate",
+  "best_cs19_calmar": 4.82,
+  "best_cs19_b26_calmar": 4.26,
+  "cs14_p2_calmar": 5.07,
+  "cs14_p2_b26_calmar": 3.65,
+  "cs18_a1_calmar": 5.14,
+  "cs18_a1_b26_calmar": 3.7,
+  "total_trades": 305,
+  "friction_cost_applied": 0.004,
+  "gross_mean_return": 0.006909,
+  "net_mean_return": 0.006057,
+  "win_rate": 0.4426,
+  "profit_factor": 2.14,
+  "max_drawdown": 0.383,
+  "max_1m_mtm_align_err": 1.1368683772161603e-13,
+  "h1_plateau_beats_p2_both_count": 0,
+  "h1_plateau_beats_a1_both_count": 0,
+  "h1_plateau_recovers_b1_b4_count": 0,
+  "h3_plateau_beats_cs18_b5_full_count": 16,
+  "h3_plateau_beats_cs18_b5_b26_count": 12,
+  "h3_plateau_beats_cs18_b5_both_count": 12,
+  "invariants": {
+    "shock_cutoff_utc": "2024-06-01T00:00:00Z",
+    "signal_causality_max_diff": 0.0,
+    "strategy_causality_max_diff": 0.0,
+    "strategy_dual_symmetry": {
+      "CS14_P2_Base": {
+        "n": 305,
+        "max_weight_diff": 6e-14,
+        "max_log_ret_diff": 0.0,
+        "exact_flip": true
+      },
+      "CS19_T1b_A1_Whip1D_TrndGate": {
+        "n": 305,
+        "max_weight_diff": 6e-14,
+        "max_log_ret_diff": 0.0,
+        "exact_flip": true
+      },
+      "CS19_T1d_A1_Whip1D_MCGate": {
+        "n": 305,
+        "max_weight_diff": 6e-14,
+        "max_log_ret_diff": 0.0,
+        "exact_flip": true
+      },
+      "CS19_H2_Hybrid_R3SwingHaz_A1_TrndWhip": {
+        "n": 307,
+        "max_weight_diff": 1.6e-13,
+        "max_log_ret_diff": 0.0,
+        "exact_flip": true
+      },
+      "CS19_P2_Pure_SwingRep_CapCoil_TrndWhip": {
+        "n": 307,
+        "max_weight_diff": 1.6e-13,
+        "max_log_ret_diff": 0.0,
+        "exact_flip": true
+      },
+      "CS19_P3_Pure_RoleMatch_CapCoil": {
+        "n": 307,
+        "max_weight_diff": 1.6e-13,
+        "max_log_ret_diff": 0.0,
+        "exact_flip": true
+      }
+    },
+    "all_invariants_passed": true
+  },
+  "regime_diag": {
+    "B1_HighVol_Bull": {
+      "n_1h": 17544,
+      "z_i4_whipsaw_mean": 0.0011,
+      "z_i5_trnd_mean": -0.0768,
+      "mc_z_mean": -0.1494,
+      "raw_whip_pos_pct": 33.14,
+      "trnd_gate_pos_pct": 24.57,
+      "excess_pos_pct": 23.23,
+      "mc_gate_pos_pct": 11.61,
+      "raw_whip_mean": 0.2971,
+      "trnd_gate_mean": 0.1403,
+      "excess_mean": 0.1771,
+      "mc_gate_mean": 0.0737
+    },
+    "B2_HighVol_Bear": {
+      "n_1h": 8760,
+      "z_i4_whipsaw_mean": 0.1172,
+      "z_i5_trnd_mean": 0.2548,
+      "mc_z_mean": 0.5305,
+      "raw_whip_pos_pct": 48.62,
+      "trnd_gate_pos_pct": 35.43,
+      "excess_pos_pct": 27.72,
+      "mc_gate_pos_pct": 34.66,
+      "raw_whip_mean": 0.4123,
+      "trnd_gate_mean": 0.1232,
+      "excess_mean": 0.1724,
+      "mc_gate_mean": 0.2681
+    },
+    "B3_Recovery_ETF": {
+      "n_1h": 10944,
+      "z_i4_whipsaw_mean": 0.2802,
+      "z_i5_trnd_mean": 0.1393,
+      "mc_z_mean": -0.2608,
+      "raw_whip_pos_pct": 55.1,
+      "trnd_gate_pos_pct": 42.07,
+      "excess_pos_pct": 39.35,
+      "mc_gate_pos_pct": 24.37,
+      "raw_whip_mean": 0.5181,
+      "trnd_gate_mean": 0.2291,
+      "excess_mean": 0.2854,
+      "mc_gate_mean": 0.186
+    },
+    "B4_PostHalving_ChopBull": {
+      "n_1h": 9480,
+      "z_i4_whipsaw_mean": 0.0625,
+      "z_i5_trnd_mean": -0.0736,
+      "mc_z_mean": 0.6665,
+      "raw_whip_pos_pct": 48.84,
+      "trnd_gate_pos_pct": 46.05,
+      "excess_pos_pct": 37.46,
+      "mc_gate_pos_pct": 37.31,
+      "raw_whip_mean": 0.3651,
+      "trnd_gate_mean": 0.2131,
+      "excess_mean": 0.22,
+      "mc_gate_mean": 0.2424
+    },
+    "B5_LowVol_Bull": {
+      "n_1h": 4415,
+      "z_i4_whipsaw_mean": 0.3416,
+      "z_i5_trnd_mean": 0.3287,
+      "mc_z_mean": 0.3754,
+      "raw_whip_pos_pct": 57.58,
+      "trnd_gate_pos_pct": 40.34,
+      "excess_pos_pct": 38.17,
+      "mc_gate_pos_pct": 29.99,
+      "raw_whip_mean": 0.5825,
+      "trnd_gate_mean": 0.1375,
+      "excess_mean": 0.24,
+      "mc_gate_mean": 0.2675
+    },
+    "B6_Sharp_Bear": {
+      "n_1h": 3624,
+      "z_i4_whipsaw_mean": 0.1497,
+      "z_i5_trnd_mean": -0.3354,
+      "mc_z_mean": 0.0312,
+      "raw_whip_pos_pct": 48.18,
+      "trnd_gate_pos_pct": 45.58,
+      "excess_pos_pct": 42.99,
+      "mc_gate_pos_pct": 34.71,
+      "raw_whip_mean": 0.4586,
+      "trnd_gate_mean": 0.289,
+      "excess_mean": 0.349,
+      "mc_gate_mean": 0.3532
+    }
+  },
+  "block_bounds": [
+    {
+      "id": "B1_HighVol_Bull",
+      "start": "2020-01-01",
+      "end": "2021-12-31",
+      "s_sec": 1577836800,
+      "e_sec": 1640995200,
+      "btc_bh_pct": 540.23
+    },
+    {
+      "id": "B2_HighVol_Bear",
+      "start": "2022-01-01",
+      "end": "2022-12-31",
+      "s_sec": 1640995200,
+      "e_sec": 1672531200,
+      "btc_bh_pct": -63.83
+    },
+    {
+      "id": "B3_Recovery_ETF",
+      "start": "2023-01-01",
+      "end": "2024-03-31",
+      "s_sec": 1672531200,
+      "e_sec": 1711929600,
+      "btc_bh_pct": 326.76
+    },
+    {
+      "id": "B4_PostHalving_ChopBull",
+      "start": "2024-04-01",
+      "end": "2025-04-30",
+      "s_sec": 1711929600,
+      "e_sec": 1746057600,
+      "btc_bh_pct": 33.48
+    },
+    {
+      "id": "B5_LowVol_Bull",
+      "start": "2025-05-01",
+      "end": "2025-10-31",
+      "s_sec": 1746057600,
+      "e_sec": 1761955200,
+      "btc_bh_pct": 15.79
+    },
+    {
+      "id": "B6_Sharp_Bear",
+      "start": "2025-11-01",
+      "end": "2026-03-31",
+      "s_sec": 1761955200,
+      "e_sec": 1775001600,
+      "btc_bh_pct": -37.68
+    }
+  ],
+  "plateau_h1_4x4": [
+    {
+      "beta_whip_1d": 0.1,
+      "gamma_trnd": 0.5,
+      "tot40": 187.7,
+      "tot60": 174.5,
+      "mdd": -38.25,
+      "calmar": 4.91,
+      "tot40_b26": 102.75,
+      "mdd_b26": -27.03,
+      "calmar_b26": 3.8,
+      "mtm_b1": 84.95,
+      "mtm_b4": -4.91,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.1,
+      "gamma_trnd": 0.75,
+      "tot40": 188.84,
+      "tot60": 175.58,
+      "mdd": -38.34,
+      "calmar": 4.93,
+      "tot40_b26": 102.89,
+      "mdd_b26": -27.13,
+      "calmar_b26": 3.79,
+      "mtm_b1": 85.95,
+      "mtm_b4": -5.13,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.1,
+      "gamma_trnd": 1.0,
+      "tot40": 189.5,
+      "tot60": 176.22,
+      "mdd": -38.34,
+      "calmar": 4.94,
+      "tot40_b26": 102.61,
+      "mdd_b26": -27.2,
+      "calmar_b26": 3.77,
+      "mtm_b1": 86.89,
+      "mtm_b4": -5.23,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.1,
+      "gamma_trnd": 1.25,
+      "tot40": 190.28,
+      "tot60": 176.98,
+      "mdd": -38.34,
+      "calmar": 4.96,
+      "tot40_b26": 102.49,
+      "mdd_b26": -27.27,
+      "calmar_b26": 3.76,
+      "mtm_b1": 87.79,
+      "mtm_b4": -5.31,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.15,
+      "gamma_trnd": 0.5,
+      "tot40": 179.65,
+      "tot60": 166.53,
+      "mdd": -38.2,
+      "calmar": 4.7,
+      "tot40_b26": 101.28,
+      "mdd_b26": -26.17,
+      "calmar_b26": 3.87,
+      "mtm_b1": 78.37,
+      "mtm_b4": -4.47,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.15,
+      "gamma_trnd": 0.75,
+      "tot40": 181.25,
+      "tot60": 168.05,
+      "mdd": -38.34,
+      "calmar": 4.73,
+      "tot40_b26": 101.37,
+      "mdd_b26": -26.33,
+      "calmar_b26": 3.85,
+      "mtm_b1": 79.88,
+      "mtm_b4": -4.8,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.15,
+      "gamma_trnd": 1.0,
+      "tot40": 182.14,
+      "tot60": 168.9,
+      "mdd": -38.34,
+      "calmar": 4.75,
+      "tot40_b26": 100.86,
+      "mdd_b26": -26.44,
+      "calmar_b26": 3.81,
+      "mtm_b1": 81.28,
+      "mtm_b4": -4.94,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.15,
+      "gamma_trnd": 1.25,
+      "tot40": 183.2,
+      "tot60": 169.94,
+      "mdd": -38.34,
+      "calmar": 4.78,
+      "tot40_b26": 100.57,
+      "mdd_b26": -26.54,
+      "calmar_b26": 3.79,
+      "mtm_b1": 82.64,
+      "mtm_b4": -5.07,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.2,
+      "gamma_trnd": 0.5,
+      "tot40": 176.67,
+      "tot60": 163.62,
+      "mdd": -38.16,
+      "calmar": 4.63,
+      "tot40_b26": 100.21,
+      "mdd_b26": -25.32,
+      "calmar_b26": 3.96,
+      "mtm_b1": 76.46,
+      "mtm_b4": -4.03,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.2,
+      "gamma_trnd": 0.75,
+      "tot40": 177.35,
+      "tot60": 164.19,
+      "mdd": -38.34,
+      "calmar": 4.63,
+      "tot40_b26": 100.34,
+      "mdd_b26": -25.53,
+      "calmar_b26": 3.93,
+      "mtm_b1": 77.01,
+      "mtm_b4": -4.47,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.2,
+      "gamma_trnd": 1.0,
+      "tot40": 177.07,
+      "tot60": 163.87,
+      "mdd": -38.34,
+      "calmar": 4.62,
+      "tot40_b26": 99.65,
+      "mdd_b26": -25.67,
+      "calmar_b26": 3.88,
+      "mtm_b1": 77.43,
+      "mtm_b4": -4.66,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.2,
+      "gamma_trnd": 1.25,
+      "tot40": 177.03,
+      "tot60": 163.8,
+      "mdd": -38.34,
+      "calmar": 4.62,
+      "tot40_b26": 99.26,
+      "mdd_b26": -25.81,
+      "calmar_b26": 3.85,
+      "mtm_b1": 77.77,
+      "mtm_b4": -4.82,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.25,
+      "gamma_trnd": 0.5,
+      "tot40": 175.12,
+      "tot60": 162.13,
+      "mdd": -38.11,
+      "calmar": 4.6,
+      "tot40_b26": 99.06,
+      "mdd_b26": -24.47,
+      "calmar_b26": 4.05,
+      "mtm_b1": 76.06,
+      "mtm_b4": -3.59,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.25,
+      "gamma_trnd": 0.75,
+      "tot40": 176.04,
+      "tot60": 162.93,
+      "mdd": -38.34,
+      "calmar": 4.59,
+      "tot40_b26": 99.29,
+      "mdd_b26": -24.73,
+      "calmar_b26": 4.01,
+      "mtm_b1": 76.75,
+      "mtm_b4": -4.15,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.25,
+      "gamma_trnd": 1.0,
+      "tot40": 175.7,
+      "tot60": 162.53,
+      "mdd": -38.34,
+      "calmar": 4.58,
+      "tot40_b26": 98.44,
+      "mdd_b26": -24.91,
+      "calmar_b26": 3.95,
+      "mtm_b1": 77.27,
+      "mtm_b4": -4.38,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    },
+    {
+      "beta_whip_1d": 0.25,
+      "gamma_trnd": 1.25,
+      "tot40": 175.65,
+      "tot60": 162.44,
+      "mdd": -38.34,
+      "calmar": 4.58,
+      "tot40_b26": 97.95,
+      "mdd_b26": -25.08,
+      "calmar_b26": 3.91,
+      "mtm_b1": 77.7,
+      "mtm_b4": -4.58,
+      "beats_p2_both": false,
+      "beats_a1_both": false,
+      "recovers_b1_90_and_improves_b4": false
+    }
+  ],
+  "plateau_h3_4x4": [
+    {
+      "alpha_cap": 0.3,
+      "beta_coil": 0.1,
+      "tot40": 170.79,
+      "tot60": 160.72,
+      "mdd": -37.68,
+      "calmar": 4.53,
+      "tot40_b26": 83.51,
+      "mdd_b26": -25.82,
+      "calmar_b26": 3.23,
+      "mtm_b1": 87.27,
+      "mtm_b4": -7.19,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": false,
+      "beats_cs18_b5_both": false
+    },
+    {
+      "alpha_cap": 0.3,
+      "beta_coil": 0.2,
+      "tot40": 171.45,
+      "tot60": 161.34,
+      "mdd": -38.44,
+      "calmar": 4.46,
+      "tot40_b26": 84.79,
+      "mdd_b26": -26.09,
+      "calmar_b26": 3.25,
+      "mtm_b1": 86.66,
+      "mtm_b4": -7.31,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    },
+    {
+      "alpha_cap": 0.3,
+      "beta_coil": 0.3,
+      "tot40": 172.12,
+      "tot60": 161.97,
+      "mdd": -39.2,
+      "calmar": 4.39,
+      "tot40_b26": 86.07,
+      "mdd_b26": -26.37,
+      "calmar_b26": 3.26,
+      "mtm_b1": 86.05,
+      "mtm_b4": -7.44,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    },
+    {
+      "alpha_cap": 0.3,
+      "beta_coil": 0.4,
+      "tot40": 172.79,
+      "tot60": 162.59,
+      "mdd": -39.96,
+      "calmar": 4.32,
+      "tot40_b26": 87.35,
+      "mdd_b26": -26.64,
+      "calmar_b26": 3.28,
+      "mtm_b1": 85.44,
+      "mtm_b4": -7.56,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    },
+    {
+      "alpha_cap": 0.5,
+      "beta_coil": 0.1,
+      "tot40": 170.49,
+      "tot60": 160.49,
+      "mdd": -37.64,
+      "calmar": 4.53,
+      "tot40_b26": 83.74,
+      "mdd_b26": -25.9,
+      "calmar_b26": 3.23,
+      "mtm_b1": 86.74,
+      "mtm_b4": -7.22,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": false,
+      "beats_cs18_b5_both": false
+    },
+    {
+      "alpha_cap": 0.5,
+      "beta_coil": 0.2,
+      "tot40": 171.15,
+      "tot60": 161.12,
+      "mdd": -38.39,
+      "calmar": 4.46,
+      "tot40_b26": 85.02,
+      "mdd_b26": -26.18,
+      "calmar_b26": 3.25,
+      "mtm_b1": 86.13,
+      "mtm_b4": -7.35,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    },
+    {
+      "alpha_cap": 0.5,
+      "beta_coil": 0.3,
+      "tot40": 171.82,
+      "tot60": 161.74,
+      "mdd": -39.15,
+      "calmar": 4.39,
+      "tot40_b26": 86.3,
+      "mdd_b26": -26.45,
+      "calmar_b26": 3.26,
+      "mtm_b1": 85.52,
+      "mtm_b4": -7.47,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    },
+    {
+      "alpha_cap": 0.5,
+      "beta_coil": 0.4,
+      "tot40": 172.49,
+      "tot60": 162.37,
+      "mdd": -39.91,
+      "calmar": 4.32,
+      "tot40_b26": 87.58,
+      "mdd_b26": -26.72,
+      "calmar_b26": 3.28,
+      "mtm_b1": 84.91,
+      "mtm_b4": -7.6,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    },
+    {
+      "alpha_cap": 0.7,
+      "beta_coil": 0.1,
+      "tot40": 170.19,
+      "tot60": 160.27,
+      "mdd": -37.59,
+      "calmar": 4.53,
+      "tot40_b26": 83.97,
+      "mdd_b26": -25.99,
+      "calmar_b26": 3.23,
+      "mtm_b1": 86.22,
+      "mtm_b4": -7.26,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": false,
+      "beats_cs18_b5_both": false
+    },
+    {
+      "alpha_cap": 0.7,
+      "beta_coil": 0.2,
+      "tot40": 170.86,
+      "tot60": 160.89,
+      "mdd": -38.34,
+      "calmar": 4.46,
+      "tot40_b26": 85.25,
+      "mdd_b26": -26.26,
+      "calmar_b26": 3.25,
+      "mtm_b1": 85.6,
+      "mtm_b4": -7.38,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    },
+    {
+      "alpha_cap": 0.7,
+      "beta_coil": 0.3,
+      "tot40": 171.53,
+      "tot60": 161.52,
+      "mdd": -39.1,
+      "calmar": 4.39,
+      "tot40_b26": 86.53,
+      "mdd_b26": -26.53,
+      "calmar_b26": 3.26,
+      "mtm_b1": 84.99,
+      "mtm_b4": -7.51,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    },
+    {
+      "alpha_cap": 0.7,
+      "beta_coil": 0.4,
+      "tot40": 172.2,
+      "tot60": 162.15,
+      "mdd": -39.86,
+      "calmar": 4.32,
+      "tot40_b26": 87.82,
+      "mdd_b26": -26.8,
+      "calmar_b26": 3.28,
+      "mtm_b1": 84.38,
+      "mtm_b4": -7.63,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    },
+    {
+      "alpha_cap": 0.9,
+      "beta_coil": 0.1,
+      "tot40": 169.89,
+      "tot60": 160.04,
+      "mdd": -37.54,
+      "calmar": 4.53,
+      "tot40_b26": 84.2,
+      "mdd_b26": -26.07,
+      "calmar_b26": 3.23,
+      "mtm_b1": 85.69,
+      "mtm_b4": -7.3,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": false,
+      "beats_cs18_b5_both": false
+    },
+    {
+      "alpha_cap": 0.9,
+      "beta_coil": 0.2,
+      "tot40": 170.56,
+      "tot60": 160.67,
+      "mdd": -38.3,
+      "calmar": 4.45,
+      "tot40_b26": 85.48,
+      "mdd_b26": -26.34,
+      "calmar_b26": 3.25,
+      "mtm_b1": 85.08,
+      "mtm_b4": -7.42,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    },
+    {
+      "alpha_cap": 0.9,
+      "beta_coil": 0.3,
+      "tot40": 171.23,
+      "tot60": 161.3,
+      "mdd": -39.05,
+      "calmar": 4.38,
+      "tot40_b26": 86.77,
+      "mdd_b26": -26.61,
+      "calmar_b26": 3.26,
+      "mtm_b1": 84.46,
+      "mtm_b4": -7.54,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    },
+    {
+      "alpha_cap": 0.9,
+      "beta_coil": 0.4,
+      "tot40": 171.9,
+      "tot60": 161.92,
+      "mdd": -39.81,
+      "calmar": 4.32,
+      "tot40_b26": 88.05,
+      "mdd_b26": -26.88,
+      "calmar_b26": 3.28,
+      "mtm_b1": 83.85,
+      "mtm_b4": -7.66,
+      "beats_cs18_b5_full": true,
+      "beats_cs18_b5_b26": true,
+      "beats_cs18_b5_both": true
+    }
+  ],
+  "strategies": {
+    "CS14_P2_Base": {
+      "full_40bps": {
+        "n": 305,
+        "wins": 135,
+        "losses": 170,
+        "wr": 44.26,
+        "pf": 2.16,
+        "ev": 0.66,
+        "tot": 201.8,
+        "gross_tot": 229.22,
+        "closed_mdd": -32.55
+      },
+      "full_60bps": {
+        "n": 305,
+        "wins": 132,
+        "losses": 173,
+        "wr": 43.28,
+        "pf": 2.04,
+        "ev": 0.62,
+        "tot": 188.09,
+        "gross_tot": 229.22,
+        "closed_mdd": -33.44
+      },
+      "mtm_mdd": -39.76,
+      "mtm_calmar": 5.07,
+      "peak_lev": 1.31,
+      "b26_oos": {
+        "tot40": 100.59,
+        "mdd": -27.56,
+        "calmar": 3.65,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 3.82,
+        "ev": 1.36,
+        "tot": 201.15,
+        "gross_tot": 214.53,
+        "closed_mdd": -13.36
+      },
+      "short_40bps": {
+        "n": 157,
+        "wins": 63,
+        "losses": 94,
+        "wr": 40.13,
+        "pf": 1.01,
+        "ev": 0.0,
+        "tot": 0.66,
+        "gross_tot": 14.69,
+        "closed_mdd": -34.18
+      },
+      "pos_blocks_purged": 6,
+      "bootstrap_p": 0.026,
+      "align_err": 5.684341886080802e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 101.21,
+          "mtm_mdd": -39.76,
+          "purged_n": 82,
+          "purged_pf": 2.69,
+          "purged_tot_40": 98.47
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 12.66,
+          "mtm_mdd": -24.05,
+          "purged_n": 46,
+          "purged_pf": 1.15,
+          "purged_tot_40": 4.91
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 69.55,
+          "mtm_mdd": -25.14,
+          "purged_n": 59,
+          "purged_pf": 2.78,
+          "purged_tot_40": 49.94
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -5.25,
+          "mtm_mdd": -24.07,
+          "purged_n": 59,
+          "purged_pf": 1.07,
+          "purged_tot_40": 2.82
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 8.72,
+          "mtm_mdd": -19.33,
+          "purged_n": 23,
+          "purged_pf": 1.84,
+          "purged_tot_40": 5.89
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 14.91,
+          "mtm_mdd": -11.42,
+          "purged_n": 18,
+          "purged_pf": 2.51,
+          "purged_tot_40": 10.31
+        }
+      }
+    },
+    "CS18_A1_P2_HOCapSoft_Coil": {
+      "full_40bps": {
+        "n": 305,
+        "wins": 135,
+        "losses": 170,
+        "wr": 44.26,
+        "pf": 2.2,
+        "ev": 0.67,
+        "tot": 204.46,
+        "gross_tot": 231.24,
+        "closed_mdd": -34.12
+      },
+      "full_60bps": {
+        "n": 305,
+        "wins": 132,
+        "losses": 173,
+        "wr": 43.28,
+        "pf": 2.07,
+        "ev": 0.63,
+        "tot": 191.07,
+        "gross_tot": 231.24,
+        "closed_mdd": -35.01
+      },
+      "mtm_mdd": -39.79,
+      "mtm_calmar": 5.14,
+      "peak_lev": 1.26,
+      "b26_oos": {
+        "tot40": 106.37,
+        "mdd": -28.73,
+        "calmar": 3.7,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 3.88,
+        "ev": 1.36,
+        "tot": 201.98,
+        "gross_tot": 215.04,
+        "closed_mdd": -13.06
+      },
+      "short_40bps": {
+        "n": 157,
+        "wins": 63,
+        "losses": 94,
+        "wr": 40.13,
+        "pf": 1.02,
+        "ev": 0.02,
+        "tot": 2.49,
+        "gross_tot": 16.2,
+        "closed_mdd": -32.99
+      },
+      "pos_blocks_purged": 6,
+      "bootstrap_p": 0.0265,
+      "align_err": 2.842170943040401e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 98.1,
+          "mtm_mdd": -39.79,
+          "purged_n": 82,
+          "purged_pf": 2.61,
+          "purged_tot_40": 95.35
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 14.74,
+          "mtm_mdd": -24.41,
+          "purged_n": 46,
+          "purged_pf": 1.22,
+          "purged_tot_40": 6.99
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 73.38,
+          "mtm_mdd": -24.75,
+          "purged_n": 59,
+          "purged_pf": 2.93,
+          "purged_tot_40": 52.66
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -5.79,
+          "mtm_mdd": -24.71,
+          "purged_n": 59,
+          "purged_pf": 1.07,
+          "purged_tot_40": 2.58
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 8.52,
+          "mtm_mdd": -19.14,
+          "purged_n": 23,
+          "purged_pf": 1.83,
+          "purged_tot_40": 5.69
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 15.53,
+          "mtm_mdd": -11.36,
+          "purged_n": 18,
+          "purged_pf": 2.74,
+          "purged_tot_40": 10.91
+        }
+      }
+    },
+    "CS18_A2_P2_HOCapHardVeto_Coil": {
+      "full_40bps": {
+        "n": 297,
+        "wins": 132,
+        "losses": 165,
+        "wr": 44.44,
+        "pf": 2.2,
+        "ev": 0.7,
+        "tot": 206.81,
+        "gross_tot": 233.72,
+        "closed_mdd": -33.78
+      },
+      "full_60bps": {
+        "n": 297,
+        "wins": 129,
+        "losses": 168,
+        "wr": 43.43,
+        "pf": 2.07,
+        "ev": 0.65,
+        "tot": 193.36,
+        "gross_tot": 233.72,
+        "closed_mdd": -34.67
+      },
+      "mtm_mdd": -39.2,
+      "mtm_calmar": 5.28,
+      "peak_lev": 1.31,
+      "b26_oos": {
+        "tot40": 105.97,
+        "mdd": -29.78,
+        "calmar": 3.56,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 144,
+        "wins": 71,
+        "losses": 73,
+        "wr": 49.31,
+        "pf": 3.97,
+        "ev": 1.43,
+        "tot": 205.95,
+        "gross_tot": 219.05,
+        "closed_mdd": -13.36
+      },
+      "short_40bps": {
+        "n": 153,
+        "wins": 61,
+        "losses": 92,
+        "wr": 39.87,
+        "pf": 1.01,
+        "ev": 0.01,
+        "tot": 0.86,
+        "gross_tot": 14.67,
+        "closed_mdd": -36.21
+      },
+      "pos_blocks_purged": 6,
+      "bootstrap_p": 0.0255,
+      "align_err": 2.842170943040401e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 100.84,
+          "mtm_mdd": -39.2,
+          "purged_n": 80,
+          "purged_pf": 2.67,
+          "purged_tot_40": 98.1
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 13.86,
+          "mtm_mdd": -24.16,
+          "purged_n": 46,
+          "purged_pf": 1.19,
+          "purged_tot_40": 6.11
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 75.01,
+          "mtm_mdd": -23.02,
+          "purged_n": 57,
+          "purged_pf": 3.08,
+          "purged_tot_40": 54.21
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -7.81,
+          "mtm_mdd": -25.74,
+          "purged_n": 57,
+          "purged_pf": 1.02,
+          "purged_tot_40": 0.72
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 8.72,
+          "mtm_mdd": -19.33,
+          "purged_n": 23,
+          "purged_pf": 1.84,
+          "purged_tot_40": 5.89
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 16.18,
+          "mtm_mdd": -11.4,
+          "purged_n": 16,
+          "purged_pf": 3.06,
+          "purged_tot_40": 11.56
+        }
+      }
+    },
+    "CS19_T1a_Base_Whip1D_Only": {
+      "full_40bps": {
+        "n": 305,
+        "wins": 135,
+        "losses": 170,
+        "wr": 44.26,
+        "pf": 2.07,
+        "ev": 0.58,
+        "tot": 176.64,
+        "gross_tot": 203.03,
+        "closed_mdd": -31.88
+      },
+      "full_60bps": {
+        "n": 305,
+        "wins": 132,
+        "losses": 173,
+        "wr": 43.28,
+        "pf": 1.95,
+        "ev": 0.54,
+        "tot": 163.45,
+        "gross_tot": 203.03,
+        "closed_mdd": -32.74
+      },
+      "mtm_mdd": -36.13,
+      "mtm_calmar": 4.89,
+      "peak_lev": 1.06,
+      "b26_oos": {
+        "tot40": 97.43,
+        "mdd": -24.77,
+        "calmar": 3.93,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 3.6,
+        "ev": 1.17,
+        "tot": 173.78,
+        "gross_tot": 186.41,
+        "closed_mdd": -11.41
+      },
+      "short_40bps": {
+        "n": 157,
+        "wins": 63,
+        "losses": 94,
+        "wr": 40.13,
+        "pf": 1.03,
+        "ev": 0.02,
+        "tot": 2.87,
+        "gross_tot": 16.61,
+        "closed_mdd": -30.72
+      },
+      "pos_blocks_purged": 6,
+      "bootstrap_p": 0.0255,
+      "align_err": 5.684341886080802e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 79.21,
+          "mtm_mdd": -36.13,
+          "purged_n": 82,
+          "purged_pf": 2.33,
+          "purged_tot_40": 76.47
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 14.02,
+          "mtm_mdd": -21.89,
+          "purged_n": 46,
+          "purged_pf": 1.21,
+          "purged_tot_40": 6.27
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 64.89,
+          "mtm_mdd": -21.26,
+          "purged_n": 59,
+          "purged_pf": 2.89,
+          "purged_tot_40": 47.39
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -2.89,
+          "mtm_mdd": -22.37,
+          "purged_n": 59,
+          "purged_pf": 1.13,
+          "purged_tot_40": 4.62
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 6.97,
+          "mtm_mdd": -15.62,
+          "purged_n": 23,
+          "purged_pf": 1.67,
+          "purged_tot_40": 4.39
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 14.45,
+          "mtm_mdd": -11.18,
+          "purged_n": 18,
+          "purged_pf": 2.46,
+          "purged_tot_40": 9.88
+        }
+      }
+    },
+    "CS19_T1b_A1_Whip1D_TrndGate": {
+      "full_40bps": {
+        "n": 305,
+        "wins": 135,
+        "losses": 170,
+        "wr": 44.26,
+        "pf": 2.05,
+        "ev": 0.58,
+        "tot": 177.07,
+        "gross_tot": 203.47,
+        "closed_mdd": -34.12
+      },
+      "full_60bps": {
+        "n": 305,
+        "wins": 132,
+        "losses": 173,
+        "wr": 43.28,
+        "pf": 1.93,
+        "ev": 0.54,
+        "tot": 163.87,
+        "gross_tot": 203.47,
+        "closed_mdd": -35.01
+      },
+      "mtm_mdd": -38.34,
+      "mtm_calmar": 4.62,
+      "peak_lev": 1.2,
+      "b26_oos": {
+        "tot40": 99.65,
+        "mdd": -25.67,
+        "calmar": 3.88,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 3.53,
+        "ev": 1.18,
+        "tot": 174.78,
+        "gross_tot": 187.52,
+        "closed_mdd": -12.76
+      },
+      "short_40bps": {
+        "n": 157,
+        "wins": 63,
+        "losses": 94,
+        "wr": 40.13,
+        "pf": 1.02,
+        "ev": 0.01,
+        "tot": 2.29,
+        "gross_tot": 15.95,
+        "closed_mdd": -32.69
+      },
+      "pos_blocks_purged": 6,
+      "bootstrap_p": 0.0285,
+      "align_err": 5.684341886080802e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 77.43,
+          "mtm_mdd": -38.34,
+          "purged_n": 82,
+          "purged_pf": 2.26,
+          "purged_tot_40": 74.68
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 14.65,
+          "mtm_mdd": -23.88,
+          "purged_n": 46,
+          "purged_pf": 1.22,
+          "purged_tot_40": 6.9
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 65.92,
+          "mtm_mdd": -21.32,
+          "purged_n": 59,
+          "purged_pf": 2.81,
+          "purged_tot_40": 48.19
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -4.66,
+          "mtm_mdd": -23.59,
+          "purged_n": 59,
+          "purged_pf": 1.08,
+          "purged_tot_40": 2.93
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 8.3,
+          "mtm_mdd": -18.31,
+          "purged_n": 23,
+          "purged_pf": 1.8,
+          "purged_tot_40": 5.47
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 15.44,
+          "mtm_mdd": -11.32,
+          "purged_n": 18,
+          "purged_pf": 2.74,
+          "purged_tot_40": 10.84
+        }
+      }
+    },
+    "CS19_T1c_A1_Whip1D_Excess": {
+      "full_40bps": {
+        "n": 305,
+        "wins": 135,
+        "losses": 170,
+        "wr": 44.26,
+        "pf": 2.05,
+        "ev": 0.58,
+        "tot": 176.1,
+        "gross_tot": 202.34,
+        "closed_mdd": -33.84
+      },
+      "full_60bps": {
+        "n": 305,
+        "wins": 132,
+        "losses": 173,
+        "wr": 43.28,
+        "pf": 1.93,
+        "ev": 0.53,
+        "tot": 162.98,
+        "gross_tot": 202.34,
+        "closed_mdd": -34.72
+      },
+      "mtm_mdd": -38.06,
+      "mtm_calmar": 4.63,
+      "peak_lev": 1.13,
+      "b26_oos": {
+        "tot40": 98.84,
+        "mdd": -25.97,
+        "calmar": 3.81,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 3.55,
+        "ev": 1.17,
+        "tot": 173.3,
+        "gross_tot": 185.88,
+        "closed_mdd": -11.88
+      },
+      "short_40bps": {
+        "n": 157,
+        "wins": 63,
+        "losses": 94,
+        "wr": 40.13,
+        "pf": 1.03,
+        "ev": 0.02,
+        "tot": 2.8,
+        "gross_tot": 16.46,
+        "closed_mdd": -32.77
+      },
+      "pos_blocks_purged": 6,
+      "bootstrap_p": 0.0285,
+      "align_err": 2.842170943040401e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 77.26,
+          "mtm_mdd": -38.06,
+          "purged_n": 82,
+          "purged_pf": 2.26,
+          "purged_tot_40": 74.51
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 16.03,
+          "mtm_mdd": -23.1,
+          "purged_n": 46,
+          "purged_pf": 1.28,
+          "purged_tot_40": 8.28
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 65.18,
+          "mtm_mdd": -21.26,
+          "purged_n": 59,
+          "purged_pf": 2.8,
+          "purged_tot_40": 47.45
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -4.95,
+          "mtm_mdd": -23.68,
+          "purged_n": 59,
+          "purged_pf": 1.07,
+          "purged_tot_40": 2.65
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 7.06,
+          "mtm_mdd": -17.16,
+          "purged_n": 23,
+          "purged_pf": 1.63,
+          "purged_tot_40": 4.33
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 15.52,
+          "mtm_mdd": -11.36,
+          "purged_n": 18,
+          "purged_pf": 2.74,
+          "purged_tot_40": 10.9
+        }
+      }
+    },
+    "CS19_T1d_A1_Whip1D_MCGate": {
+      "full_40bps": {
+        "n": 305,
+        "wins": 135,
+        "losses": 170,
+        "wr": 44.26,
+        "pf": 2.14,
+        "ev": 0.61,
+        "tot": 184.74,
+        "gross_tot": 210.71,
+        "closed_mdd": -34.12
+      },
+      "full_60bps": {
+        "n": 305,
+        "wins": 132,
+        "losses": 173,
+        "wr": 43.28,
+        "pf": 2.02,
+        "ev": 0.56,
+        "tot": 171.75,
+        "gross_tot": 210.71,
+        "closed_mdd": -35.01
+      },
+      "mtm_mdd": -38.3,
+      "mtm_calmar": 4.82,
+      "peak_lev": 1.26,
+      "b26_oos": {
+        "tot40": 105.89,
+        "mdd": -24.86,
+        "calmar": 4.26,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 3.71,
+        "ev": 1.21,
+        "tot": 178.45,
+        "gross_tot": 191.05,
+        "closed_mdd": -10.51
+      },
+      "short_40bps": {
+        "n": 157,
+        "wins": 63,
+        "losses": 94,
+        "wr": 40.13,
+        "pf": 1.07,
+        "ev": 0.04,
+        "tot": 6.29,
+        "gross_tot": 19.66,
+        "closed_mdd": -30.77
+      },
+      "pos_blocks_purged": 6,
+      "bootstrap_p": 0.0235,
+      "align_err": 2.842170943040401e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 78.85,
+          "mtm_mdd": -38.3,
+          "purged_n": 82,
+          "purged_pf": 2.29,
+          "purged_tot_40": 76.11
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 16.64,
+          "mtm_mdd": -21.58,
+          "purged_n": 46,
+          "purged_pf": 1.31,
+          "purged_tot_40": 8.89
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 67.14,
+          "mtm_mdd": -21.26,
+          "purged_n": 59,
+          "purged_pf": 3.05,
+          "purged_tot_40": 49.41
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -2.61,
+          "mtm_mdd": -22.39,
+          "purged_n": 59,
+          "purged_pf": 1.14,
+          "purged_tot_40": 4.98
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 9.11,
+          "mtm_mdd": -18.56,
+          "purged_n": 23,
+          "purged_pf": 2.01,
+          "purged_tot_40": 6.28
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 15.61,
+          "mtm_mdd": -11.36,
+          "purged_n": 18,
+          "purged_pf": 2.78,
+          "purged_tot_40": 10.99
+        }
+      }
+    },
+    "CS19_T1e_A2_Whip1D_TrndGate": {
+      "full_40bps": {
+        "n": 297,
+        "wins": 132,
+        "losses": 165,
+        "wr": 44.44,
+        "pf": 2.05,
+        "ev": 0.6,
+        "tot": 179.42,
+        "gross_tot": 205.94,
+        "closed_mdd": -33.78
+      },
+      "full_60bps": {
+        "n": 297,
+        "wins": 129,
+        "losses": 168,
+        "wr": 43.43,
+        "pf": 1.93,
+        "ev": 0.56,
+        "tot": 166.16,
+        "gross_tot": 205.94,
+        "closed_mdd": -34.67
+      },
+      "mtm_mdd": -38.06,
+      "mtm_calmar": 4.71,
+      "peak_lev": 1.25,
+      "b26_oos": {
+        "tot40": 99.25,
+        "mdd": -26.72,
+        "calmar": 3.71,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 144,
+        "wins": 71,
+        "losses": 73,
+        "wr": 49.31,
+        "pf": 3.62,
+        "ev": 1.24,
+        "tot": 178.75,
+        "gross_tot": 191.53,
+        "closed_mdd": -13.07
+      },
+      "short_40bps": {
+        "n": 153,
+        "wins": 61,
+        "losses": 92,
+        "wr": 39.87,
+        "pf": 1.01,
+        "ev": 0.0,
+        "tot": 0.67,
+        "gross_tot": 14.41,
+        "closed_mdd": -35.91
+      },
+      "pos_blocks_purged": 6,
+      "bootstrap_p": 0.0265,
+      "align_err": 2.842170943040401e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 80.17,
+          "mtm_mdd": -38.06,
+          "purged_n": 80,
+          "purged_pf": 2.32,
+          "purged_tot_40": 77.43
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 13.78,
+          "mtm_mdd": -23.64,
+          "purged_n": 46,
+          "purged_pf": 1.19,
+          "purged_tot_40": 6.03
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 67.55,
+          "mtm_mdd": -21.26,
+          "purged_n": 57,
+          "purged_pf": 2.96,
+          "purged_tot_40": 49.74
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -6.67,
+          "mtm_mdd": -24.24,
+          "purged_n": 57,
+          "purged_pf": 1.03,
+          "purged_tot_40": 1.07
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 8.51,
+          "mtm_mdd": -18.49,
+          "purged_n": 23,
+          "purged_pf": 1.81,
+          "purged_tot_40": 5.68
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 16.09,
+          "mtm_mdd": -11.36,
+          "purged_n": 16,
+          "purged_pf": 3.05,
+          "purged_tot_40": 11.5
+        }
+      }
+    },
+    "CS19_T1f_Base_Whip1D_TrndGate": {
+      "full_40bps": {
+        "n": 305,
+        "wins": 135,
+        "losses": 170,
+        "wr": 44.26,
+        "pf": 2.02,
+        "ev": 0.57,
+        "tot": 174.75,
+        "gross_tot": 201.79,
+        "closed_mdd": -32.55
+      },
+      "full_60bps": {
+        "n": 305,
+        "wins": 132,
+        "losses": 173,
+        "wr": 43.28,
+        "pf": 1.9,
+        "ev": 0.53,
+        "tot": 161.23,
+        "gross_tot": 201.79,
+        "closed_mdd": -33.44
+      },
+      "mtm_mdd": -36.84,
+      "mtm_calmar": 4.74,
+      "peak_lev": 1.25,
+      "b26_oos": {
+        "tot40": 94.21,
+        "mdd": -24.65,
+        "calmar": 3.82,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 3.48,
+        "ev": 1.18,
+        "tot": 174.26,
+        "gross_tot": 187.33,
+        "closed_mdd": -13.07
+      },
+      "short_40bps": {
+        "n": 157,
+        "wins": 63,
+        "losses": 94,
+        "wr": 40.13,
+        "pf": 1.0,
+        "ev": 0.0,
+        "tot": 0.49,
+        "gross_tot": 14.46,
+        "closed_mdd": -33.88
+      },
+      "pos_blocks_purged": 6,
+      "bootstrap_p": 0.0295,
+      "align_err": 5.684341886080802e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 80.54,
+          "mtm_mdd": -36.84,
+          "purged_n": 82,
+          "purged_pf": 2.34,
+          "purged_tot_40": 77.8
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 12.6,
+          "mtm_mdd": -23.53,
+          "purged_n": 46,
+          "purged_pf": 1.15,
+          "purged_tot_40": 4.85
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 62.45,
+          "mtm_mdd": -21.7,
+          "purged_n": 59,
+          "purged_pf": 2.66,
+          "purged_tot_40": 45.65
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -4.16,
+          "mtm_mdd": -23.47,
+          "purged_n": 59,
+          "purged_pf": 1.08,
+          "purged_tot_40": 3.17
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 8.51,
+          "mtm_mdd": -18.49,
+          "purged_n": 23,
+          "purged_pf": 1.81,
+          "purged_tot_40": 5.68
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 14.82,
+          "mtm_mdd": -11.38,
+          "purged_n": 18,
+          "purged_pf": 2.51,
+          "purged_tot_40": 10.24
+        }
+      }
+    },
+    "CS19_H1_Hybrid_R3SwingHaz_A1": {
+      "full_40bps": {
+        "n": 307,
+        "wins": 134,
+        "losses": 173,
+        "wr": 43.65,
+        "pf": 2.31,
+        "ev": 0.63,
+        "tot": 194.39,
+        "gross_tot": 214.73,
+        "closed_mdd": -32.94
+      },
+      "full_60bps": {
+        "n": 307,
+        "wins": 132,
+        "losses": 175,
+        "wr": 43.0,
+        "pf": 2.2,
+        "ev": 0.6,
+        "tot": 184.22,
+        "gross_tot": 214.73,
+        "closed_mdd": -33.67
+      },
+      "mtm_mdd": -39.08,
+      "mtm_calmar": 4.97,
+      "peak_lev": 1.13,
+      "b26_oos": {
+        "tot40": 98.98,
+        "mdd": -32.9,
+        "calmar": 3.01,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 4.38,
+        "ev": 1.33,
+        "tot": 197.46,
+        "gross_tot": 207.28,
+        "closed_mdd": -10.9
+      },
+      "short_40bps": {
+        "n": 159,
+        "wins": 62,
+        "losses": 97,
+        "wr": 38.99,
+        "pf": 0.97,
+        "ev": -0.02,
+        "tot": -3.07,
+        "gross_tot": 7.45,
+        "closed_mdd": -36.11
+      },
+      "pos_blocks_purged": 6,
+      "bootstrap_p": 0.0285,
+      "align_err": 8.526512829121202e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 95.42,
+          "mtm_mdd": -39.08,
+          "purged_n": 82,
+          "purged_pf": 2.69,
+          "purged_tot_40": 93.16
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 13.33,
+          "mtm_mdd": -22.44,
+          "purged_n": 46,
+          "purged_pf": 1.25,
+          "purged_tot_40": 6.61
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 71.64,
+          "mtm_mdd": -24.29,
+          "purged_n": 61,
+          "purged_pf": 3.33,
+          "purged_tot_40": 51.13
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -8.28,
+          "mtm_mdd": -28.52,
+          "purged_n": 59,
+          "purged_pf": 1.0,
+          "purged_tot_40": 0.16
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 6.52,
+          "mtm_mdd": -18.44,
+          "purged_n": 23,
+          "purged_pf": 1.76,
+          "purged_tot_40": 4.29
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 15.77,
+          "mtm_mdd": -11.08,
+          "purged_n": 18,
+          "purged_pf": 3.31,
+          "purged_tot_40": 11.46
+        }
+      }
+    },
+    "CS19_H2_Hybrid_R3SwingHaz_A1_TrndWhip": {
+      "full_40bps": {
+        "n": 307,
+        "wins": 134,
+        "losses": 173,
+        "wr": 43.65,
+        "pf": 2.14,
+        "ev": 0.54,
+        "tot": 167.0,
+        "gross_tot": 186.96,
+        "closed_mdd": -32.94
+      },
+      "full_60bps": {
+        "n": 307,
+        "wins": 132,
+        "losses": 175,
+        "wr": 43.0,
+        "pf": 2.03,
+        "ev": 0.51,
+        "tot": 157.02,
+        "gross_tot": 186.96,
+        "closed_mdd": -33.67
+      },
+      "mtm_mdd": -37.57,
+      "mtm_calmar": 4.45,
+      "peak_lev": 1.09,
+      "b26_oos": {
+        "tot40": 92.25,
+        "mdd": -29.84,
+        "calmar": 3.09,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 3.97,
+        "ev": 1.15,
+        "tot": 170.26,
+        "gross_tot": 179.76,
+        "closed_mdd": -10.6
+      },
+      "short_40bps": {
+        "n": 159,
+        "wins": 62,
+        "losses": 97,
+        "wr": 38.99,
+        "pf": 0.96,
+        "ev": -0.02,
+        "tot": -3.26,
+        "gross_tot": 7.19,
+        "closed_mdd": -35.81
+      },
+      "pos_blocks_purged": 6,
+      "bootstrap_p": 0.0335,
+      "align_err": 2.842170943040401e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 74.75,
+          "mtm_mdd": -37.57,
+          "purged_n": 82,
+          "purged_pf": 2.31,
+          "purged_tot_40": 72.49
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 13.25,
+          "mtm_mdd": -21.91,
+          "purged_n": 46,
+          "purged_pf": 1.25,
+          "purged_tot_40": 6.53
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 64.18,
+          "mtm_mdd": -21.26,
+          "purged_n": 61,
+          "purged_pf": 3.2,
+          "purged_tot_40": 46.66
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -7.15,
+          "mtm_mdd": -27.01,
+          "purged_n": 59,
+          "purged_pf": 1.02,
+          "purged_tot_40": 0.51
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 6.3,
+          "mtm_mdd": -17.6,
+          "purged_n": 23,
+          "purged_pf": 1.73,
+          "purged_tot_40": 4.08
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 15.68,
+          "mtm_mdd": -11.04,
+          "purged_n": 18,
+          "purged_pf": 3.3,
+          "purged_tot_40": 11.39
+        }
+      }
+    },
+    "CS19_H3_Hybrid_R3SwingHaz_HardVeto_TrndWhip": {
+      "full_40bps": {
+        "n": 299,
+        "wins": 131,
+        "losses": 168,
+        "wr": 43.81,
+        "pf": 2.14,
+        "ev": 0.56,
+        "tot": 168.74,
+        "gross_tot": 188.9,
+        "closed_mdd": -32.53
+      },
+      "full_60bps": {
+        "n": 299,
+        "wins": 129,
+        "losses": 170,
+        "wr": 43.14,
+        "pf": 2.03,
+        "ev": 0.53,
+        "tot": 158.66,
+        "gross_tot": 188.9,
+        "closed_mdd": -33.25
+      },
+      "mtm_mdd": -37.15,
+      "mtm_calmar": 4.54,
+      "peak_lev": 1.09,
+      "b26_oos": {
+        "tot40": 91.48,
+        "mdd": -30.47,
+        "calmar": 3.0,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 144,
+        "wins": 71,
+        "losses": 73,
+        "wr": 49.31,
+        "pf": 4.01,
+        "ev": 1.2,
+        "tot": 172.9,
+        "gross_tot": 182.5,
+        "closed_mdd": -10.72
+      },
+      "short_40bps": {
+        "n": 155,
+        "wins": 60,
+        "losses": 95,
+        "wr": 38.71,
+        "pf": 0.95,
+        "ev": -0.03,
+        "tot": -4.16,
+        "gross_tot": 6.4,
+        "closed_mdd": -37.64
+      },
+      "pos_blocks_purged": 5,
+      "bootstrap_p": 0.033,
+      "align_err": 8.526512829121202e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 77.26,
+          "mtm_mdd": -37.15,
+          "purged_n": 80,
+          "purged_pf": 2.36,
+          "purged_tot_40": 75.0
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 12.53,
+          "mtm_mdd": -21.73,
+          "purged_n": 46,
+          "purged_pf": 1.22,
+          "purged_tot_40": 5.81
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 64.68,
+          "mtm_mdd": -21.26,
+          "purged_n": 59,
+          "purged_pf": 3.25,
+          "purged_tot_40": 47.1
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -8.03,
+          "mtm_mdd": -27.63,
+          "purged_n": 57,
+          "purged_pf": 0.99,
+          "purged_tot_40": -0.28
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 6.47,
+          "mtm_mdd": -17.71,
+          "purged_n": 23,
+          "purged_pf": 1.75,
+          "purged_tot_40": 4.25
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 15.82,
+          "mtm_mdd": -11.06,
+          "purged_n": 16,
+          "purged_pf": 3.4,
+          "purged_tot_40": 11.54
+        }
+      }
+    },
+    "CS19_P1_Pure_SwingRep_CapCoil": {
+      "full_40bps": {
+        "n": 307,
+        "wins": 134,
+        "losses": 173,
+        "wr": 43.65,
+        "pf": 2.37,
+        "ev": 0.65,
+        "tot": 199.88,
+        "gross_tot": 219.97,
+        "closed_mdd": -33.97
+      },
+      "full_60bps": {
+        "n": 307,
+        "wins": 132,
+        "losses": 175,
+        "wr": 43.0,
+        "pf": 2.25,
+        "ev": 0.62,
+        "tot": 189.83,
+        "gross_tot": 219.97,
+        "closed_mdd": -34.74
+      },
+      "mtm_mdd": -49.71,
+      "mtm_calmar": 4.02,
+      "peak_lev": 1.11,
+      "b26_oos": {
+        "tot40": 80.72,
+        "mdd": -25.42,
+        "calmar": 3.18,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 4.5,
+        "ev": 1.37,
+        "tot": 202.17,
+        "gross_tot": 211.72,
+        "closed_mdd": -13.0
+      },
+      "short_40bps": {
+        "n": 159,
+        "wins": 62,
+        "losses": 97,
+        "wr": 38.99,
+        "pf": 0.97,
+        "ev": -0.01,
+        "tot": -2.29,
+        "gross_tot": 8.25,
+        "closed_mdd": -33.29
+      },
+      "pos_blocks_purged": 5,
+      "bootstrap_p": 0.032,
+      "align_err": 0.0,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 119.16,
+          "mtm_mdd": -49.71,
+          "purged_n": 82,
+          "purged_pf": 3.07,
+          "purged_tot_40": 116.83
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 9.8,
+          "mtm_mdd": -25.28,
+          "purged_n": 46,
+          "purged_pf": 1.1,
+          "purged_tot_40": 2.8
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 60.83,
+          "mtm_mdd": -22.03,
+          "purged_n": 61,
+          "purged_pf": 3.09,
+          "purged_tot_40": 44.33
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -10.07,
+          "mtm_mdd": -22.23,
+          "purged_n": 59,
+          "purged_pf": 0.89,
+          "purged_tot_40": -3.02
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 6.37,
+          "mtm_mdd": -15.03,
+          "purged_n": 23,
+          "purged_pf": 2.06,
+          "purged_tot_40": 4.5
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 13.78,
+          "mtm_mdd": -9.99,
+          "purged_n": 18,
+          "purged_pf": 3.18,
+          "purged_tot_40": 10.14
+        }
+      }
+    },
+    "CS19_P2_Pure_SwingRep_CapCoil_TrndWhip": {
+      "full_40bps": {
+        "n": 307,
+        "wins": 134,
+        "losses": 173,
+        "wr": 43.65,
+        "pf": 2.16,
+        "ev": 0.54,
+        "tot": 167.08,
+        "gross_tot": 186.79,
+        "closed_mdd": -33.97
+      },
+      "full_60bps": {
+        "n": 307,
+        "wins": 132,
+        "losses": 175,
+        "wr": 43.0,
+        "pf": 2.05,
+        "ev": 0.51,
+        "tot": 157.22,
+        "gross_tot": 186.79,
+        "closed_mdd": -34.74
+      },
+      "mtm_mdd": -40.11,
+      "mtm_calmar": 4.17,
+      "peak_lev": 1.11,
+      "b26_oos": {
+        "tot40": 75.63,
+        "mdd": -24.64,
+        "calmar": 3.07,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 3.99,
+        "ev": 1.15,
+        "tot": 169.46,
+        "gross_tot": 178.71,
+        "closed_mdd": -12.62
+      },
+      "short_40bps": {
+        "n": 159,
+        "wins": 62,
+        "losses": 97,
+        "wr": 38.99,
+        "pf": 0.97,
+        "ev": -0.02,
+        "tot": -2.39,
+        "gross_tot": 8.09,
+        "closed_mdd": -33.0
+      },
+      "pos_blocks_purged": 5,
+      "bootstrap_p": 0.0365,
+      "align_err": 5.684341886080802e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 91.45,
+          "mtm_mdd": -40.11,
+          "purged_n": 82,
+          "purged_pf": 2.58,
+          "purged_tot_40": 89.12
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 9.89,
+          "mtm_mdd": -24.64,
+          "purged_n": 46,
+          "purged_pf": 1.1,
+          "purged_tot_40": 2.89
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 55.06,
+          "mtm_mdd": -19.16,
+          "purged_n": 61,
+          "purged_pf": 2.99,
+          "purged_tot_40": 40.94
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -9.2,
+          "mtm_mdd": -21.1,
+          "purged_n": 59,
+          "purged_pf": 0.9,
+          "purged_tot_40": -2.78
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 6.17,
+          "mtm_mdd": -14.24,
+          "purged_n": 23,
+          "purged_pf": 2.01,
+          "purged_tot_40": 4.3
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 13.71,
+          "mtm_mdd": -9.96,
+          "purged_n": 18,
+          "purged_pf": 3.17,
+          "purged_tot_40": 10.1
+        }
+      }
+    },
+    "CS19_P3_Pure_RoleMatch_CapCoil": {
+      "full_40bps": {
+        "n": 307,
+        "wins": 134,
+        "losses": 173,
+        "wr": 43.65,
+        "pf": 2.17,
+        "ev": 0.56,
+        "tot": 171.19,
+        "gross_tot": 191.16,
+        "closed_mdd": -33.66
+      },
+      "full_60bps": {
+        "n": 307,
+        "wins": 132,
+        "losses": 175,
+        "wr": 43.0,
+        "pf": 2.06,
+        "ev": 0.53,
+        "tot": 161.21,
+        "gross_tot": 191.16,
+        "closed_mdd": -34.42
+      },
+      "mtm_mdd": -38.72,
+      "mtm_calmar": 4.42,
+      "peak_lev": 1.04,
+      "b26_oos": {
+        "tot40": 85.89,
+        "mdd": -26.39,
+        "calmar": 3.25,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 148,
+        "wins": 72,
+        "losses": 76,
+        "wr": 48.65,
+        "pf": 4.14,
+        "ev": 1.18,
+        "tot": 174.38,
+        "gross_tot": 183.65,
+        "closed_mdd": -9.93
+      },
+      "short_40bps": {
+        "n": 159,
+        "wins": 62,
+        "losses": 97,
+        "wr": 38.99,
+        "pf": 0.96,
+        "ev": -0.02,
+        "tot": -3.19,
+        "gross_tot": 7.52,
+        "closed_mdd": -35.79
+      },
+      "pos_blocks_purged": 5,
+      "bootstrap_p": 0.033,
+      "align_err": 8.526512829121202e-14,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 85.3,
+          "mtm_mdd": -38.72,
+          "purged_n": 82,
+          "purged_pf": 2.47,
+          "purged_tot_40": 82.97
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 13.23,
+          "mtm_mdd": -21.97,
+          "purged_n": 46,
+          "purged_pf": 1.24,
+          "purged_tot_40": 6.21
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 61.13,
+          "mtm_mdd": -20.9,
+          "purged_n": 61,
+          "purged_pf": 3.06,
+          "purged_tot_40": 44.87
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -7.45,
+          "mtm_mdd": -23.33,
+          "purged_n": 59,
+          "purged_pf": 0.99,
+          "purged_tot_40": -0.41
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 4.77,
+          "mtm_mdd": -14.04,
+          "purged_n": 23,
+          "purged_pf": 1.67,
+          "purged_tot_40": 3.02
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 14.21,
+          "mtm_mdd": -10.29,
+          "purged_n": 18,
+          "purged_pf": 2.99,
+          "purged_tot_40": 10.25
+        }
+      }
+    },
+    "CS19_P4_Pure_RoleMatch_HardVeto_Coil": {
+      "full_40bps": {
+        "n": 299,
+        "wins": 131,
+        "losses": 168,
+        "wr": 43.81,
+        "pf": 2.17,
+        "ev": 0.58,
+        "tot": 173.08,
+        "gross_tot": 193.26,
+        "closed_mdd": -33.25
+      },
+      "full_60bps": {
+        "n": 299,
+        "wins": 129,
+        "losses": 170,
+        "wr": 43.14,
+        "pf": 2.06,
+        "ev": 0.55,
+        "tot": 162.99,
+        "gross_tot": 193.26,
+        "closed_mdd": -34.01
+      },
+      "mtm_mdd": -38.31,
+      "mtm_calmar": 4.52,
+      "peak_lev": 1.04,
+      "b26_oos": {
+        "tot40": 85.1,
+        "mdd": -27.02,
+        "calmar": 3.15,
+        "pos_blocks": 4
+      },
+      "long_40bps": {
+        "n": 144,
+        "wins": 71,
+        "losses": 73,
+        "wr": 49.31,
+        "pf": 4.18,
+        "ev": 1.23,
+        "tot": 177.2,
+        "gross_tot": 186.57,
+        "closed_mdd": -10.05
+      },
+      "short_40bps": {
+        "n": 155,
+        "wins": 60,
+        "losses": 95,
+        "wr": 38.71,
+        "pf": 0.96,
+        "ev": -0.03,
+        "tot": -4.11,
+        "gross_tot": 6.7,
+        "closed_mdd": -37.63
+      },
+      "pos_blocks_purged": 5,
+      "bootstrap_p": 0.0315,
+      "align_err": 1.1368683772161603e-13,
+      "blocks": {
+        "B1_HighVol_Bull": {
+          "mtm_tot_40": 87.98,
+          "mtm_mdd": -38.31,
+          "purged_n": 80,
+          "purged_pf": 2.52,
+          "purged_tot_40": 85.65
+        },
+        "B2_HighVol_Bear": {
+          "mtm_tot_40": 12.5,
+          "mtm_mdd": -21.78,
+          "purged_n": 46,
+          "purged_pf": 1.2,
+          "purged_tot_40": 5.48
+        },
+        "B3_Recovery_ETF": {
+          "mtm_tot_40": 61.63,
+          "mtm_mdd": -20.9,
+          "purged_n": 59,
+          "purged_pf": 3.1,
+          "purged_tot_40": 45.31
+        },
+        "B4_PostHalving_ChopBull": {
+          "mtm_tot_40": -8.32,
+          "mtm_mdd": -23.95,
+          "purged_n": 57,
+          "purged_pf": 0.96,
+          "purged_tot_40": -1.21
+        },
+        "B5_LowVol_Bull": {
+          "mtm_tot_40": 4.94,
+          "mtm_mdd": -14.16,
+          "purged_n": 23,
+          "purged_pf": 1.7,
+          "purged_tot_40": 3.19
+        },
+        "B6_Sharp_Bear": {
+          "mtm_tot_40": 14.35,
+          "mtm_mdd": -10.31,
+          "purged_n": 16,
+          "purged_pf": 3.08,
+          "purged_tot_40": 10.39
+        }
+      }
+    }
+  },
+  "runtime_sec": 163.4
+}
