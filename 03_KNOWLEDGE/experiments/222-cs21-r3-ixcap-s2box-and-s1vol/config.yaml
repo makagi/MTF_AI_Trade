@@ -1,0 +1,40 @@
+issue: 222
+experiment_id: CS-21
+title: "4H-Surgical IxCap + S2_MacroBox Synergy, 1D S1 Vol/Exit Controls & Remaining F3/Odd Operators"
+concept_doc: 01_CONCEPTS/scale-relative-universal-model.md (CONC-SCL-001 v0.1.0)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: "2020-01-01..2026-03-31"
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+hypotheses:
+  h1_4h_surgical_ixcap:
+    - ix_cap_r3_only: "Apply F5 IxCap (veto >=0.25 or soft 0.50) exclusively to 4H R3 while preserving 1D C1/S1"
+    - plateau_4x4: "eta_ix_r3 in [0.0, 0.35, 0.65, 1.00(veto)] x beta_whip_s2 in [0.0, 0.15, 0.20, 0.25]"
+  h2_s1_vol_and_exit:
+    - s1_vol_sizing: "Compare flat 1.0x S1 vs 1D w_har_1d vs scale-relative exp(-0.5 * z_i2_rv_k78)"
+    - r3_dyn_exit: "Tighten 4H R3 Chandelier k (6.0 -> 4.0) causally on z_i2_rv_k45 > 1.0 or z_i5_eff_k45 < -0.75"
+  h3_remaining_scale_relative_ops:
+    - operators:
+        - "d * sub_self_slope_shear_signed (F3 odd, k45/k78)"
+        - "d * self_stoch (F4 odd, k45/k78)"
+        - "triad_curv_diff (F3 even, k45/k78)"
+        - "z_s3_exh (S3_Exhaust membership, k45/k78)"
+        - "self_leg_log_age (F1 even, k45/k78)"
+knowledge_ids:
+  - K-162
+  - K-163
+  - K-164
