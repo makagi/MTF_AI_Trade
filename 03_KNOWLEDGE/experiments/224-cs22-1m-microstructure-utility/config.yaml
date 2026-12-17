@@ -1,0 +1,40 @@
+issue: 224
+experiment_id: CS-22
+title: "1-Minute Microstructure Utility Audit — Pre-Entry Spike/Fade Controls, Intra-Trade Cascade Exit & CS-21 Synergy"
+concept_doc: 01_CONCEPTS/scale-relative-universal-model.md (CONC-SCL-001 v0.1.0)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: "2020-01-01..2026-03-31"
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+hypotheses:
+  h0_cs21_synergy:
+    - cs22_base_combo: "CS20_B1_S2BoxGate + S1HarRV (K-163) + R3DynExit_I2I5 (K-163) + TriadCurvDamper (K-164)"
+    - cs22_base_pure0: "Zero-32f CS20_B2_PureZero32f_S2Box + S1 I2LogRV + TriadCurvDamper"
+  h1_1m_pre_entry:
+    - features: ["m1_chase_30", "m1_fade_30", "m1_burst_vol", "m1_wick_rej", "m1_eff_60"]
+    - tests: ["E1 M1BurstDamper", "E2 M1ChaseDamper", "E3 M1WickDamper", "E4 M1ChopDamper", "E5 M1Composite", "E6 1DDelay60m"]
+  h2_1m_intra_trade_exit:
+    - cascade_trigger: "bar-close lagged: r1m >= 2.5*r1m_ma60 and d*ret15 <= -c_thr*entry_atr (1D c=1.2, 4H c=1.5)"
+    - blowoff_trigger: "bar-close lagged: MFE >= 2.5*entry_atr and r1m >= 3.0*r1m_ma60 and adverse_wick >= 0.60"
+    - tests: ["X1 R3M1Cascade", "X2 1DM1Cascade", "X3 AllM1Cascade", "X4 M1BlowoffRatchet"]
+  h3_plateau_and_acceptance:
+    - grid: "m1_burst_damp in [0.0, 0.20, 0.35, 0.50] x m1_cascade_k_scale in [1.00, 0.75, 0.60, 0.50]"
+    - acceptance_rule: "Require >= 9/16 beating CS22_Base_Combo on both Full Calmar & B26Cal for Supported"
+knowledge_ids:
+  - K-165
+  - K-166
+  - K-167
