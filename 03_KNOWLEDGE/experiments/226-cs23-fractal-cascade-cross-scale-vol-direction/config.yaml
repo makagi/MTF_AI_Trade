@@ -1,0 +1,50 @@
+issue: 226
+experiment_id: CS-23
+title: "Fractal Cascade Cross-Scale Vol x Direction, Pyramid Hierarchical Convolution & Upgraded I2 / I1_cond* Audit"
+concept_doc: 01_CONCEPTS/scale-relative-universal-model.md (CONC-SCL-001 v0.1.0)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: "2020-01-01..2026-03-31"
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+scale_ladder:
+  cascade_ladder: [5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181]
+  focal_ks: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+  cond_target_ks: [2, 3, 4, 5, 6]
+  pyramid_kernel: [0.30, 0.40, 0.30]
+hypotheses:
+  h1_fractal_offset_and_pyramid:
+    - relative_offsets: [-2, -1, 0, 1, 2, 3, 4, 5, 6]
+    - tests: ["Adjacent k+1 vs Skipped k+2..k+5 vs Triad k+2..k+4 vs 5-Layer Recursive Pyramid L0..L4 & Laplacian Bands"]
+    - oracle_ceiling_diagnostic: "Causal vs Oracle Y_I2_log_rv(k+Delta) split of slp_k -> Y_I1_ret(k)"
+  h2_upgraded_i2_cascade_pyramid:
+    - family: F6_Cascade_Pyramid
+    - variants: ["M0_Base_53f", "M1_Cascade_Pyr", "M2_Cascade_Pyr_1m"]
+    - modes: ["pooled", "loso"]
+  h3_universal_i1_cond:
+    - target: Y_I1_ret
+    - parity: strict_odd_dual_symmetric
+    - modes: ["pooled", "loso", "per_scale"]
+  h4_portfolio_and_plateau:
+    - benchmark: "CS22_E4_Combo_M1ChopDamper (Cal 6.21 / B26Cal 4.72)"
+    - pure0_benchmark: "CS22_Base_Pure0"
+    - plateau_grid: "eta_boost in [0.0, 0.10, 0.20, 0.30] x eta_damp in [0.0, 0.15, 0.25, 0.35]"
+    - acceptance_rule: "Require >= 9/16 cells beating CS22_E4_Combo_M1ChopDamper on both Full Calmar & B26Cal for Supported"
+knowledge_ids:
+  - K-168
+  - K-169
+  - K-170
+  - K-171
