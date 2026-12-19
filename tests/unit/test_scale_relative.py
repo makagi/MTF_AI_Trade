@@ -705,4 +705,60 @@ def test_afs_and_causal_price_divergence_invariants() -> None:
             assert int(np.sum(dv["swing_state"] == -1.0)) > 100
 
 
+def test_classify_scale_k_situation_causal_calibration_invariants(synth_bundle) -> None:
+    """Verify calibrate_causal=True preserves 0.0 shock causality, <1e-10 dual symmetry, and de-collapses S2 dominance."""
+    df, ladder, stencils, _ = synth_bundle
+    t_shock = 2000
+    df_shk = df.copy()
+    df_shk.iloc[t_shock:, df_shk.columns.get_indexer(["open", "high", "low", "close"])] *= 1.45
+    lad_shk = compute_scale_ladder_state(df_shk, sigma_mode="covariant")
+    st_shk = {k: build_scale_relative_stencil(lad_shk, k) for k in DEFAULT_FOCAL_INDICES}
+
+    df_inv = invert_ohlc_log_dual(df)
+    lad_inv = compute_scale_ladder_state(df_inv, sigma_mode="covariant")
+    st_inv = {k: build_scale_relative_stencil(lad_inv, k) for k in DEFAULT_FOCAL_INDICES}
+
+    for k in (4, 5, 6):
+        S_k = DEFAULT_SCALE_LADDER[k]
+        sig = ladder["scales"][S_k]["sigma"]
+        sig_s = lad_shk["scales"][S_k]["sigma"]
+        sig_i = lad_inv["scales"][S_k]["sigma"]
+
+        raw_def = classify_scale_k_situation(stencils[k], None, sig)
+        raw_exp = classify_scale_k_situation(stencils[k], None, sig, calibrate_causal=False)
+        for nm in ("S1_Trend", "S2_MacroBox", "S3_Exhaust", "S4_Turbulence", "S5_CounterTide"):
+            fin = np.isfinite(raw_def[nm])
+            assert np.array_equal(fin, np.isfinite(raw_exp[nm]))
+            assert float(np.max(np.abs(raw_def[nm][fin] - raw_exp[nm][fin]))) == 0.0
+
+        cal = classify_scale_k_situation(stencils[k], None, sig, calibrate_causal=True, min_calib_samples=120)
+        cal_s = classify_scale_k_situation(st_shk[k], None, sig_s, calibrate_causal=True, min_calib_samples=120)
+        cal_i = classify_scale_k_situation(st_inv[k], None, sig_i, calibrate_causal=True, min_calib_samples=120)
+
+        for nm in ("S1_Trend", "S2_MacroBox", "S3_Exhaust", "S4_Turbulence", "S5_CounterTide"):
+            a, b = cal[nm][:t_shock], cal_s[nm][:t_shock]
+            assert np.array_equal(np.isfinite(a), np.isfinite(b))
+            fin_s = np.isfinite(a)
+            assert float(np.max(np.abs(a[fin_s] - b[fin_s]))) == 0.0
+            c, d = cal[nm], cal_i[nm]
+            assert np.array_equal(np.isfinite(c), np.isfinite(d))
+            fin_i = np.isfinite(c)
+            assert float(np.max(np.abs(c[fin_i] - d[fin_i]))) < 1e-10
+
+        fin_p = np.isfinite(cal["state_probs"][:, 0])
+        assert float(np.max(np.abs(cal["state_probs"][fin_p] - cal_i["state_probs"][fin_p]))) < 1e-10
+
+        dom_raw = raw_def["dominant_state"]
+        dom_cal = cal["dominant_state"]
+        valid_cal = dom_cal >= 0
+        assert int(np.sum(valid_cal)) > 200
+        # Causal calibration yields multiple active states and mitigates S2 dominance
+        active_states = set(int(x) for x in np.unique(dom_cal[valid_cal]))
+        assert len(active_states) >= 4
+        s2_share_raw = float(np.mean(dom_raw[dom_raw >= 0] == 1))
+        s2_share_cal = float(np.mean(dom_cal[valid_cal] == 1))
+        assert s2_share_cal < s2_share_raw
+
+
+
 

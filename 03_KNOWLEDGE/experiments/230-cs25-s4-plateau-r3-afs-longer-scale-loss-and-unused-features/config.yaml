@@ -1,0 +1,39 @@
+experiment_id: CS-25
+issue: 230
+title: "Decoupled S4 Plateau, 4H-R3 AFS/Shear/S1-S5 Calibration, Longer-Scale (k+1..k+4) Loss Audit & Unused Feature Scan"
+concept_ref: "CONC-SCL-001 v0.2.0"
+eval_spec: "SPEC-EVAL-001 v1.0.0"
+dataset:
+  symbol: BTCUSD
+  dev_start: "2020-01-01T00:00:00Z"
+  dev_end: "2026-03-31T23:59:59Z"
+  holdout_start_sealed: "2026-04-01T00:00:00Z"
+  fees_bps: [40, 60]
+hypotheses:
+  H1_decoupled_s4_plateau:
+    s4_ks: [5, 6]
+    parent_offset: 4
+    s4a_tau_slp: [0.25, 0.35, 0.45, 0.55]
+    s4a_tau_z: [0.25, 0.50, 0.75, 1.00]
+    s4b_tau_pos: [0.65, 0.75, 0.85, 0.95]
+    s4b_tau_z: [0.25, 0.50, 0.75, 1.00]
+    blend_weight_s4: 0.15
+  H2_r3_afs_shear_and_calibration:
+    r3_afs_scales: [4, 5]
+    r3_afs_soft_damp: 0.55
+    pyr_shear_rescue_thresh: 0.15
+    calib_min_samples: 720
+  H3_longer_scale_loss_counterfactual:
+    r3_base_k: 5
+    d1_base_k: 7
+    deltas: [0, 1, 2, 3, 4]
+  H4_unused_feature_forensic_scan:
+    discovery_blocks: ["B2", "B3", "B4"]
+    confirmation_blocks: ["B5", "B6"]
+    fdr_method: "benjamini_hochberg"
+    top1_damp_floor: 0.65
+invariants:
+  causality_shock_cutoff: "2024-06-01T00:00:00Z"
+  causality_shock_mult: 1.45
+  dual_log_max_err: 1.0e-10
+  mtm_align_max_err: 1.0e-4
