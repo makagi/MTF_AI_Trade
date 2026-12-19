@@ -1,0 +1,37 @@
+experiment_id: CS-26
+issue: 232
+title: "Failure-Cause Taxonomy, Longer-Scale (k+1..k+4) x Unused-Feature Conditional State Separation & Surgical Cause-Specific Controls"
+concept_ref: "CONC-SCL-001 v0.2.0"
+eval_spec: "SPEC-EVAL-001 v1.0.0"
+dataset:
+  symbol: BTCUSD
+  dev_start: "2020-01-01T00:00:00Z"
+  dev_end: "2026-03-31T23:59:59Z"
+  holdout_start_sealed: "2026-04-01T00:00:00Z"
+  fees_bps: [40, 60]
+hypotheses:
+  H1_failure_taxonomy_scale_visibility:
+    r3_base_k: 5
+    d1_base_k: 7
+    deltas: [0, 1, 2, 3, 4]
+    r3_duration_cuts_h: [24, 72]
+    d1_duration_cuts_h: [72, 240]
+    mfe_never_worked_atr: 0.75
+    blind_spot_abs_delta_auc: 0.05
+  H2_conditional_state_separation:
+    discovery_blocks: ["B2", "B3", "B4"]
+    confirmation_blocks: ["B5", "B6"]
+    top_k_per_archetype: 5
+    nonlinear_mi_bins: 4
+  H3_causal_lap12_and_surgical_controls:
+    lap12_z_min_samples: 720
+    h3a_z_thresh: [-0.50, -0.25, 0.00, 0.25]
+    h3a_damp_mult: [0.55, 0.65, 0.75, 0.85]
+    h3c_lap12_damp: [0.60, 0.70, 0.80, 1.00]
+    h3c_macro_overext_damp: [0.65, 0.75, 0.85, 1.00]
+    pass_beats_both_min: 9
+invariants:
+  causality_shock_cutoff: "2024-06-01T00:00:00Z"
+  causality_shock_mult: 1.45
+  dual_log_max_err: 1.0e-10
+  mtm_align_max_err: 1.0e-4
