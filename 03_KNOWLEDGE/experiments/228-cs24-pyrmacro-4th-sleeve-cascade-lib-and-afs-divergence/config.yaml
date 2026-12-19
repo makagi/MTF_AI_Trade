@@ -1,0 +1,47 @@
+issue: 228
+experiment_id: CS-24
+title: "Scale-Relative Cascade/Pyramid/AFS Library Upgrade, PyrMacroAlign, Orthogonal Delta=+4 4th Sleeve & MTF AFS-Price Divergence Anatomy"
+concept_doc: 01_CONCEPTS/scale-relative-universal-model.md (CONC-SCL-001 v0.2.0)
+spec_version: SPEC-EVAL-001 v1.0.0
+workflow_doc: GOV-WFL-001
+dataset:
+  symbol: BTCUSD
+  execution_grid: 1m_mtm_mark_to_market
+  signal_grids: [1m, 1h, 4h, 1d]
+  dev_universe: "2020-01-01..2026-03-31"
+  holdout_sealed_after: "2026-04-01"
+  blocks:
+    - B1_HighVol_Bull
+    - B2_HighVol_Bear
+    - B3_Recovery_ETF
+    - B4_PostHalving_ChopBull
+    - B5_LowVol_Bull
+    - B6_Sharp_Bear
+friction_cost:
+  standard_rt: 0.0040
+  stress_rt: 0.0060
+scale_ladder:
+  extended_cascade_ladder: [5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181]
+  extended_focal_ks: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+  s4_focal_ks: [5, 6]
+  afs_focal_ks: [2, 3, 4, 5, 6, 7, 8]
+hypotheses:
+  plan_b_library_upgrade:
+    - module: src/scale_relative.py
+    - additions: ["EXTENDED_CASCADE_LADDER", "EXTENDED_FOCAL_INDICES", "afs/afs_slope/afs_curv", "build_scale_relative_stencil(include_f6=True)", "compute_scale_ladder_pyramid", "compute_causal_afs_price_divergence"]
+  h1_pyrmacro_align:
+    - variants: ["M1_PyrDampOnly", "M2_PyrAsym", "M3_PyrSym20", "M4_PyrHardVeto", "M5_Pure0_M1Chop_PyrAsym"]
+    - plateau_grid: "eta_pyr_boost in [0.0, 0.10, 0.15, 0.20] x eta_pyr_damp in [0.0, 0.15, 0.25, 0.35]"
+    - acceptance_rule: "Require >= 9/16 cells beating CS22_E4_Combo_M1ChopDamper (Cal 6.21 / B26Cal 4.72) on both axes for Supported"
+  h2_orthogonal_s4_cascswing:
+    - sleeves: ["S4a_CascSw_Dual", "S4b_CascSw_LowVolMR", "S4c_CascSw_HighVolMom"]
+    - blends: "85/15 CS22_E4 + S4*, plus best PyrAsym + best S4"
+  h3_h4_mtf_afs_price_divergence:
+    - physics: ["afs_lead_bars_norm", "4-quadrant slope/respiration sync", "Confirming_NewExt vs RegDiv_Realtime/TurnConfirmed/OuterBand/HiddenDiv", "MTF cross-scale AFS divergence cascade"]
+    - model_audit: "F7_AFS_Div -> Y_I4_swing_rev / Y_I4_exhaust (Pooled & Strict LOSO)"
+    - trade_audit: "CS22_E4 B26 PF separation (All / 1D / 4H R3) + CS24_A1_E4_AFSDivDamper"
+knowledge_ids:
+  - K-172
+  - K-173
+  - K-174
+  - K-175
