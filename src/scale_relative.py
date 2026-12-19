@@ -2215,6 +2215,86 @@ def compute_causal_afs_price_divergence(
     }
 
 
+def compute_situation_pyramid(
+    ladder_state: dict[str, Any],
+    situation_by_k: Mapping[int, Mapping[str, np.ndarray]],
+    focal_ks: tuple[int, ...] = EXTENDED_FOCAL_INDICES,
+    kernel: tuple[float, float, float] = TRIAD_KERNEL,
+) -> dict[str, Any]:
+    """Apply recursive triad pyramid convolution directly over multi-scale 5-state situations.
+
+    Given `situation_by_k[k]` outputs from `classify_scale_k_situation` across an odd-length
+    tuple `focal_ks` (default 9 scales `k=2..10`), convolves each continuous state channel
+    (`S1_Trend..S5_CounterTide`) into `L0..L_root` via `compute_scale_ladder_pyramid`, and
+    computes strictly causal, strictly EVEN meta-situation diagnostics:
+      - `dominant_fast`, `dominant_meso`, `dominant_macro`, `dominant_root` (`0..4`, or `-1`)
+      - `cross_scale_coherence`: fraction of valid scales sharing `dominant_root` in `[0, 1]`
+      - `cross_scale_entropy`: normalized Shannon entropy of scale `dominant_state` in `[0, 1]`
+      - `shear_l2_norm`: `sqrt(sum_c (fast_c - macro_c)^2)`
+      - `fast_macro_match`: `1.0` if `dominant_fast == dominant_macro` else `0.0` (`NaN` if invalid)
+    """
+    state_names = tuple(FIVE_STATE_NAMES)
+    ch_map: dict[str, dict[int, np.ndarray]] = {
+        sn: {k: np.asarray(situation_by_k[k][sn], dtype=float) for k in focal_ks}
+        for sn in state_names
+    }
+    channels = compute_scale_ladder_pyramid(ladder_state, ch_map, focal_ks=focal_ks, kernel=kernel)
+    n = int(ladder_state["n"])
+
+    def _dom_from_layer(layer_key: str) -> np.ndarray:
+        mat = np.column_stack([channels[sn][layer_key] for sn in state_names])
+        ok = np.all(np.isfinite(mat), axis=1)
+        return np.where(ok, np.argmax(np.where(ok[:, None], mat, -1e9), axis=1), -1).astype(int)
+
+    dom_fast = _dom_from_layer("fast")
+    dom_meso = _dom_from_layer("meso")
+    dom_macro = _dom_from_layer("macro")
+    dom_root = _dom_from_layer("root")
+
+    dom_l0 = np.column_stack([np.asarray(situation_by_k[k]["dominant_state"], dtype=int) for k in focal_ks])
+    valid_l0 = dom_l0 >= 0
+    cnt_l0 = np.sum(valid_l0, axis=1)
+
+    # Cross-scale coherence: fraction of valid focal scales matching dominant_root
+    match_root = valid_l0 & (dom_l0 == dom_root[:, None]) & (dom_root[:, None] >= 0)
+    coherence = np.where(
+        (cnt_l0 > 0) & (dom_root >= 0),
+        np.sum(match_root, axis=1) / np.maximum(cnt_l0, 1),
+        np.nan,
+    )
+
+    # Normalized Shannon entropy over the 5 discrete dominant states across valid focal scales
+    inv_log5 = 1.0 / float(np.log(float(len(state_names))))
+    ent = np.zeros(n, dtype=float)
+    denom_cnt = np.maximum(cnt_l0, 1).astype(float)
+    for si in range(len(state_names)):
+        p_i = np.sum(valid_l0 & (dom_l0 == si), axis=1).astype(float) / denom_cnt
+        ent -= np.where(p_i > 0.0, p_i * np.log(np.maximum(p_i, 1e-16)), 0.0)
+    entropy = np.where(cnt_l0 > 0, np.clip(ent * inv_log5, 0.0, 1.0), np.nan)
+
+    # Total hierarchical shear magnitude across all 5 states
+    shear_mat = np.column_stack([channels[sn]["shear"] for sn in state_names])
+    ok_sh = np.all(np.isfinite(shear_mat), axis=1)
+    shear_l2 = np.where(ok_sh, np.sqrt(np.sum(np.where(ok_sh[:, None], shear_mat * shear_mat, 0.0), axis=1)), np.nan)
+
+    # Fast vs Macro agreement flag
+    ok_fm = (dom_fast >= 0) & (dom_macro >= 0)
+    fm_match = np.where(ok_fm, np.where(dom_fast == dom_macro, 1.0, 0.0), np.nan)
+
+    return {
+        "channels": channels,
+        "focal_ks": tuple(int(k) for k in focal_ks),
+        "dominant_fast": dom_fast,
+        "dominant_meso": dom_meso,
+        "dominant_macro": dom_macro,
+        "dominant_root": dom_root,
+        "cross_scale_coherence": coherence,
+        "cross_scale_entropy": entropy,
+        "shear_l2_norm": shear_l2,
+        "fast_macro_match": fm_match,
+    }
+
+
 __all__ = [
     "DEFAULT_SCALE_LADDER",
     "DEFAULT_FOCAL_INDICES",
@@ -2230,6 +2310,7 @@ __all__ = [
     "compute_scale_ladder_state",
     "build_scale_relative_stencil",
     "compute_scale_ladder_pyramid",
+    "compute_situation_pyramid",
     "compute_causal_afs_price_divergence",
     "select_stencil_matrix",
     "compute_scale_covariant_zigzag",

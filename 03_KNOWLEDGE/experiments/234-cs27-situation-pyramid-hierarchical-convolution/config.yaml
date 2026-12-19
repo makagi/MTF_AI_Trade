@@ -1,0 +1,34 @@
+experiment_id: CS-27
+issue: 234
+title: "Hierarchical Convolution of Multi-Scale Situation Comprehension — Situation Pyramid (S1..S5) Physics, Predictive Lift & Portfolio Utility"
+concept_ref: "CONC-SCL-001 v0.2.0"
+eval_spec: "SPEC-EVAL-001 v1.0.0"
+dataset:
+  symbol: BTCUSD
+  dev_start: "2020-01-01T00:00:00Z"
+  dev_end: "2026-03-31T23:59:59Z"
+  holdout_start_sealed: "2026-04-01T00:00:00Z"
+  fees_bps: [40, 60]
+hypotheses:
+  H1_situation_pyramid_physics:
+    focal_ks: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+    calib_min_samples: 720
+    phase_lead_horizons_h: [24, 72, 144]
+  H2_f8_sitpyr_universal_lift:
+    eval_ks: [2, 3, 4, 5, 6, 7, 8]
+    targets: ["Y_I2_log_rv", "Y_I4_exhaust", "Y_I4_swing_rev", "Y_I5_eff_ratio"]
+    modes: ["pooled", "loso"]
+  H3_sitpyr_vs_single_scale_trade_sep:
+    discovery_blocks: ["B2", "B3", "B4"]
+    confirmation_blocks: ["B5", "B6"]
+    books: ["CS22_E4", "CS26_C1"]
+  H4_portfolio_integration_and_plateaus:
+    e4_m3_dead_box_z: [0.0, 0.35, 0.70, 1.05]
+    e4_m3_damp_mult: [0.55, 0.65, 0.75, 0.85]
+    c1_m2_macro_s3_z: [0.0, 0.35, 0.70, 1.05]
+    c1_m2_damp_mult: [0.55, 0.65, 0.75, 0.85]
+invariants:
+  causality_shock_cutoff: "2024-06-01T00:00:00Z"
+  causality_shock_mult: 1.45
+  dual_log_max_err: 1.0e-10
+  mtm_align_max_err: 1.0e-4
