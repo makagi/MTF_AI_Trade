@@ -1751,6 +1751,8 @@ def classify_scale_k_situation(
     friction_cost: float = STANDARD_FRICTION_COST,
     min_friction_margin: float = FRICTION_MIN_MARGIN,
     i2_center: float = 0.50,
+    calibrate_causal: bool = False,
+    min_calib_samples: int = 720,
 ) -> dict[str, np.ndarray]:
     """Classify focal-scale `k` continuous 5-state situational affinities & friction viability.
 
@@ -1761,6 +1763,11 @@ def classify_scale_k_situation(
       - `S4_Turbulence`: Sub-scale vol surge, high cliff density, dense opposing walls, low hold prob
       - `S5_CounterTide`: Counter to parent tide under normal/non-turbulent conditions
       - `friction_margin = sigma_k / friction_cost`, `is_executable = friction_margin >= 8.0`
+
+    When `calibrate_causal=True`, each raw state logit is standardized via strictly causal
+    expanding z-score (`min_samples=min_calib_samples`, `clip_abs=3.0`) before sigmoid/normalization
+    so long-scale `KER ~ 1/sqrt(S)` drift cannot collapse `dominant_state` into `S2_MacroBox`.
+    Default `calibrate_causal=False` is 100% backward compatible.
 
     All outputs are strictly causal and strictly EVEN under dual log-inversion.
     """
@@ -1866,20 +1873,39 @@ def classify_scale_k_situation(
         - 0.80 * cliff_den
     )
 
-    s1 = np.where(valid, _sigmoid(raw_s1), np.nan)
-    s2 = np.where(valid, _sigmoid(raw_s2), np.nan)
-    s3 = np.where(valid, _sigmoid(raw_s3), np.nan)
-    s4 = np.where(valid, _sigmoid(raw_s4), np.nan)
-    s5 = np.where(valid, _sigmoid(raw_s5), np.nan)
+    if calibrate_causal:
+        min_cs = max(2, int(min_calib_samples))
+        z1 = _expanding_causal_z(np.where(valid, raw_s1, np.nan), min_samples=min_cs, clip_abs=3.0)
+        z2 = _expanding_causal_z(np.where(valid, raw_s2, np.nan), min_samples=min_cs, clip_abs=3.0)
+        z3 = _expanding_causal_z(np.where(valid, raw_s3, np.nan), min_samples=min_cs, clip_abs=3.0)
+        z4 = _expanding_causal_z(np.where(valid, raw_s4, np.nan), min_samples=min_cs, clip_abs=3.0)
+        z5 = _expanding_causal_z(np.where(valid, raw_s5, np.nan), min_samples=min_cs, clip_abs=3.0)
+        z_mat = np.column_stack([z1, z2, z3, z4, z5])
+        valid_out = valid & np.all(np.isfinite(z_mat), axis=1)
+        s1 = np.where(valid_out, _sigmoid(z1), np.nan)
+        s2 = np.where(valid_out, _sigmoid(z2), np.nan)
+        s3 = np.where(valid_out, _sigmoid(z3), np.nan)
+        s4 = np.where(valid_out, _sigmoid(z4), np.nan)
+        s5 = np.where(valid_out, _sigmoid(z5), np.nan)
+        score_mat = np.column_stack([s1, s2, s3, s4, s5])
+        dom_mat = z_mat
+    else:
+        valid_out = valid
+        s1 = np.where(valid_out, _sigmoid(raw_s1), np.nan)
+        s2 = np.where(valid_out, _sigmoid(raw_s2), np.nan)
+        s3 = np.where(valid_out, _sigmoid(raw_s3), np.nan)
+        s4 = np.where(valid_out, _sigmoid(raw_s4), np.nan)
+        s5 = np.where(valid_out, _sigmoid(raw_s5), np.nan)
+        score_mat = np.column_stack([s1, s2, s3, s4, s5])
+        dom_mat = score_mat
 
-    aff_mat = np.column_stack([s1, s2, s3, s4, s5])
-    aff_sum = np.sum(np.where(valid[:, None], aff_mat, 0.0), axis=1)
+    aff_sum = np.sum(np.where(valid_out[:, None], score_mat, 0.0), axis=1)
     state_probs = np.where(
-        valid[:, None] & (aff_sum[:, None] > 1e-12),
-        aff_mat / np.maximum(aff_sum[:, None], 1e-12),
+        valid_out[:, None] & (aff_sum[:, None] > 1e-12),
+        score_mat / np.maximum(aff_sum[:, None], 1e-12),
         np.nan,
     )
-    dominant_state = np.where(valid, np.argmax(np.where(valid[:, None], aff_mat, -1.0), axis=1), -1)
+    dominant_state = np.where(valid_out, np.argmax(np.where(valid_out[:, None], dom_mat, -1e9), axis=1), -1)
 
     cost = max(float(friction_cost), 1e-12)
     friction_margin = np.where(np.isfinite(sig_arr), sig_arr / cost, np.nan)
