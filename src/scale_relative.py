@@ -23,7 +23,7 @@ import pandas as pd
 from scipy.stats import rankdata, spearmanr
 
 from src.config import STANDARD_FRICTION_COST
-from src.mtf_bb_field import calc_log_atr, invert_ohlc_log_dual
+from src.mtf_bb_field import TRIAD_KERNEL, calc_log_atr, convolve_triad_layer, invert_ohlc_log_dual
 
 # ==============================================================================
 # 1. CONSTANTS
@@ -45,6 +45,24 @@ DEFAULT_SCALE_LADDER: tuple[int, ...] = (
     1597,
 )
 DEFAULT_FOCAL_INDICES: tuple[int, ...] = (2, 3, 4, 5, 6, 7, 8)
+EXTENDED_CASCADE_LADDER: tuple[int, ...] = (
+    5,
+    8,
+    13,
+    21,
+    34,
+    55,
+    89,
+    144,
+    233,
+    377,
+    610,
+    987,
+    1597,
+    2584,
+    4181,
+)
+EXTENDED_FOCAL_INDICES: tuple[int, ...] = (2, 3, 4, 5, 6, 7, 8, 9, 10)
 RELATIVE_OFFSETS: tuple[int, ...] = (-2, -1, 0, 1, 2, 3, 4)
 
 FEATURE_FAMILIES: tuple[str, ...] = (
@@ -340,6 +358,22 @@ def compute_scale_ladder_state(
         )
         stoch_d = _two_pass_rolling_mean(raw_stoch, sm_st)
 
+        # Scale-covariant dual-odd AFS = SMA(K(S), S) centered in [-0.5, +0.5], plus slope & curv
+        afs_s = _two_pass_rolling_mean(raw_stoch, S)
+        afs_s1 = _shift_causal(afs_s, d_s)
+        afs_s2 = _shift_causal(afs_s, 2 * d_s)
+        sqrt_ds = float(np.sqrt(float(d_s)))
+        afs_slope_s = np.where(
+            np.isfinite(afs_s) & np.isfinite(afs_s1),
+            (afs_s - afs_s1) / sqrt_ds,
+            np.nan,
+        )
+        afs_curv_s = np.where(
+            np.isfinite(afs_s) & np.isfinite(afs_s1) & np.isfinite(afs_s2),
+            (afs_s - 2.0 * afs_s1 + afs_s2) / sqrt_ds,
+            np.nan,
+        )
+
         # Scale-specific realized volatility & causal expanding vol-z
         rv_sq_mean = _two_pass_rolling_mean(r1_sq, S)
         rv_s = np.where(np.isfinite(rv_sq_mean), np.sqrt(np.maximum(rv_sq_mean, 1e-16)), np.nan)
@@ -407,6 +441,9 @@ def compute_scale_ladder_state(
             "l_swing_up": l_swing_up,
             "l_swing_dn": l_swing_dn,
             "stoch_d": stoch_d,
+            "afs": afs_s,
+            "afs_slope": afs_slope_s,
+            "afs_curv": afs_curv_s,
             "sigma": sigma_s,
             "rv": rv_s,
             "vol_z": vol_z_s,
@@ -478,11 +515,15 @@ def _compute_scale_leg_maturity(
 def build_scale_relative_stencil(
     ladder_state: dict[str, Any],
     k_idx: int,
+    include_f6: bool = False,
 ) -> dict[str, Any]:
     """Extract focal-scale `k_idx` relative stencil with strict Even/Odd parity separation.
 
     Validates `k_idx - 2 >= 0` and `k_idx + 4 < len(ladder)`.
     Produces ZERO absolute timeframe or period tokens in feature names.
+    When `include_f6=True`, appends 44 strictly EVEN `F6_Cascade_Pyramid` features
+    (HAR-style cascade log-RV/log-ATR ratios, local 7-scale Gaussian+Laplacian pyramid,
+    and squeeze-to-expansion cascade differentials) established in CS-23 (`K-169`).
     """
     ladder: tuple[int, ...] = ladder_state["ladder"]
     if k_idx - 2 < 0 or k_idx + 4 >= len(ladder):
@@ -773,6 +814,63 @@ def build_scale_relative_stencil(
         for nm in f_names:
             odd_names.append(nm)
             odd_cols.append(odd_by_fam[fam][nm])
+
+    if include_f6:
+        atr_k_safe = np.maximum(s_self["atr_s"], 1e-8)
+        rv_k_safe = np.maximum(s_self["rv"], 1e-8)
+        f6_even: dict[str, np.ndarray] = {}
+        for d_off in (-2, -1, 1, 2, 3, 4):
+            s_d = scales[ladder[k_idx + d_off]]
+            rv_d = np.maximum(s_d["rv"], 1e-8)
+            atr_d = np.maximum(s_d["atr_s"], 1e-8)
+            f6_even[f"casc_log_rv_ratio_{d_off:+d}"] = np.where(
+                np.isfinite(s_d["rv"]) & np.isfinite(s_self["rv"]),
+                np.log(rv_d / rv_k_safe),
+                np.nan,
+            )
+            f6_even[f"casc_log_atr_ratio_{d_off:+d}"] = np.where(
+                np.isfinite(s_d["atr_s"]) & np.isfinite(s_self["atr_s"]),
+                np.log(atr_d / atr_k_safe),
+                np.nan,
+            )
+
+        def _loc7(extractor) -> np.ndarray:
+            return np.column_stack([extractor(scales[ladder[k_idx + d_off]]) for d_off in (-2, -1, 0, 1, 2, 3, 4)])
+
+        f6_mats = {
+            "logrv": _loc7(
+                lambda sd: np.where(
+                    np.isfinite(sd["rv"]) & np.isfinite(s_self["atr_s"]),
+                    np.log(np.maximum(sd["rv"], 1e-8) / atr_k_safe),
+                    np.nan,
+                )
+            ),
+            "wnorm": _loc7(lambda sd: sd["width_norm"]),
+            "sq": _loc7(lambda sd: sd["sq_pct"]),
+            "chop": _loc7(lambda sd: sd["box_chop"]),
+        }
+        for cname, l0 in f6_mats.items():
+            l1 = convolve_triad_layer(l0, kernel=TRIAD_KERNEL)
+            l2 = convolve_triad_layer(l1, kernel=TRIAD_KERNEL)
+            l3 = convolve_triad_layer(l2, kernel=TRIAD_KERNEL)
+            f6_even[f"pyr_{cname}_l1c"] = l1[:, 2]
+            f6_even[f"pyr_{cname}_l2c"] = l2[:, 1]
+            f6_even[f"pyr_{cname}_l3r"] = l3[:, 0]
+            f6_even[f"pyr_{cname}_lap01"] = l0[:, 2] - l1[:, 2]
+            f6_even[f"pyr_{cname}_lap12"] = l1[:, 2] - l2[:, 1]
+            f6_even[f"pyr_{cname}_lap23"] = l2[:, 1] - l3[:, 0]
+            f6_even[f"pyr_{cname}_par_sub"] = _safe_nanmean_cols(l0[:, 3:7]) - _safe_nanmean_cols(l0[:, 0:2])
+
+        f6_even["casc_sq_diff_p2"] = s_self["sq_pct"] - s_par2["sq_pct"]
+        f6_even["casc_sq_diff_p4"] = s_self["sq_pct"] - s_par4["sq_pct"]
+        f6_even["casc_exp_diff_p2"] = s_self["exp_rate"] - s_par2["exp_rate"]
+        f6_even["casc_exp_diff_p4"] = s_self["exp_rate"] - s_par4["exp_rate"]
+
+        f6_names = list(f6_even.keys())
+        families["F6_Cascade_Pyramid"] = f6_names
+        for nm in f6_names:
+            even_names.append(nm)
+            even_cols.append(f6_even[nm])
 
     even_mat = np.column_stack(even_cols) if even_cols else np.zeros((n, 0), dtype=float)
     odd_mat = np.column_stack(odd_cols) if odd_cols else np.zeros((n, 0), dtype=float)
@@ -1800,9 +1898,302 @@ def classify_scale_k_situation(
     }
 
 
+def compute_scale_ladder_pyramid(
+    ladder_state: dict[str, Any],
+    channel_arrays_by_k: Mapping[str, Mapping[int, np.ndarray]],
+    focal_ks: tuple[int, ...] = EXTENDED_FOCAL_INDICES,
+    kernel: tuple[float, float, float] = TRIAD_KERNEL,
+) -> dict[str, dict[str, Any]]:
+    """Apply NaN-tolerant recursive triad pyramid convolution over odd-length focal scales.
+
+    For 9 focal scales, yields `L0[9]->L1[7]->L2[5]->L3[3]->L4[1]` along with
+    `root`, `macro`, `meso`, `fast`, `continuum`, `shear`, and center Laplacian bands.
+    """
+    m = len(focal_ks)
+    if m < 3 or m % 2 != 1:
+        raise ValueError(f"focal_ks must have odd length >= 3 for single-node pyramid root; got {focal_ks}")
+
+    out: dict[str, dict[str, Any]] = {}
+    for ch_name, arr_by_k in channel_arrays_by_k.items():
+        l0 = np.column_stack([np.asarray(arr_by_k[k], dtype=float) for k in focal_ks])
+        layers = [l0]
+        cur = l0
+        while cur.shape[1] >= 3:
+            cur = convolve_triad_layer(cur, kernel=kernel)
+            layers.append(cur)
+
+        root = layers[-1][:, 0].copy()
+        if layers[-2].shape[1] == 3:
+            fast = layers[-2][:, 0].copy()
+            meso = layers[-2][:, 1].copy()
+            macro = layers[-2][:, 2].copy()
+        else:
+            fast = root.copy()
+            meso = root.copy()
+            macro = root.copy()
+
+        continuum = _safe_nanmean_cols(np.hstack(layers[1:]))
+        shear = fast - macro
+        ch_dict: dict[str, Any] = {
+            "layers": layers,
+            "root": root,
+            "macro": macro,
+            "meso": meso,
+            "fast": fast,
+            "continuum": continuum,
+            "shear": shear,
+        }
+        for lvl in range(len(layers) - 1):
+            c_hi = layers[lvl].shape[1] // 2
+            c_lo = layers[lvl + 1].shape[1] // 2
+            ch_dict[f"lap_{lvl}{lvl + 1}"] = layers[lvl][:, c_hi] - layers[lvl + 1][:, c_lo]
+        out[ch_name] = ch_dict
+    return out
+
+
+def compute_causal_afs_price_divergence(
+    lh: np.ndarray,
+    ll: np.ndarray,
+    lc: np.ndarray,
+    afs: np.ndarray,
+    afs_slope: np.ndarray,
+    afs_curv: np.ndarray,
+    pos_k: np.ndarray,
+    slope_k: np.ndarray,
+    curv_k: np.ndarray,
+    sigma_k: np.ndarray,
+    scale_k: int,
+    zz_mult: float = 1.0,
+    tol: float = 1e-12,
+) -> dict[str, np.ndarray]:
+    """Strictly causal, dual log-symmetric online Price-vs-AFS swing divergence detector.
+
+    Tracks confirmed prior swing highs/lows and running current-leg highs/lows for both
+    log-price and scale-covariant centered AFS (`[-0.5, +0.5]`).
+    """
+    lh_a = np.asarray(lh, dtype=float)
+    ll_a = np.asarray(ll, dtype=float)
+    lc_a = np.asarray(lc, dtype=float)
+    afs_a = np.asarray(afs, dtype=float)
+    afs_slp = np.asarray(afs_slope, dtype=float)
+    afs_crv = np.asarray(afs_curv, dtype=float)
+    pos_a = np.asarray(pos_k, dtype=float)
+    slp_a = np.asarray(slope_k, dtype=float)
+    crv_a = np.asarray(curv_k, dtype=float)
+    sig_a = np.asarray(sigma_k, dtype=float)
+    n = len(lc_a)
+    inv_sk = 1.0 / float(max(int(scale_k), 1))
+
+    swing_state = np.zeros(n, dtype=float)
+    div_reg_rt = np.full(n, np.nan, dtype=float)
+    div_reg_turn = np.full(n, np.nan, dtype=float)
+    div_hidden = np.full(n, np.nan, dtype=float)
+    afs_turn_sync = np.full(n, np.nan, dtype=float)
+    afs_lead_norm = np.full(n, np.nan, dtype=float)
+    slope_agree = np.full(n, np.nan, dtype=float)
+    curv_agree = np.full(n, np.nan, dtype=float)
+    is_new_ext = np.full(n, np.nan, dtype=float)
+    is_afs_conf = np.full(n, np.nan, dtype=float)
+
+    state = 0
+    init_done = False
+    anchor_hi_p = 0.0
+    anchor_lo_p = 0.0
+    anchor_hi_afs = 0.0
+    anchor_lo_afs = 0.0
+    anchor_hi_t = 0
+    anchor_lo_t = 0
+    anchor_hi_afs_t = 0
+    anchor_lo_afs_t = 0
+
+    cur_hi_p = 0.0
+    cur_lo_p = 0.0
+    cur_hi_afs = 0.0
+    cur_lo_afs = 0.0
+    cur_hi_t = 0
+    cur_lo_t = 0
+    cur_hi_afs_t = 0
+    cur_lo_afs_t = 0
+
+    prev_hi_p = np.nan
+    prev_lo_p = np.nan
+    prev_hi_afs = np.nan
+    prev_lo_afs = np.nan
+
+    for t in range(n):
+        hi = float(lh_a[t])
+        lo = float(ll_a[t])
+        af = float(afs_a[t])
+        sg = float(sig_a[t])
+        if not (np.isfinite(hi) and np.isfinite(lo) and np.isfinite(af) and np.isfinite(sg) and sg > 1e-12):
+            continue
+
+        # Slope / curvature respiration agreement (strictly EVEN)
+        sp = float(slp_a[t])
+        sa = float(afs_slp[t])
+        if np.isfinite(sp) and np.isfinite(sa):
+            sgn_p = 1.0 if sp > tol else (-1.0 if sp < -tol else 0.0)
+            sgn_a = 1.0 if sa > tol else (-1.0 if sa < -tol else 0.0)
+            slope_agree[t] = sgn_p * sgn_a
+        cp = float(crv_a[t])
+        ca = float(afs_crv[t])
+        if np.isfinite(cp) and np.isfinite(ca):
+            sgn_cp = 1.0 if cp > tol else (-1.0 if cp < -tol else 0.0)
+            sgn_ca = 1.0 if ca > tol else (-1.0 if ca < -tol else 0.0)
+            curv_agree[t] = sgn_cp * sgn_ca
+
+        pk = float(pos_a[t])
+        if np.isfinite(pk) and np.isfinite(sa) and np.isfinite(ca):
+            if pk < -tol and af < -tol and sa > tol and ca > tol:
+                afs_turn_sync[t] = 1.0
+            elif pk > tol and af > tol and sa < -tol and ca < -tol:
+                afs_turn_sync[t] = -1.0
+            else:
+                afs_turn_sync[t] = 0.0
+
+        delta = float(zz_mult) * sg
+        if not init_done:
+            init_done = True
+            anchor_hi_p = hi
+            anchor_lo_p = lo
+            anchor_hi_afs = af
+            anchor_lo_afs = af
+            anchor_hi_t = t
+            anchor_lo_t = t
+            anchor_hi_afs_t = t
+            anchor_lo_afs_t = t
+            continue
+
+        if state == 0:
+            up_brk = (hi - anchor_lo_p) >= delta + tol
+            dn_brk = (anchor_hi_p - lo) >= delta + tol
+            if up_brk and not dn_brk:
+                state = 1
+                prev_lo_p = anchor_lo_p
+                prev_lo_afs = anchor_lo_afs
+                cur_hi_p = hi
+                cur_hi_t = t
+                cur_hi_afs = af
+                cur_hi_afs_t = t
+            elif dn_brk and not up_brk:
+                state = -1
+                prev_hi_p = anchor_hi_p
+                prev_hi_afs = anchor_hi_afs
+                cur_lo_p = lo
+                cur_lo_t = t
+                cur_lo_afs = af
+                cur_lo_afs_t = t
+            else:
+                if hi > anchor_hi_p + tol:
+                    anchor_hi_p = hi
+                    anchor_hi_t = t
+                if lo < anchor_lo_p - tol:
+                    anchor_lo_p = lo
+                    anchor_lo_t = t
+                if af > anchor_hi_afs + tol:
+                    anchor_hi_afs = af
+                    anchor_hi_afs_t = t
+                if af < anchor_lo_afs - tol:
+                    anchor_lo_afs = af
+                    anchor_lo_afs_t = t
+                continue
+        elif state == 1:
+            if hi > cur_hi_p + tol:
+                cur_hi_p = hi
+                cur_hi_t = t
+            if af > cur_hi_afs + tol:
+                cur_hi_afs = af
+                cur_hi_afs_t = t
+            if (cur_hi_p - lo) >= delta + tol:
+                prev_hi_p = cur_hi_p
+                prev_hi_afs = cur_hi_afs
+                state = -1
+                cur_lo_p = lo
+                cur_lo_t = t
+                cur_lo_afs = af
+                cur_lo_afs_t = t
+        else:  # state == -1
+            if lo < cur_lo_p - tol:
+                cur_lo_p = lo
+                cur_lo_t = t
+            if af < cur_lo_afs - tol:
+                cur_lo_afs = af
+                cur_lo_afs_t = t
+            if (hi - cur_lo_p) >= delta + tol:
+                prev_lo_p = cur_lo_p
+                prev_lo_afs = cur_lo_afs
+                state = 1
+                cur_hi_p = hi
+                cur_hi_t = t
+                cur_hi_afs = af
+                cur_hi_afs_t = t
+
+        swing_state[t] = float(state)
+        reg_val = 0.0
+        reg_turn_val = 0.0
+        hid_val = 0.0
+        new_ext_v = 0.0
+        conf_ext_v = 0.0
+
+        if state == 1:
+            afs_lead_norm[t] = float(cur_hi_t - cur_hi_afs_t) * inv_sk
+            if np.isfinite(prev_hi_p) and np.isfinite(prev_hi_afs):
+                dp = (cur_hi_p - prev_hi_p) / sg
+                if dp > tol:
+                    new_ext_v = 1.0
+                    da = prev_hi_afs - cur_hi_afs
+                    if cur_hi_afs > prev_hi_afs + tol:
+                        conf_ext_v = 1.0
+                    elif da > tol:
+                        reg_val = -float(np.clip(dp, 0.0, 3.0) * np.clip(da * 4.0, 0.0, 1.0))
+                        if np.isfinite(sa) and sa < -tol:
+                            reg_turn_val = reg_val
+                elif dp < -tol and cur_hi_afs > prev_hi_afs + tol:
+                    hid_val = -float(np.clip(-dp, 0.0, 3.0) * np.clip((cur_hi_afs - prev_hi_afs) * 4.0, 0.0, 1.0))
+        else:  # state == -1
+            afs_lead_norm[t] = float(cur_lo_t - cur_lo_afs_t) * inv_sk
+            if np.isfinite(prev_lo_p) and np.isfinite(prev_lo_afs):
+                dp = (prev_lo_p - cur_lo_p) / sg
+                if dp > tol:
+                    new_ext_v = 1.0
+                    da = cur_lo_afs - prev_lo_afs
+                    if cur_lo_afs < prev_lo_afs - tol:
+                        conf_ext_v = 1.0
+                    elif da > tol:
+                        reg_val = float(np.clip(dp, 0.0, 3.0) * np.clip(da * 4.0, 0.0, 1.0))
+                        if np.isfinite(sa) and sa > tol:
+                            reg_turn_val = reg_val
+                elif dp < -tol and cur_lo_afs < prev_lo_afs - tol:
+                    hid_val = float(np.clip(-dp, 0.0, 3.0) * np.clip((prev_lo_afs - cur_lo_afs) * 4.0, 0.0, 1.0))
+
+        div_reg_rt[t] = reg_val
+        div_reg_turn[t] = reg_turn_val
+        div_hidden[t] = hid_val
+        is_new_ext[t] = new_ext_v
+        is_afs_conf[t] = conf_ext_v
+
+    return {
+        "swing_state": swing_state,
+        "div_reg_realtime_signed": div_reg_rt,
+        "div_reg_turn_signed": div_reg_turn,
+        "div_hidden_signed": div_hidden,
+        "afs_turn_sync_signed": afs_turn_sync,
+        "div_reg_intensity": np.abs(div_reg_rt),
+        "div_reg_turn_intensity": np.abs(div_reg_turn),
+        "div_hidden_intensity": np.abs(div_hidden),
+        "afs_lead_bars_norm": afs_lead_norm,
+        "price_afs_slope_agree": slope_agree,
+        "price_afs_curv_agree": curv_agree,
+        "is_new_price_ext": is_new_ext,
+        "is_afs_confirm_ext": is_afs_conf,
+    }
+
+
 __all__ = [
     "DEFAULT_SCALE_LADDER",
     "DEFAULT_FOCAL_INDICES",
+    "EXTENDED_CASCADE_LADDER",
+    "EXTENDED_FOCAL_INDICES",
     "RELATIVE_OFFSETS",
     "FEATURE_FAMILIES",
     "TARGET_SPECIALIZED_FAMILIES",
@@ -1812,6 +2203,8 @@ __all__ = [
     "invert_ohlc_log_dual",
     "compute_scale_ladder_state",
     "build_scale_relative_stencil",
+    "compute_scale_ladder_pyramid",
+    "compute_causal_afs_price_divergence",
     "select_stencil_matrix",
     "compute_scale_covariant_zigzag",
     "build_scale_covariant_targets",

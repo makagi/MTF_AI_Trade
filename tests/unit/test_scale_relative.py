@@ -11,6 +11,8 @@ import pytest
 from src.scale_relative import (
     DEFAULT_FOCAL_INDICES,
     DEFAULT_SCALE_LADDER,
+    EXTENDED_CASCADE_LADDER,
+    EXTENDED_FOCAL_INDICES,
     FEATURE_FAMILIES,
     FIVE_STATE_NAMES,
     RELATIVE_OFFSETS,
@@ -18,7 +20,9 @@ from src.scale_relative import (
     build_scale_covariant_targets,
     build_scale_relative_stencil,
     classify_scale_k_situation,
+    compute_causal_afs_price_divergence,
     compute_scale_covariant_zigzag,
+    compute_scale_ladder_pyramid,
     compute_scale_ladder_state,
     fit_even_logreg,
     fit_even_ridge,
@@ -570,6 +574,135 @@ def test_i4v2_swing_rev_and_whipsaw_causality_and_dual_symmetry(synth_bundle) ->
             assert np.array_equal(fin_i, np.isfinite(pi))
             if np.any(fin_i):
                 assert float(np.max(np.abs(pa[fin_i] - pi[fin_i]))) < 1e-10
+
+
+def test_f6_cascade_pyramid_and_backward_compatibility(synth_bundle) -> None:
+    """Verify include_f6=False preserves 53+20, and include_f6=True adds 44 strict EVEN scale-free features."""
+    df, ladder, stencils_base, _ = synth_bundle
+    assert len(EXTENDED_CASCADE_LADDER) == 15
+    assert EXTENDED_FOCAL_INDICES == (2, 3, 4, 5, 6, 7, 8, 9, 10)
+    for k in DEFAULT_FOCAL_INDICES:
+        assert stencils_base[k]["even_mat"].shape[1] == 53
+        assert stencils_base[k]["odd_mat"].shape[1] == 20
+        assert "F6_Cascade_Pyramid" not in stencils_base[k]["families"]
+
+    t_shock = 2100
+    df_shk = df.copy()
+    df_shk.iloc[t_shock:, df_shk.columns.get_indexer(["open", "high", "low", "close"])] *= 1.45
+    lad_shk = compute_scale_ladder_state(df_shk)
+    df_inv = invert_ohlc_log_dual(df)
+    lad_inv = compute_scale_ladder_state(df_inv)
+
+    st_f6 = {k: build_scale_relative_stencil(ladder, k, include_f6=True) for k in DEFAULT_FOCAL_INDICES}
+    st_f6_shk = {k: build_scale_relative_stencil(lad_shk, k, include_f6=True) for k in DEFAULT_FOCAL_INDICES}
+    st_f6_inv = {k: build_scale_relative_stencil(lad_inv, k, include_f6=True) for k in DEFAULT_FOCAL_INDICES}
+
+    abs_pat = re.compile(r"(?:^|_)(?:1m|1h|4h|1d|5|8|13|21|34|55|89|144|233|377|610|987|1597)(?:_|$)")
+    for k in DEFAULT_FOCAL_INDICES:
+        f6_names = st_f6[k]["families"]["F6_Cascade_Pyramid"]
+        assert len(f6_names) == 44
+        assert st_f6[k]["even_mat"].shape[1] == 97
+        for nm in f6_names:
+            assert not abs_pat.search(nm), f"Forbidden absolute scale token in F6 feature name: {nm}"
+        eb, es, ei = st_f6[k]["even_mat"], st_f6_shk[k]["even_mat"], st_f6_inv[k]["even_mat"]
+        assert np.array_equal(np.isfinite(eb[:t_shock]), np.isfinite(es[:t_shock]))
+        fin_s = np.isfinite(eb[:t_shock])
+        assert float(np.max(np.abs(eb[:t_shock][fin_s] - es[:t_shock][fin_s]))) == 0.0
+        assert np.array_equal(np.isfinite(eb), np.isfinite(ei))
+        fin_i = np.isfinite(eb)
+        assert float(np.max(np.abs(eb[fin_i] - ei[fin_i]))) < 1e-10
+
+    # Pyramid convolution test (odd 7 focal scales -> L0[7]->L1[5]->L2[3]->L3[1])
+    ch_map = {
+        "slope_mid": {k: ladder["scales"][DEFAULT_SCALE_LADDER[k]]["slope_mid"] for k in DEFAULT_FOCAL_INDICES},
+        "width_norm": {k: ladder["scales"][DEFAULT_SCALE_LADDER[k]]["width_norm"] for k in DEFAULT_FOCAL_INDICES},
+    }
+    ch_map_inv = {
+        "slope_mid": {k: lad_inv["scales"][DEFAULT_SCALE_LADDER[k]]["slope_mid"] for k in DEFAULT_FOCAL_INDICES},
+        "width_norm": {k: lad_inv["scales"][DEFAULT_SCALE_LADDER[k]]["width_norm"] for k in DEFAULT_FOCAL_INDICES},
+    }
+    pyr = compute_scale_ladder_pyramid(ladder, ch_map, focal_ks=DEFAULT_FOCAL_INDICES)
+    pyr_inv = compute_scale_ladder_pyramid(lad_inv, ch_map_inv, focal_ks=DEFAULT_FOCAL_INDICES)
+    assert [ly.shape[1] for ly in pyr["slope_mid"]["layers"]] == [7, 5, 3, 1]
+    for key in ("root", "macro", "meso", "fast", "continuum", "shear", "lap_01", "lap_12", "lap_23"):
+        a, b = pyr["slope_mid"][key], pyr_inv["slope_mid"][key]
+        assert np.array_equal(np.isfinite(a), np.isfinite(b))
+        fin = np.isfinite(a)
+        assert float(np.max(np.abs(a[fin] + b[fin]))) < 1e-10
+        ae, be = pyr["width_norm"][key], pyr_inv["width_norm"][key]
+        fin_e = np.isfinite(ae)
+        assert float(np.max(np.abs(ae[fin_e] - be[fin_e]))) < 1e-10
+
+
+def test_afs_and_causal_price_divergence_invariants() -> None:
+    """Verify scale-relative AFS (odd) and causal Price-vs-AFS divergence state machine invariants."""
+    df = _make_synthetic_ohlcv(n_bars=2600, seed=228)
+    t_shock = 2050
+    df_shk = df.copy()
+    df_shk.iloc[t_shock:, df_shk.columns.get_indexer(["open", "high", "low", "close"])] *= 1.45
+    p0 = float(df["close"].iloc[0])
+    df_inv = invert_ohlc_log_dual(df, p0=p0)
+
+    lad = compute_scale_ladder_state(df)
+    lad_shk = compute_scale_ladder_state(df_shk)
+    lad_inv = compute_scale_ladder_state(df_inv)
+
+    odd_keys = ("swing_state", "div_reg_realtime_signed", "div_reg_turn_signed", "div_hidden_signed", "afs_turn_sync_signed")
+    even_keys = (
+        "div_reg_intensity",
+        "div_reg_turn_intensity",
+        "div_hidden_intensity",
+        "afs_lead_bars_norm",
+        "price_afs_slope_agree",
+        "price_afs_curv_agree",
+        "is_new_price_ext",
+        "is_afs_confirm_ext",
+    )
+
+    for k in (2, 3, 4, 5, 6):
+        S_k = DEFAULT_SCALE_LADDER[k]
+        s, ss, si = lad["scales"][S_k], lad_shk["scales"][S_k], lad_inv["scales"][S_k]
+        for ak in ("afs", "afs_slope", "afs_curv"):
+            assert np.array_equal(np.isfinite(s[ak][:t_shock]), np.isfinite(ss[ak][:t_shock]))
+            fin_s = np.isfinite(s[ak][:t_shock])
+            assert float(np.max(np.abs(s[ak][:t_shock][fin_s] - ss[ak][:t_shock][fin_s]))) == 0.0
+            fin_i = np.isfinite(s[ak])
+            assert float(np.max(np.abs(s[ak][fin_i] + si[ak][fin_i]))) < 1e-10
+
+        dv = compute_causal_afs_price_divergence(
+            lad["lh"], lad["ll"], lad["lc"], s["afs"], s["afs_slope"], s["afs_curv"],
+            s["pos"], s["slope_mid"], s["curv_mid"], s["sigma"], S_k,
+        )
+        dv_shk = compute_causal_afs_price_divergence(
+            lad_shk["lh"], lad_shk["ll"], lad_shk["lc"], ss["afs"], ss["afs_slope"], ss["afs_curv"],
+            ss["pos"], ss["slope_mid"], ss["curv_mid"], ss["sigma"], S_k,
+        )
+        dv_inv = compute_causal_afs_price_divergence(
+            lad_inv["lh"], lad_inv["ll"], lad_inv["lc"], si["afs"], si["afs_slope"], si["afs_curv"],
+            si["pos"], si["slope_mid"], si["curv_mid"], si["sigma"], S_k,
+        )
+        for nm in odd_keys + even_keys:
+            a, b = dv[nm][:t_shock], dv_shk[nm][:t_shock]
+            assert np.array_equal(np.isfinite(a), np.isfinite(b)), f"Shock NaN mismatch {nm} k={k}"
+            fin_s = np.isfinite(a)
+            if np.any(fin_s):
+                assert float(np.max(np.abs(a[fin_s] - b[fin_s]))) == 0.0, f"Causality fail {nm} k={k}"
+        for nm in odd_keys:
+            a, b = dv[nm], dv_inv[nm]
+            assert np.array_equal(np.isfinite(a), np.isfinite(b))
+            fin = np.isfinite(a)
+            if np.any(fin):
+                assert float(np.max(np.abs(a[fin] + b[fin]))) < 1e-10, f"Odd dual fail {nm} k={k}"
+        for nm in even_keys:
+            a, b = dv[nm], dv_inv[nm]
+            assert np.array_equal(np.isfinite(a), np.isfinite(b))
+            fin = np.isfinite(a)
+            if np.any(fin):
+                assert float(np.max(np.abs(a[fin] - b[fin]))) < 1e-10, f"Even dual fail {nm} k={k}"
+        # Confirm swing_state actually oscillates and detects both reg div & confirm ext
+        if k in (2, 3, 4):
+            assert int(np.sum(dv["swing_state"] == 1.0)) > 100
+            assert int(np.sum(dv["swing_state"] == -1.0)) > 100
 
 
 

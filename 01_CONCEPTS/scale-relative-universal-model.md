@@ -1,11 +1,11 @@
 # MTFシステムトレード Scale-Relative Universal Model (スケール相対・普遍モデル：視点 k による状況分類・予測・判断体系)
 
 **Doc ID:** CONC-SCL-001  
-**Version:** 0.1.0  
+**Version:** 0.2.0  
 **Status:** Accepted  
 **Owner:** @makagi  
-**Last Updated:** 2026-12-14  
-**Related Issues:** [#206](https://github.com/makagi/MTF_AI_Trade/issues/206), [#188](https://github.com/makagi/MTF_AI_Trade/issues/188), [#190](https://github.com/makagi/MTF_AI_Trade/issues/190), [#200](https://github.com/makagi/MTF_AI_Trade/issues/200)  
+**Last Updated:** 2026-12-19  
+**Related Issues:** [#206](https://github.com/makagi/MTF_AI_Trade/issues/206), [#226](https://github.com/makagi/MTF_AI_Trade/issues/226), [#228](https://github.com/makagi/MTF_AI_Trade/issues/228), [#188](https://github.com/makagi/MTF_AI_Trade/issues/188), [#190](https://github.com/makagi/MTF_AI_Trade/issues/190), [#200](https://github.com/makagi/MTF_AI_Trade/issues/200)  
 **Related Docs:** [mtf-framework.md](mtf-framework.md), [market-regime.md](market-regime.md), [ideal-information-hierarchy.md](ideal-information-hierarchy.md), [market-structure.md](market-structure.md), [../00_GOVERNANCE/assumptions.md](../00_GOVERNANCE/assumptions.md), [../02_SPECIFICATIONS/evaluation.md](../02_SPECIFICATIONS/evaluation.md), [../03_KNOWLEDGE/knowledge-lineage.md](../03_KNOWLEDGE/knowledge-lineage.md)  
 
 ---
@@ -89,6 +89,16 @@ $$\mathcal{S} = \{S_0, S_1, \dots, S_k, \dots, S_K\}, \qquad \frac{S_{k+1}}{S_k}
 | `4H` に対する `1H` 実現ボラ急膨張ブレーキ（`h1_vol_z`, `K-126`, `K-128`） | **視点 $k$ に対する子スケール $k - a$ のボラ急膨張**による反転貫通ブレーキ |
 | `4H` に対する `1H` 多層窓崖密度・逆傾き壁遮断（`Cliff` / `OppWall`, `K-132`, `K-139`） | **視点 $k$ に対する相対上位帯 $[k + 1,\; k + n]$ の乱気流残響・障害壁密度** |
 | `4H` 自身の曲率減速トレール・ピラミッド構造反転（`CurvRoll` / `pyr_flip`, `K-142`） | **視点 $k$ 自身の波動減速（2次微分反転）および構造崩壊** |
+
+### 3.4 カスケード・ピラミッド拡張（`F6_Cascade_Pyramid`）、フラクタル段差則、およびスケール相対 AFS ダイバージェンス（`v0.2.0`）
+`CS-23`（`K-168..K-171`）で実証されたスケール相対カスケード構造を共通基盤（`src/scale_relative.py`）へ統合する：
+
+1. **拡張カスケードラダーと `F6_Cascade_Pyramid`（偶対称 44 特徴）**:
+   * 固定期間アンカー（例：`144h/233h`）を排除するため、拡張フィボナッチ階層 `(5..4181)` 上の焦点 9 階層 `k ∈ {2..10}` を定義し、HAR 型カスケード `log_rv`/`log_atr` 比、局所 7 階層ガウシアン／ラプラシアン・ピラミッド（`L0[7]->L3[1]`）、スクイーズ→拡張差分を偶対称ファミリー `F6_Cascade_Pyramid` として統合する（`Y_I2_log_rv` 予測力を大幅向上）。
+2. **フラクタル段差共鳴則（`Δ = +4..+5` ≈ `6.85×..11.1×`）と 5 層再帰ピラミッド**:
+   * 隣接親 `k+1` は自己スケール `k` の遅れと干渉して方向レジーム切替に不適となる一方、**3〜4 段飛ばした相対親 `k+4..k+5`** の予測ボラティリティが方向継続 vs 回帰の切替スイッチとして全スケール普遍に機能する。また、奇数長の焦点群への再帰 3 項畳み込み（`L0[9]->L4[1]`）により、`Macro / Meso / Fast / Continuum / Shear` およびラプラシアン帯域を厳密因果・対数双対対称に抽出する。
+3. **スケール相対 AFS と価格–AFS 極値乖離（Divergence）状態機械**:
+   * 中心化ストキャスティクスを同スケール窓 $S_k$ で平滑化した奇対称 `AFS(k)` および `afs_slope`, `afs_curv` を追加し、価格と AFS の先行／遅行（`afs_lead_bars_norm`）、傾き・曲率同期、前回スイング極値との上下関係（レギュラー／ヒドゥン・ダイバージェンスおよび反転確認制御群）を厳密因果・双対対称に抽出する。
 
 ---
 
@@ -201,3 +211,4 @@ flowchart TD
 | 日付 | Version | 変更概要 | 担当者 / PR |
 |---|---|---|---|
 | 2026-12-14 | 0.1.0 | 初版作成（対数等比スケールラダー上の視点 $k$ 相対座標系、3点以上を含む相対ステンシル、スケール共変ターゲットと普遍モデル $f_\theta$、視点別 5 状況分類、非フラクタル摩擦境界、Cross-Scale 検証プロトコルを体系化） | @makagi / [#206](https://github.com/makagi/MTF_AI_Trade/issues/206) |
+| 2026-12-19 | 0.2.0 | `CS-23`（`K-168..K-171`）を受け、拡張カスケードラダー、`F6_Cascade_Pyramid`、再帰 5 層ピラミッド（`Δ=+4..+5` フラクタル段差則）、およびスケール相対 AFS・価格–AFS ダイバージェンス状態機械を概念体系と共通ライブラリ（`src/scale_relative.py`）へ統合 | @makagi / [#226](https://github.com/makagi/MTF_AI_Trade/issues/226), [#228](https://github.com/makagi/MTF_AI_Trade/issues/228) |
