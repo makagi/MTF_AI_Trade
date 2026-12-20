@@ -24,6 +24,7 @@ from src.scale_relative import (
     compute_scale_covariant_zigzag,
     compute_scale_ladder_pyramid,
     compute_scale_ladder_state,
+    compute_situation_pyramid,
     fit_even_logreg,
     fit_even_ridge,
     fit_odd_ridge,
@@ -758,6 +759,65 @@ def test_classify_scale_k_situation_causal_calibration_invariants(synth_bundle) 
         s2_share_raw = float(np.mean(dom_raw[dom_raw >= 0] == 1))
         s2_share_cal = float(np.mean(dom_cal[valid_cal] == 1))
         assert s2_share_cal < s2_share_raw
+
+
+def test_compute_situation_pyramid_invariants(synth_bundle) -> None:
+    """Verify Situation Pyramid causal shock (0.0), dual EVEN (<1e-10), and discrete dominant symmetry."""
+    df, ladder, stencils, _ = synth_bundle
+    t_shock = 2000
+    df_shk = df.copy()
+    df_shk.iloc[t_shock:, df_shk.columns.get_indexer(["open", "high", "low", "close"])] *= 1.45
+    lad_shk = compute_scale_ladder_state(df_shk, sigma_mode="covariant")
+    st_shk = {k: build_scale_relative_stencil(lad_shk, k) for k in DEFAULT_FOCAL_INDICES}
+
+    df_inv = invert_ohlc_log_dual(df)
+    lad_inv = compute_scale_ladder_state(df_inv, sigma_mode="covariant")
+    st_inv = {k: build_scale_relative_stencil(lad_inv, k) for k in DEFAULT_FOCAL_INDICES}
+
+    sit = {
+        k: classify_scale_k_situation(stencils[k], None, ladder["scales"][DEFAULT_SCALE_LADDER[k]]["sigma"], calibrate_causal=True, min_calib_samples=120)
+        for k in DEFAULT_FOCAL_INDICES
+    }
+    sit_s = {
+        k: classify_scale_k_situation(st_shk[k], None, lad_shk["scales"][DEFAULT_SCALE_LADDER[k]]["sigma"], calibrate_causal=True, min_calib_samples=120)
+        for k in DEFAULT_FOCAL_INDICES
+    }
+    sit_i = {
+        k: classify_scale_k_situation(st_inv[k], None, lad_inv["scales"][DEFAULT_SCALE_LADDER[k]]["sigma"], calibrate_causal=True, min_calib_samples=120)
+        for k in DEFAULT_FOCAL_INDICES
+    }
+
+    sp = compute_situation_pyramid(ladder, sit, focal_ks=DEFAULT_FOCAL_INDICES)
+    sp_s = compute_situation_pyramid(lad_shk, sit_s, focal_ks=DEFAULT_FOCAL_INDICES)
+    sp_i = compute_situation_pyramid(lad_inv, sit_i, focal_ks=DEFAULT_FOCAL_INDICES)
+
+    # Check layer shape (7 focal scales -> L0[7]->L1[5]->L2[3]->L3[1])
+    assert [ly.shape[1] for ly in sp["channels"]["S1_Trend"]["layers"]] == [7, 5, 3, 1]
+
+    for sn in FIVE_STATE_NAMES:
+        for key in ("root", "macro", "meso", "fast", "shear", "lap_01", "lap_12", "lap_23"):
+            a, b, c = sp["channels"][sn][key], sp_s["channels"][sn][key], sp_i["channels"][sn][key]
+            fin_s = np.isfinite(a[:t_shock])
+            assert np.array_equal(fin_s, np.isfinite(b[:t_shock]))
+            assert float(np.max(np.abs(a[:t_shock][fin_s] - b[:t_shock][fin_s]))) == 0.0
+            fin_i = np.isfinite(a)
+            assert np.array_equal(fin_i, np.isfinite(c))
+            assert float(np.max(np.abs(a[fin_i] - c[fin_i]))) < 1e-10
+
+    for mk in ("cross_scale_coherence", "cross_scale_entropy", "shear_l2_norm", "fast_macro_match"):
+        a, b, c = sp[mk], sp_s[mk], sp_i[mk]
+        fin_s = np.isfinite(a[:t_shock])
+        assert np.array_equal(fin_s, np.isfinite(b[:t_shock]))
+        assert float(np.max(np.abs(a[:t_shock][fin_s] - b[:t_shock][fin_s]))) == 0.0
+        fin_i = np.isfinite(a)
+        assert np.array_equal(fin_i, np.isfinite(c))
+        assert float(np.max(np.abs(a[fin_i] - c[fin_i]))) < 1e-10
+
+    for dk in ("dominant_fast", "dominant_meso", "dominant_macro", "dominant_root"):
+        assert np.array_equal(sp[dk][:t_shock], sp_s[dk][:t_shock])
+        assert int(np.sum(sp[dk] != sp_i[dk])) == 0
+        assert int(np.sum(sp[dk] >= 0)) > 200
+
 
 
 
