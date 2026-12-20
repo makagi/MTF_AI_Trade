@@ -1,0 +1,38 @@
+experiment_id: CS-28
+issue: 236
+title: "Situation Pyramid Fast=S3_Exhaust Surgical Audit — Disc->Conf Reproduction, Real-Chart Anatomy, 4x4 Plateau & Pure0 Transfer"
+concept_ref: "CONC-SCL-001 v0.2.0"
+eval_spec: "SPEC-EVAL-001 v1.0.0"
+dataset:
+  symbol: BTCUSD
+  dev_start: "2020-01-01T00:00:00Z"
+  dev_end: "2026-03-31T23:59:59Z"
+  holdout_start_sealed: "2026-04-01T00:00:00Z"
+  fees_bps: [40, 60]
+signal:
+  name: "fast_s3_margin"
+  formula: "fast_S3(t) - max_{c != S3} fast_c(t)"
+  focal_ks: [2, 3, 4, 5, 6, 7, 8, 9, 10]
+  calib_min_samples: 720
+hypotheses:
+  H1_dissection:
+    periods: ["B1", "Disc_B2_B4", "Conf_B5_B6", "B26", "Full_B1_B6", "B2", "B3", "B4", "B5", "B6"]
+    books: ["CS22_E4", "CS26_C1"]
+    sleeves: ["4H_R3", "1D_C1", "1D_S1"]
+    orthogonality: ["z_lap12", "band_macro_box_in_Q2"]
+  H2_real_chart_anatomy:
+    source_book: "CS22_E4_B26"
+    cases: ["Fast=S3 loser", "F:S1xM:S3 winner"]
+  H3_portfolio_and_plateaus:
+    n_strategies: 15
+    soft_damp_mult: 0.55
+    e4_fasts3_margin_thr: [-0.05, 0.00, 0.05, 0.10]
+    e4_fasts3_damp_mult: [0.35, 0.50, 0.65, 0.80]
+    c1_fasts3_margin_thr: [-0.05, 0.00, 0.05, 0.10]
+    c1_fasts3_damp_mult: [0.45, 0.60, 0.75, 0.85]
+invariants:
+  causality_shock_cutoff: "2024-06-01T00:00:00Z"
+  causality_shock_mult: 1.45
+  dual_log_max_err: 1.0e-10
+  exact_flip_strategies: 15
+  mtm_align_max_err: 1.0e-4
