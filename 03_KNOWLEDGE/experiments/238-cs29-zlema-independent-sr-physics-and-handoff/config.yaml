@@ -1,0 +1,23 @@
+experiment_id: CS-29
+issue: 238
+title: "Independent Pure-ZLEMA S/R Physics — Active Scale k* Identification & k -> k+1 Handoff Mechanics"
+eval_spec: "SPEC-EVAL-001 v1.0.0"
+design_principle: "Zero SMA knowledge transfer; independent Pure-ZLEMA log-price field"
+dataset:
+  symbol: BTCUSD
+  dev_start: "2020-01-01T00:00:00Z"
+  dev_end: "2026-03-31T23:59:59Z"
+  holdout_start_sealed: "2026-04-01T00:00:00Z"
+  discovery_blocks: ["B2", "B3", "B4"]
+  confirmation_blocks: ["B5", "B6"]
+ladder:
+  scales: [5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181]
+  focal_ks: [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+  tol_mult: 0.08
+  barrier_mult: 0.50
+  brk_atr_mult: 0.35
+invariants:
+  causality_shock_cutoff: "2024-06-01T00:00:00Z"
+  causality_shock_mult: 1.45
+  dual_log_max_err: 1.0e-10
+  zero_event_mismatches: true
