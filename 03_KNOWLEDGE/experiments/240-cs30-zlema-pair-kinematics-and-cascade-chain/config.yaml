@@ -1,0 +1,24 @@
+experiment_id: 240-cs30-zlema-pair-kinematics-and-cascade-chain
+issue: 240
+title: "CS-30: Pure-ZLEMA Ultra-Macro (..17711), Adjacent Pair 6-State Kinematics & Multi-Scale Cascade Chain Audit (1m/1h/4h/1d + Decision Utility)"
+status: running
+data:
+  symbol: BTCUSD
+  dev_universe: "2020-01-01 .. 2026-03-31"
+  holdout_sealed_after: "2026-04-01T00:00:00Z"
+  timeframes: ["1m", "1h", "4h", "1d"]
+  oos_blocks: ["B2", "B3", "B4", "B5", "B6"]
+  discovery_blocks: ["B2", "B3", "B4"]
+  confirmation_blocks: ["B5", "B6"]
+methodology:
+  independent_from_sma: true
+  ladder: [5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711]
+  pair_v_flat: 0.12
+  pair_dgap_thr: 0.035
+  round_trip_cost: 0.0040
+  friction_floor_8x: 0.0320
+  h5_executable_ks: [6, 7, 8, 9]
+  invariants:
+    causality_max_diff: 0.0
+    dual_max_err: 1.0e-10
+    dual_discrete_mismatches: 0

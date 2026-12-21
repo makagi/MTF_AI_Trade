@@ -28,6 +28,10 @@ from scipy.signal import lfilter
 ZLEMA_SR_LADDER: tuple[int, ...] = (
     5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181
 )
+# Extended 18-scale log-geometric ZLEMA ladder up to 17711 bars (supports 1m/1h/4h/1d ultra-macro).
+ZLEMA_ULTRA_LADDER: tuple[int, ...] = (
+    5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711
+)
 ZLEMA_FOCAL_KS: tuple[int, ...] = (2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)
 
 TOUCH_SUBTYPES: tuple[str, ...] = ("CLEAN_TOUCH", "WICK_RECLAIM", "CLOSE_BREAK")
@@ -37,6 +41,19 @@ HANDOFF_ARCHETYPES: tuple[str, ...] = (
     "B2_HANDOFF_KP1_SANDWICH",
     "C_CASCADE_KP2_HOLD",
     "D_DEEP_BREAKDOWN",
+)
+PAIR_STATES: tuple[str, ...] = (
+    "PARALLEL_TREND",          # 0: Same-direction slopes, steady inter-line gap
+    "DIVERGING_TREND",         # 1: Same-direction slopes, widening gap (acceleration)
+    "CONVERGING_PULLBACK",     # 2: Same-direction slopes, narrowing gap (pullback/decel)
+    "COUNTER_CROSS_APPROACH",  # 3: Opposite slopes, narrowing gap approaching cross
+    "COUNTER_DIVERGING",       # 4: Opposite slopes, widening gap after cross
+    "OSCILLATING_CHOP",        # 5: Repeated crosses or flat/tangled vibration
+)
+PRICE_POSITIONS: tuple[str, ...] = (
+    "OUTSIDE_WITH",     # 0: Price beyond Z_k on the pair stack side
+    "INSIDE_CORRIDOR",  # 1: Price strictly between Z_k and Z_{k+1}
+    "OUTSIDE_BROKEN",   # 2: Price beyond Z_{k+1} against the pair stack
 )
 
 
@@ -729,15 +746,253 @@ def analyze_zlema_handoffs(
     return out
 
 
+def compute_zlema_pair_geometry(
+    ladder_state: Mapping[str, Any],
+    k_idx: int,
+    *,
+    v_flat: float = 0.12,
+    dgap_thr: float = 0.035,
+) -> dict[str, np.ndarray]:
+    """Compute strictly causal, exact log-dual-symmetric (Z_k, Z_{k+1}) pair kinematics.
+
+    Parity invariants under `D(lc) = 2 * lp0 - lc`:
+      - Strictly ODD: `gap_signed`, `order_sign`
+      - Strictly EVEN: `abs_gap`, `d_abs_gap`, `cross_cnt`, `vel_flip_cnt`,
+        `state_id` (`0..5` matching `PAIR_STATES`, `-1` invalid),
+        `price_pos_id` (`0..2` matching `PRICE_POSITIONS`, `-1` invalid)
+    """
+    ladder = tuple(int(s) for s in ladder_state["ladder"])
+    k = int(k_idx)
+    if k < 0 or k + 1 >= len(ladder):
+        raise ValueError(f"k_idx={k} out of range for ladder length {len(ladder)}")
+
+    lc = np.asarray(ladder_state["lc"], dtype=float)
+    sd0 = ladder_state["scales"][ladder[k]]
+    sd1 = ladder_state["scales"][ladder[k + 1]]
+
+    n = len(lc)
+    S_k = int(sd0["scale"])
+    d_k = int(sd0["d_k"])
+    z0, sig0, v0 = sd0["z"], sd0["sigma"], sd0["vel"]
+    z1, v1 = sd1["z"], sd1["vel"]
+    eps = 1e-11
+
+    ok = (
+        np.isfinite(z0)
+        & np.isfinite(z1)
+        & np.isfinite(sig0)
+        & (sig0 > 1e-8)
+        & np.isfinite(v0)
+        & np.isfinite(v1)
+    )
+    sig_safe = np.where(ok, sig0, 1.0)
+
+    gap_signed = np.where(ok, (z0 - z1) / sig_safe, np.nan)
+    abs_gap = np.abs(gap_signed)
+    abs_gap_prev = _shift_causal(abs_gap, d_k)
+    d_abs_gap = np.where(ok & np.isfinite(abs_gap_prev), abs_gap - abs_gap_prev, np.nan)
+
+    order_sign = np.where(
+        ok,
+        np.where(gap_signed > eps, 1, np.where(gap_signed < -eps, -1, 0)),
+        0,
+    ).astype(np.int8)
+
+    os_prev = np.zeros(n, dtype=np.int8)
+    if n > 1:
+        os_prev[1:] = order_sign[:-1]
+    crossed = ((order_sign.astype(np.int16) * os_prev.astype(np.int16)) < 0).astype(float)
+    win_cross = max(4, S_k // 2)
+    cross_cnt = pd.Series(crossed).rolling(win_cross, min_periods=1).sum().to_numpy(dtype=float)
+
+    v0_prev = _shift_causal(v0, 1)
+    vflip = np.where(
+        np.isfinite(v0) & np.isfinite(v0_prev),
+        np.where(v0 * v0_prev < -1e-24, 1.0, 0.0),
+        0.0,
+    )
+    vel_flip_cnt = pd.Series(vflip).rolling(S_k, min_periods=1).sum().to_numpy(dtype=float)
+
+    state_id = np.full(n, -1, dtype=np.int8)
+    valid_st = ok & np.isfinite(d_abs_gap)
+
+    same_dir = valid_st & (v0 * v1 > 1e-24)
+    opp_dir = valid_st & (v0 * v1 <= 1e-24)
+    both_flat = valid_st & (np.abs(v0) < v_flat) & (np.abs(v1) < v_flat)
+    is_osc = valid_st & ((cross_cnt >= 2.0) | (both_flat & (abs_gap < 0.08)) | (order_sign == 0))
+
+    state_id[is_osc] = 5
+    rem = valid_st & (~is_osc)
+
+    rem_same = rem & same_dir
+    state_id[rem_same & (d_abs_gap > dgap_thr)] = 1
+    state_id[rem_same & (d_abs_gap < -dgap_thr)] = 2
+    state_id[rem_same & (np.abs(d_abs_gap) <= dgap_thr)] = 0
+
+    rem_opp = rem & opp_dir
+    state_id[rem_opp & (d_abs_gap <= 0.0)] = 3
+    state_id[rem_opp & (d_abs_gap > 0.0)] = 4
+
+    price_pos_id = np.full(n, -1, dtype=np.int8)
+    ok_pos = ok & (order_sign != 0)
+    d_lc_z0 = order_sign.astype(float) * (lc - z0)
+    d_lc_z1 = order_sign.astype(float) * (lc - z1)
+    price_pos_id[ok_pos & (d_lc_z0 >= 0.0)] = 0
+    price_pos_id[ok_pos & (d_lc_z0 < 0.0) & (d_lc_z1 >= 0.0)] = 1
+    price_pos_id[ok_pos & (d_lc_z1 < 0.0)] = 2
+
+    return {
+        "gap_signed": gap_signed,
+        "abs_gap": abs_gap,
+        "d_abs_gap": d_abs_gap,
+        "order_sign": order_sign,
+        "cross_cnt": cross_cnt,
+        "vel_flip_cnt": vel_flip_cnt,
+        "state_id": state_id,
+        "price_pos_id": price_pos_id,
+    }
+
+
+def compute_zlema_pair_ladder(
+    ladder_state: Mapping[str, Any],
+    pair_ks: Sequence[int] | None = None,
+    *,
+    v_flat: float = 0.12,
+    dgap_thr: float = 0.035,
+) -> dict[int, dict[str, np.ndarray]]:
+    """Compute `(Z_k, Z_{k+1})` pair geometry across all requested scale indices."""
+    n_scales = len(ladder_state["ladder"])
+    ks = tuple(range(0, n_scales - 1)) if pair_ks is None else tuple(int(k) for k in pair_ks)
+    return {
+        k: compute_zlema_pair_geometry(ladder_state, k, v_flat=v_flat, dgap_thr=dgap_thr)
+        for k in ks
+    }
+
+
+def compute_zlema_cascade_state(
+    pair_ladder: Mapping[int, Mapping[str, np.ndarray]],
+    k_idx: int,
+) -> dict[str, np.ndarray]:
+    """Compute strictly causal, strictly EVEN coupled cascade state for `P_k <-> P_{k+1}` (and `P_{k+2}`).
+
+    Returns:
+      - `co_aligned`: `+1` (same order_sign), `-1` (opposite order_sign), `0` (invalid)
+      - `coupled_id`: `state_k * 6 + state_{k+1}` in `0..35` (`-1` if invalid)
+      - `upward_breakdown_level`: `0` (low: co-aligned PAR/DIV), `1` (mild: co CONV/OSC),
+        `2` (elevated: co CTR_X/CTR_DIV or counter PAR/DIV/OSC),
+        `3` (severe: counter CONV/CTR_X/CTR_DIV), `-1` (invalid)
+      - `upward_ignition_flag`: `1` when child `DIVERGING_TREND` co-aligned while parent stalled (`CONV/CTR_X/OSC`)
+      - `cascade_collapse_trap`: `1` on high-collapse / snapback coupled cells
+        (`CTR_X x CONV` or `CTR_DIV x {CTR_X, CTR_DIV}` or `OSC x CTR_DIV`)
+      - `two_hop_breakdown_front`: when `k+2` exists, tracks wave progression into grandparent (`0..3`, `-1` N/A)
+    """
+    k = int(k_idx)
+    if k not in pair_ladder or (k + 1) not in pair_ladder:
+        raise ValueError(f"Both k={k} and k+1={k + 1} must exist in pair_ladder")
+
+    pk = pair_ladder[k]
+    pp = pair_ladder[k + 1]
+    sk = np.asarray(pk["state_id"], dtype=np.int8)
+    sp = np.asarray(pp["state_id"], dtype=np.int8)
+    ok_sign = np.asarray(pk["order_sign"], dtype=np.int8)
+    op_sign = np.asarray(pp["order_sign"], dtype=np.int8)
+    n = len(sk)
+
+    valid = (sk >= 0) & (sp >= 0)
+    prod = ok_sign.astype(np.int16) * op_sign.astype(np.int16)
+    co_aligned = np.where(valid, np.where(prod > 0, 1, np.where(prod < 0, -1, 0)), 0).astype(np.int8)
+
+    coupled_id = np.where(valid, sk.astype(np.int16) * 6 + sp.astype(np.int16), -1).astype(np.int8)
+
+    up_brk = np.full(n, -1, dtype=np.int8)
+    co_pos = valid & (co_aligned == 1)
+    co_neg = valid & (co_aligned == -1)
+    up_brk[co_pos & np.isin(sk, [0, 1])] = 0
+    up_brk[co_pos & np.isin(sk, [2, 5])] = 1
+    up_brk[co_pos & np.isin(sk, [3, 4])] = 2
+    up_brk[co_neg & np.isin(sk, [0, 1, 5])] = 2
+    up_brk[co_neg & np.isin(sk, [2, 3, 4])] = 3
+    up_brk[valid & (co_aligned == 0)] = 1
+
+    up_ign = (valid & (sk == 1) & (co_aligned == 1) & np.isin(sp, [2, 3, 5])).astype(np.int8)
+
+    trap = (
+        valid
+        & (
+            ((sk == 3) & (sp == 2))
+            | ((sk == 4) & np.isin(sp, [3, 4]))
+            | ((sk == 5) & (sp == 4))
+            | ((sk == 3) & (sp == 3))
+        )
+    ).astype(np.int8)
+
+    two_hop = np.full(n, -1, dtype=np.int8)
+    if (k + 2) in pair_ladder:
+        sg = np.asarray(pair_ladder[k + 2]["state_id"], dtype=np.int8)
+        v3 = valid & (sg >= 0)
+        two_hop[v3 & np.isin(sk, [0, 1]) & np.isin(sp, [0, 1])] = 0
+        two_hop[v3 & np.isin(sk, [3, 4]) & np.isin(sp, [0, 1])] = 1
+        two_hop[v3 & np.isin(sk, [2, 3, 4]) & (sp == 2)] = 2
+        two_hop[v3 & np.isin(sk, [3, 4]) & np.isin(sp, [3, 4])] = 3
+
+    return {
+        "co_aligned": co_aligned,
+        "coupled_id": coupled_id,
+        "upward_breakdown_level": up_brk,
+        "upward_ignition_flag": up_ign,
+        "cascade_collapse_trap": trap,
+        "two_hop_breakdown_front": two_hop,
+    }
+
+
+def compute_conditional_transfer_entropy(
+    src: np.ndarray,
+    cur: np.ndarray,
+    nxt: np.ndarray,
+    *,
+    n_states: int = 6,
+    min_samples: int = 100,
+) -> float:
+    """Exact empirical conditional mutual information `I(src; nxt | cur)` in bits."""
+    s_arr = np.asarray(src)
+    c_arr = np.asarray(cur)
+    y_arr = np.asarray(nxt)
+    m = (s_arr >= 0) & (c_arr >= 0) & (y_arr >= 0) & (s_arr < n_states) & (c_arr < n_states) & (y_arr < n_states)
+    n_ok = int(np.sum(m))
+    if n_ok < int(min_samples):
+        return float("nan")
+    s = s_arr[m].astype(np.int64)
+    c = c_arr[m].astype(np.int64)
+    y = y_arr[m].astype(np.int64)
+    idx_csy = (c * n_states + s) * n_states + y
+    cnt_csy = np.bincount(idx_csy, minlength=n_states**3).reshape(n_states, n_states, n_states).astype(float)
+    cnt_cs = cnt_csy.sum(axis=2, keepdims=True)
+    cnt_cy = cnt_csy.sum(axis=1, keepdims=True)
+    cnt_c = cnt_csy.sum(axis=(1, 2), keepdims=True)
+
+    p_csy = cnt_csy / float(n_ok)
+    mask = cnt_csy > 0.0
+    num = cnt_csy[mask] * np.broadcast_to(cnt_c, cnt_csy.shape)[mask]
+    den = np.broadcast_to(cnt_cs, cnt_csy.shape)[mask] * np.broadcast_to(cnt_cy, cnt_csy.shape)[mask]
+    return float(np.sum(p_csy[mask] * np.log2(np.maximum(num / np.maximum(den, 1e-18), 1e-18))))
+
+
 __all__ = [
     "ZLEMA_SR_LADDER",
+    "ZLEMA_ULTRA_LADDER",
     "ZLEMA_FOCAL_KS",
     "TOUCH_SUBTYPES",
     "HANDOFF_ARCHETYPES",
+    "PAIR_STATES",
+    "PRICE_POSITIONS",
     "zlema_params",
     "compute_zlema_log",
     "compute_zlema_sr_ladder",
     "detect_zlema_sr_touches",
     "compute_causal_active_sr_scale",
     "analyze_zlema_handoffs",
+    "compute_zlema_pair_geometry",
+    "compute_zlema_pair_ladder",
+    "compute_zlema_cascade_state",
+    "compute_conditional_transfer_entropy",
 ]
