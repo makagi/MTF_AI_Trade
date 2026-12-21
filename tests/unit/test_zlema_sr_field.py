@@ -7,8 +7,14 @@ import pandas as pd
 
 from src.mtf_bb_field import invert_ohlc_log_dual
 from src.zlema_sr_field import (
+    PAIR_STATES,
+    PRICE_POSITIONS,
+    ZLEMA_ULTRA_LADDER,
     analyze_zlema_handoffs,
     compute_causal_active_sr_scale,
+    compute_conditional_transfer_entropy,
+    compute_zlema_cascade_state,
+    compute_zlema_pair_ladder,
     compute_zlema_sr_ladder,
     detect_zlema_sr_touches,
 )
@@ -130,3 +136,91 @@ def test_zlema_sr_field_strict_causality_and_dual_symmetry() -> None:
             assert a["tau_kp1"] == b["tau_kp1"]
             assert abs(a["gap_k_kp1"] - b["gap_k_kp1"]) < 1e-10
             assert abs(a["break_impulse"] - b["break_impulse"]) < 1e-10
+
+
+def test_zlema_pair_kinematics_and_cascade_causality_and_dual_symmetry() -> None:
+    """Verify strict causality (0.0) and exact log-dual symmetry (<1e-10, 0 mismatches)
+    for adjacent-pair 6-state geometry and multi-scale cascade state APIs."""
+    assert len(PAIR_STATES) == 6
+    assert len(PRICE_POSITIONS) == 3
+    assert ZLEMA_ULTRA_LADDER[-1] == 17711
+
+    df = _make_synth_ohlc(n=2400, seed=42)
+    ladder_sub = (5, 8, 13, 21, 34, 55, 89, 144, 233, 377)
+    pair_ks = (2, 3, 4, 5, 6, 7, 8)
+    coupled_ks = (2, 3, 4, 5, 6, 7)
+
+    lad_ref = compute_zlema_sr_ladder(df, ladder=ladder_sub)
+    pair_ref = compute_zlema_pair_ladder(lad_ref, pair_ks=pair_ks)
+    casc_ref = {k: compute_zlema_cascade_state(pair_ref, k) for k in coupled_ks}
+
+    # Ensure all 6 pair states actually populate on synthetic series
+    all_states = np.concatenate([pair_ref[k]["state_id"] for k in pair_ks])
+    for sid in range(6):
+        assert int(np.sum(all_states == sid)) > 0, f"Missing pair state {PAIR_STATES[sid]}"
+
+    # 1) Strict causality under future shock at t_shock = 1800
+    t_shock = 1800
+    df_s = df.copy()
+    df_s.iloc[t_shock:, :] *= 1.45
+    lad_s = compute_zlema_sr_ladder(df_s, ladder=ladder_sub)
+    pair_s = compute_zlema_pair_ladder(lad_s, pair_ks=pair_ks)
+    casc_s = {k: compute_zlema_cascade_state(pair_s, k) for k in coupled_ks}
+    sl_pre = slice(0, t_shock)
+
+    for k in pair_ks:
+        for fk in ("gap_signed", "abs_gap", "d_abs_gap", "cross_cnt", "vel_flip_cnt"):
+            assert _max_abs_diff_strict(pair_ref[k][fk], pair_s[k][fk], sl_pre) == 0.0
+        for ik in ("order_sign", "state_id", "price_pos_id"):
+            assert np.array_equal(pair_ref[k][ik][sl_pre], pair_s[k][ik][sl_pre])
+
+    for k in coupled_ks:
+        for ck in (
+            "co_aligned",
+            "coupled_id",
+            "upward_breakdown_level",
+            "upward_ignition_flag",
+            "cascade_collapse_trap",
+            "two_hop_breakdown_front",
+        ):
+            assert np.array_equal(casc_ref[k][ck][sl_pre], casc_s[k][ck][sl_pre])
+
+    # 2) Exact log-dual symmetry
+    p0 = float(df["close"].iloc[0])
+    df_d = invert_ohlc_log_dual(df, p0=p0)
+    lad_d = compute_zlema_sr_ladder(df_d, ladder=ladder_sub)
+    pair_d = compute_zlema_pair_ladder(lad_d, pair_ks=pair_ks)
+    casc_d = {k: compute_zlema_cascade_state(pair_d, k) for k in coupled_ks}
+    sl_all = slice(None)
+
+    for k in pair_ks:
+        # Strictly ODD
+        assert _max_abs_diff_strict(pair_ref[k]["gap_signed"], -pair_d[k]["gap_signed"], sl_all) < 1e-10
+        assert np.array_equal(pair_ref[k]["order_sign"], -pair_d[k]["order_sign"])
+        # Strictly EVEN
+        for ek in ("abs_gap", "d_abs_gap", "cross_cnt", "vel_flip_cnt"):
+            assert _max_abs_diff_strict(pair_ref[k][ek], pair_d[k][ek], sl_all) < 1e-10
+        assert np.array_equal(pair_ref[k]["state_id"], pair_d[k]["state_id"])
+        assert np.array_equal(pair_ref[k]["price_pos_id"], pair_d[k]["price_pos_id"])
+
+    for k in coupled_ks:
+        for ck in (
+            "co_aligned",
+            "coupled_id",
+            "upward_breakdown_level",
+            "upward_ignition_flag",
+            "cascade_collapse_trap",
+            "two_hop_breakdown_front",
+        ):
+            assert np.array_equal(casc_ref[k][ck], casc_d[k][ck])
+
+    # 3) Conditional transfer entropy invariants (non-negative & exact dual invariant)
+    h = 7
+    te_ref = compute_conditional_transfer_entropy(
+        pair_ref[3]["state_id"][:-h], pair_ref[4]["state_id"][:-h], pair_ref[4]["state_id"][h:]
+    )
+    te_dual = compute_conditional_transfer_entropy(
+        pair_d[3]["state_id"][:-h], pair_d[4]["state_id"][:-h], pair_d[4]["state_id"][h:]
+    )
+    assert np.isfinite(te_ref) and te_ref > 0.0
+    assert abs(te_ref - te_dual) < 1e-12
