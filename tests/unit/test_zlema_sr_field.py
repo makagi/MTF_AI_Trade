@@ -15,6 +15,7 @@ from src.zlema_sr_field import (
     compute_conditional_transfer_entropy,
     compute_zlema_cascade_state,
     compute_zlema_pair_ladder,
+    compute_zlema_projected_reach_field,
     compute_zlema_sr_ladder,
     detect_zlema_sr_touches,
 )
@@ -224,3 +225,54 @@ def test_zlema_pair_kinematics_and_cascade_causality_and_dual_symmetry() -> None
     )
     assert np.isfinite(te_ref) and te_ref > 0.0
     assert abs(te_ref - te_dual) < 1e-12
+
+
+def test_zlema_projected_reach_field_causality_and_dual_symmetry() -> None:
+    """Verify strict causality (0.0) and exact log-dual mirror/parity symmetry (<1e-10)
+    for `compute_zlema_projected_reach_field`."""
+    df = _make_synth_ohlc(n=2400, seed=99)
+    ladder_sub = (5, 8, 13, 21, 34, 55, 89, 144, 233, 377)
+    lad_ref = compute_zlema_sr_ladder(df, ladder=ladder_sub)
+    reach_ref = {k: compute_zlema_projected_reach_field(lad_ref, k) for k in (2, 3, 4, 5)}
+
+    # 1) Strict causality under future shock
+    t_shock = 1800
+    df_s = df.copy()
+    df_s.iloc[t_shock:, :] *= 1.45
+    lad_s = compute_zlema_sr_ladder(df_s, ladder=ladder_sub)
+    reach_s = {k: compute_zlema_projected_reach_field(lad_s, k) for k in (2, 3, 4, 5)}
+    sl_pre = slice(0, t_shock)
+    for k in (2, 3, 4, 5):
+        for fk in (
+            "proj_linear_delta", "proj_curv_delta", "proj_rail_gap",
+            "runway_any_long", "runway_any_short",
+            "runway_opp_long", "runway_opp_short",
+            "ix_room_long", "ix_room_short",
+            "wall_cap_asymmetry", "min_opp_wall_dist",
+        ):
+            assert _max_abs_diff_strict(reach_ref[k][fk], reach_s[k][fk], sl_pre) == 0.0
+        for ik in ("is_open_sky_long", "is_open_sky_short"):
+            assert np.array_equal(reach_ref[k][ik][sl_pre], reach_s[k][ik][sl_pre])
+
+    # 2) Exact log-dual symmetry
+    p0 = float(df["close"].iloc[0])
+    df_d = invert_ohlc_log_dual(df, p0=p0)
+    lad_d = compute_zlema_sr_ladder(df_d, ladder=ladder_sub)
+    reach_d = {k: compute_zlema_projected_reach_field(lad_d, k) for k in (2, 3, 4, 5)}
+    sl_all = slice(None)
+    for k in (2, 3, 4, 5):
+        # Strictly ODD
+        for ok in ("proj_linear_delta", "proj_curv_delta", "proj_rail_gap", "wall_cap_asymmetry"):
+            assert _max_abs_diff_strict(reach_ref[k][ok], -reach_d[k][ok], sl_all) < 1e-10
+        # Strictly EVEN
+        assert _max_abs_diff_strict(reach_ref[k]["min_opp_wall_dist"], reach_d[k]["min_opp_wall_dist"], sl_all) < 1e-10
+        # Exact mirror pairs (long(D) == short(orig))
+        for kl, ks in (
+            ("runway_any_long", "runway_any_short"),
+            ("runway_opp_long", "runway_opp_short"),
+            ("ix_room_long", "ix_room_short"),
+        ):
+            assert _max_abs_diff_strict(reach_ref[k][kl], reach_d[k][ks], sl_all) < 1e-10
+            assert _max_abs_diff_strict(reach_ref[k][ks], reach_d[k][kl], sl_all) < 1e-10
+        assert np.array_equal(reach_ref[k]["is_open_sky_long"], reach_d[k]["is_open_sky_short"])
+        assert np.array_equal(reach_ref[k]["is_open_sky_short"], reach_d[k]["is_open_sky_long"])
