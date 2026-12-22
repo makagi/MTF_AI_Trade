@@ -1,0 +1,24 @@
+experiment_id: 242-cs31-cross-domain-respiration-zlema-cascade-and-reach
+issue: 242
+title: "CS-31: Cross-Domain Synthesis — Scale-k Respiration & Timing for ZLEMA 6-State Transitions, ZLEMA Projected Reach/Wall Physics & Orthogonal Portfolio Fusion"
+status: running
+data:
+  symbol: BTCUSD
+  dev_universe: "2020-01-01 .. 2026-03-31"
+  holdout_sealed_after: "2026-04-01T00:00:00Z"
+  oos_blocks: ["B2", "B3", "B4", "B5", "B6"]
+  discovery_blocks: ["B2", "B3", "B4"]
+  confirmation_blocks: ["B5", "B6"]
+methodology:
+  zlema_ladder: [5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711]
+  h1_transition_ks: [3, 4, 5, 6, 7, 8, 9]
+  h2_reach_ks: [4, 5, 6, 7, 8, 9]
+  h3_baseline_ref: "CS28_C3_Plus_FastS3Damp"
+  h3_sleeve_ks:
+    4H_R3: 5
+    1D_C1: 7
+    1D_S1: 7
+  invariants:
+    causality_max_diff: 0.0
+    dual_max_err: 1.0e-10
+    dual_discrete_mismatches: 0

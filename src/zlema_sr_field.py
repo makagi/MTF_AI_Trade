@@ -977,6 +977,133 @@ def compute_conditional_transfer_entropy(
     return float(np.sum(p_csy[mask] * np.log2(np.maximum(num / np.maximum(den, 1e-18), 1e-18))))
 
 
+def compute_zlema_projected_reach_field(
+    ladder_state: Mapping[str, Any],
+    k_idx: int,
+    *,
+    horizon_bars: int | None = None,
+    wall_min_offset: int = 2,
+    wall_max_offset: int = 5,
+    max_runway_sigma: float = 3.0,
+) -> dict[str, np.ndarray]:
+    """Compute strictly causal, exact log-dual-symmetric ZLEMA projected rail & wall reach field.
+
+    Captures two physical determinants of how far price can travel over scale `k`:
+      1. Kinematic projection of `Z_k` (`proj_linear_delta`, `proj_curv_delta`, `proj_rail_gap`)
+         in `sigma_k` units over `h = horizon_bars` (defaults to `S_k`).
+      2. Ahead higher-scale ZLEMA obstacles (`m in [k + wall_min_offset .. k + wall_max_offset]`):
+         - `runway_any_long` / `runway_any_short`: distance to nearest higher ZLEMA ahead
+         - `runway_opp_long` / `runway_opp_short`: distance to nearest OPPOSING-slope higher ZLEMA ahead
+         - `ix_room_long` / `ix_room_short`: remaining room to dynamic kinematic intersection ceiling `(tau*, P*)`
+
+    Dual-symmetry invariants under `D(lc) = 2 * lp0 - lc`:
+      - Strictly ODD: `proj_linear_delta`, `proj_curv_delta`, `proj_rail_gap`, `wall_cap_asymmetry`
+      - Exact mirror pairs (`long(D) == short(orig)`): `runway_any_*`, `runway_opp_*`, `ix_room_*`, `is_open_sky_*`
+      - Strictly EVEN: `min_opp_wall_dist`
+    """
+    ladder = tuple(int(s) for s in ladder_state["ladder"])
+    k = int(k_idx)
+    if k < 0 or k >= len(ladder):
+        raise ValueError(f"k_idx={k} out of range for ladder length {len(ladder)}")
+
+    lc = np.asarray(ladder_state["lc"], dtype=float)
+    n = len(lc)
+    sd = ladder_state["scales"][ladder[k]]
+    S_k = int(sd["scale"])
+    d_k = int(sd["d_k"])
+    h = float(S_k if horizon_bars is None else int(horizon_bars))
+    z_k = sd["z"]
+    sig_k = sd["sigma"]
+    eps = 1e-11
+    cap = float(max_runway_sigma)
+
+    ok_k = np.isfinite(z_k) & np.isfinite(sig_k) & (sig_k > 1e-8)
+    sig_safe = np.where(ok_k, sig_k, 1.0)
+
+    # Raw per-bar log-slope g_k and per-bar acceleration a_k (strictly ODD)
+    z_prev = _shift_causal(z_k, d_k)
+    g_k = np.where(ok_k & np.isfinite(z_prev), (z_k - z_prev) / float(d_k), np.nan)
+    g_prev = _shift_causal(g_k, d_k)
+    a_k = np.where(np.isfinite(g_k) & np.isfinite(g_prev), (g_k - g_prev) / float(d_k), np.nan)
+
+    proj_linear_delta = np.where(np.isfinite(g_k), (g_k * h) / sig_safe, np.nan)
+    proj_curv_delta = np.where(
+        np.isfinite(g_k) & np.isfinite(a_k),
+        (g_k * h + 0.25 * a_k * h * h) / sig_safe,
+        proj_linear_delta,
+    )
+    proj_rail_gap = np.where(np.isfinite(g_k), (z_k + g_k * h - lc) / sig_safe, np.nan)
+
+    # Higher-scale ZLEMA obstacles (strictly scale-relative offsets k+wall_min_offset .. k+wall_max_offset)
+    runway_any_long = np.where(ok_k, cap, np.nan)
+    runway_any_short = np.where(ok_k, cap, np.nan)
+    runway_opp_long = np.where(ok_k, cap, np.nan)
+    runway_opp_short = np.where(ok_k, cap, np.nan)
+    ix_room_long = np.where(ok_k, cap, np.nan)
+    ix_room_short = np.where(ok_k, cap, np.nan)
+
+    # Reference positive speed toward wall (symmetric for long/short)
+    v_ref_base = 0.50 * sig_safe / max(h, 1.0)
+    v_push_long = np.where(np.isfinite(g_k), np.maximum(g_k, v_ref_base), v_ref_base)
+    v_push_short = np.where(np.isfinite(g_k), np.maximum(-g_k, v_ref_base), v_ref_base)
+
+    m_lo = k + int(wall_min_offset)
+    m_hi = min(len(ladder) - 1, k + int(wall_max_offset))
+    for m in range(m_lo, m_hi + 1):
+        sd_m = ladder_state["scales"][ladder[m]]
+        z_m = sd_m["z"]
+        d_m = int(sd_m["d_k"])
+        z_m_prev = _shift_causal(z_m, d_m)
+        g_m = np.where(np.isfinite(z_m) & np.isfinite(z_m_prev), (z_m - z_m_prev) / float(d_m), np.nan)
+
+        ok_m = ok_k & np.isfinite(z_m)
+        dist_up = np.where(ok_m, (z_m - lc) / sig_safe, np.nan)
+        dist_dn = np.where(ok_m, (lc - z_m) / sig_safe, np.nan)
+
+        # Any ahead higher ZLEMA
+        up_m = ok_m & (z_m - lc > eps)
+        dn_m = ok_m & (lc - z_m > eps)
+        runway_any_long = np.where(up_m, np.minimum(runway_any_long, np.minimum(cap, dist_up)), runway_any_long)
+        runway_any_short = np.where(dn_m, np.minimum(runway_any_short, np.minimum(cap, dist_dn)), runway_any_short)
+
+        # Opposing-slope ahead higher ZLEMA & kinematic future intersection ceiling
+        ok_gm = ok_m & np.isfinite(g_m)
+        opp_up = ok_gm & (z_m - lc > eps) & (g_m < -eps)
+        opp_dn = ok_gm & (lc - z_m > eps) & (g_m > eps)
+        runway_opp_long = np.where(opp_up, np.minimum(runway_opp_long, np.minimum(cap, dist_up)), runway_opp_long)
+        runway_opp_short = np.where(opp_dn, np.minimum(runway_opp_short, np.minimum(cap, dist_dn)), runway_opp_short)
+
+        # Dynamic intersection room: tau* = (z_m - lc) / (v_push - g_m), room = (v_push * tau*) / sigma_k
+        denom_up = np.maximum(v_push_long - g_m, 1e-12)
+        room_up = np.where(opp_up, (v_push_long * (z_m - lc) / denom_up) / sig_safe, cap)
+        ix_room_long = np.where(opp_up, np.minimum(ix_room_long, np.minimum(cap, room_up)), ix_room_long)
+
+        denom_dn = np.maximum(v_push_short + g_m, 1e-12)
+        room_dn = np.where(opp_dn, (v_push_short * (lc - z_m) / denom_dn) / sig_safe, cap)
+        ix_room_short = np.where(opp_dn, np.minimum(ix_room_short, np.minimum(cap, room_dn)), ix_room_short)
+
+    wall_cap_asymmetry = np.where(ok_k, runway_opp_long - runway_opp_short, np.nan)
+    min_opp_wall_dist = np.where(ok_k, np.minimum(runway_opp_long, runway_opp_short), np.nan)
+    is_open_sky_long = np.where(ok_k, (runway_opp_long >= 1.5).astype(np.int8), -1).astype(np.int8)
+    is_open_sky_short = np.where(ok_k, (runway_opp_short >= 1.5).astype(np.int8), -1).astype(np.int8)
+
+    return {
+        "proj_linear_delta": proj_linear_delta,
+        "proj_curv_delta": proj_curv_delta,
+        "proj_rail_gap": proj_rail_gap,
+        "runway_any_long": runway_any_long,
+        "runway_any_short": runway_any_short,
+        "runway_opp_long": runway_opp_long,
+        "runway_opp_short": runway_opp_short,
+        "ix_room_long": ix_room_long,
+        "ix_room_short": ix_room_short,
+        "wall_cap_asymmetry": wall_cap_asymmetry,
+        "min_opp_wall_dist": min_opp_wall_dist,
+        "is_open_sky_long": is_open_sky_long,
+        "is_open_sky_short": is_open_sky_short,
+    }
+
+
 __all__ = [
     "ZLEMA_SR_LADDER",
     "ZLEMA_ULTRA_LADDER",
@@ -995,4 +1122,5 @@ __all__ = [
     "compute_zlema_pair_ladder",
     "compute_zlema_cascade_state",
     "compute_conditional_transfer_entropy",
+    "compute_zlema_projected_reach_field",
 ]
