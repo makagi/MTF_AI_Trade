@@ -55,6 +55,7 @@ PRICE_POSITIONS: tuple[str, ...] = (
     "INSIDE_CORRIDOR",  # 1: Price strictly between Z_k and Z_{k+1}
     "OUTSIDE_BROKEN",   # 2: Price beyond Z_{k+1} against the pair stack
 )
+ZLEMA_KERNEL_U_GRID: tuple[float, ...] = (0.0, 0.1, 0.2, 0.35, 0.5, 0.75, 1.0)
 
 
 def zlema_params(period: int) -> tuple[int, float, int]:
@@ -1104,6 +1105,397 @@ def compute_zlema_projected_reach_field(
     }
 
 
+def _zero_intercept_ridge(X: np.ndarray, y: np.ndarray, alpha: float) -> np.ndarray:
+    """Closed-form zero-intercept Ridge on strictly ODD features/targets (exact log-dual invariance)."""
+    p = X.shape[1]
+    a_mat = X.T @ X + float(alpha) * np.eye(p, dtype=float)
+    b_vec = X.T @ y
+    return np.linalg.solve(a_mat, b_vec)
+
+
+def fit_zlema_2branch_kernels_causal(
+    ladder_state: Mapping[str, Any],
+    pair_ladder: Mapping[int, Mapping[str, np.ndarray]],
+    solve_ks: Sequence[int],
+    train_end_idx: int,
+    *,
+    horizon_max: int = 144,
+    ridge_alpha: float = 40.0,
+    u_grid: Sequence[float] = ZLEMA_KERNEL_U_GRID,
+) -> dict[str, Any]:
+    """Causally calibrate universal 6-state 2-branch (`hold` vs `trans`) dimensionless ZLEMA kernels.
+
+    Strictly uses only bars with `t + tau <= train_end_idx` (zero future leakage).
+    Fits zero-intercept Ridge on strictly ODD primitives `[d0_n, v0_n, g0_n, d_ch_n]` so
+    calibrated coefficients are strictly invariant under log-dual reflection (`< 1e-12`).
+    """
+    ladder = tuple(int(s) for s in ladder_state["ladder"])
+    ks = tuple(int(k) for k in solve_ks)
+    if len(ks) < 2:
+        raise ValueError("solve_ks must contain at least 2 adjacent scales")
+    pair_ks_use = ks[:-1]
+    n_tot = len(ladder_state["lc"])
+    cut = min(int(train_end_idx), n_tot - 1)
+    H = int(horizon_max)
+    u_tuple = tuple(float(u) for u in u_grid)
+
+    # Precompute strictly ODD primitives per pair scale
+    prim: dict[int, dict[str, Any]] = {}
+    for k in pair_ks_use:
+        if k - 1 < 0 or k + 1 >= len(ladder):
+            raise ValueError(f"k={k} requires k-1 and k+1 in ladder")
+        S_k, S_p1, S_m1 = ladder[k], ladder[k + 1], ladder[k - 1]
+        sd = ladder_state["scales"][S_k]
+        d_k = int(sd["d_k"])
+        zk = sd["z"]
+        zp = ladder_state["scales"][S_p1]["z"]
+        zm = ladder_state["scales"][S_m1]["z"]
+        sig = sd["sigma"]
+        sig_s = np.where(np.isfinite(sig) & (sig > 1e-8), sig, np.nan)
+
+        delta = zk - zp
+        d_prev = _shift_causal(delta, d_k)
+        ddelta = (delta - d_prev) / float(d_k)
+        zk_prev = _shift_causal(zk, d_k)
+        gk = (zk - zk_prev) / float(d_k)
+
+        st_k = np.asarray(pair_ladder[k]["state_id"], dtype=np.int8)
+        st_nxt = np.full(n_tot, -1, dtype=np.int8)
+        if d_k < n_tot:
+            st_nxt[:-d_k] = st_k[d_k:]
+        y_tr = np.full(n_tot, np.nan, dtype=float)
+        m01 = np.isin(st_k, [0, 1]) & (st_nxt >= 0)
+        m235 = np.isin(st_k, [2, 3, 5]) & (st_nxt >= 0)
+        m4 = (st_k == 4) & (st_nxt >= 0)
+        y_tr[m01] = np.isin(st_nxt[m01], [2, 3, 4, 5]).astype(float)
+        y_tr[m235] = np.isin(st_nxt[m235], [0, 1]).astype(float)
+        y_tr[m4] = np.isin(st_nxt[m4], [0, 1]).astype(float)
+
+        prim[k] = {
+            "S_k": S_k, "d_k": d_k, "zk": zk, "zp": zp, "sig": sig_s,
+            "d0_n": delta / sig_s,
+            "v0_n": (ddelta * float(S_k)) / sig_s,
+            "g0_n": (gk * float(S_k)) / sig_s,
+            "d_ch_n": (zm - zk) / sig_s,
+            "st": st_k, "y_tr": y_tr,
+        }
+
+    state_kernels: dict[int, dict[str, dict[float, list[float]]]] = {
+        st: {"hold": {}, "trans": {}, "all": {}} for st in range(6)
+    }
+    own_kernels: dict[int, dict[str, dict[float, list[float]]]] = {
+        st: {"hold": {}, "trans": {}, "all": {}} for st in range(6)
+    }
+
+    for u in u_tuple:
+        if u == 0.0:
+            for st in range(6):
+                for br in ("hold", "trans", "all"):
+                    state_kernels[st][br][0.0] = [1.0, 0.0, 0.0, 0.0]
+                    own_kernels[st][br][0.0] = [0.0, 0.0, 0.0, 0.0]
+            continue
+
+        buf_d: dict[tuple[int, str], tuple[list[list[float]], list[float]]] = {
+            (st, br): ([], []) for st in range(6) for br in ("hold", "trans", "all")
+        }
+        buf_o: dict[tuple[int, str], tuple[list[list[float]], list[float]]] = {
+            (st, br): ([], []) for st in range(6) for br in ("hold", "trans", "all")
+        }
+
+        for k in pair_ks_use:
+            pr = prim[k]
+            S_k, d_k = pr["S_k"], pr["d_k"]
+            tau = max(1, int(round(u * float(S_k))))
+            if tau > H:
+                continue
+            # Strictly causal: both t + tau <= cut AND t + d_k <= cut (for y_tr label!)
+            max_t = cut - max(tau, d_k)
+            if max_t <= 10:
+                continue
+            ts_u = np.arange(0, max_t + 1, max(2, d_k))
+            d0, v0, g0, dc = pr["d0_n"][ts_u], pr["v0_n"][ts_u], pr["g0_n"][ts_u], pr["d_ch_n"][ts_u]
+            sig = pr["sig"][ts_u]
+            y_del = (pr["zk"][ts_u + tau] - pr["zp"][ts_u + tau]) / sig
+            y_own = (pr["zk"][ts_u + tau] - pr["zk"][ts_u]) / sig
+            st_u, ytr_u = pr["st"][ts_u], pr["y_tr"][ts_u]
+            ok = (
+                np.isfinite(d0) & np.isfinite(v0) & np.isfinite(g0) & np.isfinite(dc)
+                & np.isfinite(y_del) & np.isfinite(y_own) & (st_u >= 0) & np.isfinite(ytr_u)
+            )
+            for ii in np.flatnonzero(ok):
+                st_i = int(st_u[ii])
+                feat = [float(d0[ii]), float(v0[ii]), float(g0[ii]), float(dc[ii])]
+                yd, yo = float(y_del[ii]), float(y_own[ii])
+                br = "trans" if ytr_u[ii] > 0.5 else "hold"
+                buf_d[(st_i, "all")][0].append(feat); buf_d[(st_i, "all")][1].append(yd)
+                buf_d[(st_i, br)][0].append(feat); buf_d[(st_i, br)][1].append(yd)
+                buf_o[(st_i, "all")][0].append(feat); buf_o[(st_i, "all")][1].append(yo)
+                buf_o[(st_i, br)][0].append(feat); buf_o[(st_i, br)][1].append(yo)
+
+        for st in range(6):
+            for buf_cur, kmap_cur, fb in (
+                (buf_d, state_kernels, [float(np.exp(-0.8 * u)), 0.0, 0.0, 0.0]),
+                (buf_o, own_kernels, [0.0, 0.0, 0.0, 0.0]),
+            ):
+                Xa = np.asarray(buf_cur[(st, "all")][0], dtype=float)
+                ya = np.asarray(buf_cur[(st, "all")][1], dtype=float)
+                ca = [float(x) for x in _zero_intercept_ridge(Xa, ya, ridge_alpha)] if len(ya) >= 25 else fb
+                kmap_cur[st]["all"][u] = ca
+                for br in ("hold", "trans"):
+                    Xb = np.asarray(buf_cur[(st, br)][0], dtype=float)
+                    yb = np.asarray(buf_cur[(st, br)][1], dtype=float)
+                    kmap_cur[st][br][u] = (
+                        [float(x) for x in _zero_intercept_ridge(Xb, yb, ridge_alpha)]
+                        if len(yb) >= 35 else ca
+                    )
+
+    # Top boundary macro inertial calibration (strictly <= cut)
+    k_top = ks[-1]
+    S_top = ladder[k_top]
+    sd_top = ladder_state["scales"][S_top]
+    d_top = int(sd_top["d_k"])
+    z_top, sig_top = sd_top["z"], sd_top["sigma"]
+    sig_top_s = np.where(np.isfinite(sig_top) & (sig_top > 1e-8), sig_top, np.nan)
+    g_top_n = ((z_top - _shift_causal(z_top, d_top)) / float(d_top)) * float(S_top) / sig_top_s
+
+    raw_top_taus = (0, 6, 12, 24, 48, 72, 108, 144)
+    top_grid_taus = [t_g for t_g in raw_top_taus if t_g <= H]
+    if top_grid_taus[-1] != H:
+        top_grid_taus.append(H)
+    top_coefs = [0.0]
+    for tau in top_grid_taus[1:]:
+        max_t = cut - tau
+        if max_t <= 10:
+            top_coefs.append(0.0)
+            continue
+        ts_t = np.arange(0, max_t + 1, max(4, min(12, d_top)))
+        gt = g_top_n[ts_t]
+        yt = (z_top[ts_t + tau] - z_top[ts_t]) / sig_top_s[ts_t]
+        ok = np.isfinite(gt) & np.isfinite(yt)
+        if int(np.sum(ok)) >= 30:
+            c_t = float(_zero_intercept_ridge(gt[ok, None], yt[ok], ridge_alpha)[0])
+        else:
+            c_t = 0.0
+        top_coefs.append(c_t)
+
+    return {
+        "u_grid": list(u_tuple),
+        "solve_ks": list(ks),
+        "state_kernels": state_kernels,
+        "own_kernels": own_kernels,
+        "top_grid_taus": top_grid_taus,
+        "top_coefs": top_coefs,
+        "train_end_idx": cut,
+    }
+
+
+def _interp_kernel_4f(
+    u_grid: Sequence[float],
+    km: Mapping[float, Sequence[float]],
+    d0_n: float,
+    v0_n: float,
+    g0_n: float,
+    d_ch_n: float,
+    S_k: int,
+    sig_k: float,
+    H: int,
+    val_at_0: float,
+) -> np.ndarray:
+    u_pts = np.asarray(u_grid, dtype=float)
+    y_pts = np.empty(len(u_pts), dtype=float)
+    for i, u in enumerate(u_grid):
+        c0, c1, c2, c3 = km[float(u)]
+        y_pts[i] = c0 * d0_n + c1 * v0_n + c2 * g0_n + c3 * d_ch_n
+    taus = np.arange(0, H + 1, dtype=float)
+    u_q = np.minimum(taus / float(S_k), float(u_pts[-1]))
+    out = np.interp(u_q, u_pts, y_pts) * sig_k
+    out[0] = val_at_0
+    return out
+
+
+def solve_zlema_2branch_tridiagonal(
+    ladder_state: Mapping[str, Any],
+    pair_ladder: Mapping[int, Mapping[str, np.ndarray]],
+    solve_ks: Sequence[int],
+    t_idx: int,
+    kernels: Mapping[str, Any],
+    *,
+    p_trans_by_k: Mapping[int, float] | None = None,
+    horizon_max: int = 144,
+    n_iters: int = 5,
+    relax_lambda: float = 0.60,
+) -> dict[str, Any]:
+    """Tridiagonal self-consistent Gauss-Seidel solver for 2-branch (`hold` vs `trans`) ZLEMA trajectories.
+
+    At every scale `k`, solves the strictly diagonally dominant coupled fixed-point system:
+        Z_k^(m+1) = w_own * Z_{k,own} + w_bu * ZLEMA_bu[Z_{k-1}^(m+1)] + w_td * (Z_{k+1}^(m) + Delta_k)
+
+    Also extracts dynamic moving-wall diagnostics (all strictly causal & strictly EVEN):
+      - `bimodal_spread`: `|Z_hold - Z_trans| / sigma_k` (`[n_k, H+1]`)
+      - `dyn_wall_cross_tau`: earliest future bar `tau >= 1` where moving `Z_exp[j]` crosses `Z_exp[j+1]` (`-1` if none)
+      - `dyn_turn_tau`: future bar `tau` of max favorable excursion along `order_sign_k`
+      - `dyn_reach_exp`: predicted max excursion in `sigma_k` units along `order_sign_k`
+      - `dyn_parent_room`: minimum future clearance `(order_sign_k * (Z_exp[j] - Z_exp[j+1])) / sigma_k`
+    """
+    ladder = tuple(int(s) for s in ladder_state["ladder"])
+    ks = tuple(int(k) for k in solve_ks)
+    n_k = len(ks)
+    H = int(horizon_max)
+    taus = np.arange(0, H + 1, dtype=float)
+    t = int(t_idx)
+    u_grid = kernels["u_grid"]
+    sk_cal = kernels["state_kernels"]
+    ok_cal = kernels["own_kernels"]
+
+    S_arr = [ladder[k] for k in ks]
+    d_arr = [int(ladder_state["scales"][S]["d_k"]) for S in S_arr]
+    z0 = np.array([float(ladder_state["scales"][S]["z"][t]) for S in S_arr], dtype=float)
+    sig0 = np.array([float(ladder_state["scales"][S]["sigma"][t]) for S in S_arr], dtype=float)
+    g0 = np.array(
+        [(float(ladder_state["scales"][S]["z"][t]) - float(ladder_state["scales"][S]["z"][t - d])) / float(d)
+         for S, d in zip(S_arr, d_arr)],
+        dtype=float,
+    )
+
+    Z_lin = np.vstack([z0[j] + g0[j] * taus for j in range(n_k)])
+    g_top_n = (g0[-1] * float(S_arr[-1])) / max(sig0[-1], 1e-8)
+    c_top = np.interp(taus, kernels["top_grid_taus"], kernels["top_coefs"])
+    Z_top_anchor = z0[-1] + c_top * g_top_n * sig0[-1]
+    Z_top_anchor[0] = z0[-1]
+
+    st_arr = np.zeros(n_k - 1, dtype=np.int8)
+    os_arr = np.zeros(n_k - 1, dtype=np.int8)
+    p_arr = np.full(n_k - 1, 0.5, dtype=float)
+    D_hold = np.zeros((n_k - 1, H + 1), dtype=float)
+    D_trans = np.zeros((n_k - 1, H + 1), dtype=float)
+    D_exp = np.zeros((n_k - 1, H + 1), dtype=float)
+    O_hold = np.zeros((n_k, H + 1), dtype=float)
+    O_trans = np.zeros((n_k, H + 1), dtype=float)
+    O_exp = np.zeros((n_k, H + 1), dtype=float)
+    O_hold[-1, :] = Z_top_anchor
+    O_trans[-1, :] = Z_top_anchor
+    O_exp[-1, :] = Z_top_anchor
+
+    for j in range(n_k - 1):
+        k = ks[j]
+        S_k, S_p1, d_k = S_arr[j], S_arr[j + 1], d_arr[j]
+        zk = ladder_state["scales"][S_k]["z"]
+        zp = ladder_state["scales"][S_p1]["z"]
+        zm = ladder_state["scales"][ladder[k - 1]]["z"]
+        d0 = float(zk[t] - zp[t])
+        v0 = (d0 - float(zk[t - d_k] - zp[t - d_k])) / float(d_k)
+        s_k = max(sig0[j], 1e-8)
+        d0_n = d0 / s_k
+        v0_n = (v0 * float(S_k)) / s_k
+        g0_n = (g0[j] * float(S_k)) / s_k
+        d_ch_n = float(zm[t] - zk[t]) / s_k
+
+        st = int(pair_ladder[k]["state_id"][t])
+        st_use = st if 0 <= st < 6 else 5
+        st_arr[j] = st
+        os_arr[j] = int(pair_ladder[k]["order_sign"][t])
+        pt = 0.5 if (p_trans_by_k is None or k not in p_trans_by_k) else float(np.clip(p_trans_by_k[k], 0.0, 1.0))
+        p_arr[j] = pt
+
+        D_hold[j, :] = _interp_kernel_4f(u_grid, sk_cal[st_use]["hold"], d0_n, v0_n, g0_n, d_ch_n, S_k, s_k, H, d0)
+        D_trans[j, :] = _interp_kernel_4f(u_grid, sk_cal[st_use]["trans"], d0_n, v0_n, g0_n, d_ch_n, S_k, s_k, H, d0)
+        D_exp[j, :] = (1.0 - pt) * D_hold[j, :] + pt * D_trans[j, :]
+
+        O_hold[j, :] = z0[j] + _interp_kernel_4f(u_grid, ok_cal[st_use]["hold"], d0_n, v0_n, g0_n, d_ch_n, S_k, s_k, H, 0.0)
+        O_trans[j, :] = z0[j] + _interp_kernel_4f(u_grid, ok_cal[st_use]["trans"], d0_n, v0_n, g0_n, d_ch_n, S_k, s_k, H, 0.0)
+        O_exp[j, :] = (1.0 - pt) * O_hold[j, :] + pt * O_trans[j, :]
+
+    hist_lags, alphas, z_tails = [], [], []
+    for j in range(n_k - 1):
+        lag_k, _, _ = zlema_params(S_arr[j])
+        lag_p, alp_p, _ = zlema_params(S_arr[j + 1])
+        lr = max(1, lag_p - lag_k)
+        hist_lags.append(lr)
+        alphas.append(alp_p)
+        z_tails.append(ladder_state["scales"][S_arr[j]]["z"][t - lr : t + 1].astype(float))
+
+    def _run_tridiag(Own_mat: np.ndarray, Delta_mat: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        Z_c = Own_mat.copy()
+        Z_m1 = Z_c.copy()
+        for _ in range(int(n_iters)):
+            Z_prev = Z_c.copy()
+            Z_new = Z_c.copy()
+            Z_bu = np.zeros((n_k, H + 1), dtype=float)
+            for j in range(0, n_k - 1):
+                lr = hist_lags[j]
+                alp = alphas[j]
+                om = 1.0 - alp
+                z_ext = np.concatenate([z_tails[j][:-1], Z_new[j, :]])
+                idx_n = np.arange(lr + 1, lr + H + 1)
+                z_in = 2.0 * z_ext[idx_n] - z_ext[idx_n - lr]
+                z_pf = np.empty(H + 1, dtype=float)
+                z_pf[0] = z0[j + 1]
+                pv = z0[j + 1]
+                for ti in range(H):
+                    pv = alp * z_in[ti] + om * pv
+                    z_pf[ti + 1] = pv
+                Z_bu[j + 1, :] = z_pf
+                if j + 1 < n_k - 1:
+                    Z_new[j + 1, :] = 0.45 * Own_mat[j + 1, :] + 0.35 * z_pf + 0.20 * (Z_new[j + 2, :] + Delta_mat[j + 1, :])
+                else:
+                    Z_new[j + 1, :] = 0.65 * Own_mat[j + 1, :] + 0.35 * z_pf
+            for j in range(n_k - 2, -1, -1):
+                z_td_j = Z_new[j + 1, :] + Delta_mat[j, :]
+                if j > 0:
+                    Z_new[j, :] = 0.45 * Own_mat[j, :] + 0.35 * Z_bu[j, :] + 0.20 * z_td_j
+                else:
+                    Z_new[j, :] = 0.72 * Own_mat[j, :] + 0.28 * z_td_j
+            Z_c = (1.0 - float(relax_lambda)) * Z_prev + float(relax_lambda) * Z_new
+            Z_c[:, 0] = z0
+        return Z_c, Z_m1
+
+    Z_hold, _ = _run_tridiag(O_hold, D_hold)
+    Z_trans, _ = _run_tridiag(O_trans, D_trans)
+    Z_exp, Z_exp_m1 = _run_tridiag(O_exp, D_exp)
+
+    bimodal_spread = np.abs(Z_hold - Z_trans) / np.maximum(sig0[:, None], 1e-8)
+
+    # Plan 3: Dynamic moving-wall crossing, turning-point & predicted excursion (all strictly EVEN!)
+    dyn_cross_tau = np.full(n_k - 1, -1, dtype=np.int32)
+    dyn_turn_tau = np.zeros(n_k - 1, dtype=np.int32)
+    dyn_reach_exp = np.zeros(n_k - 1, dtype=float)
+    dyn_parent_room = np.zeros(n_k - 1, dtype=float)
+    eps = 1e-11
+    for j in range(n_k - 1):
+        os_j = int(os_arr[j])
+        s_k = max(sig0[j], 1e-8)
+        if os_j == 0:
+            continue
+        gap_f = float(os_j) * (Z_exp[j, 1:] - Z_exp[j + 1, 1:]) / s_k
+        crs = np.flatnonzero(gap_f <= -eps)
+        if len(crs) > 0:
+            dyn_cross_tau[j] = int(crs[0]) + 1
+        dyn_parent_room[j] = float(np.min(gap_f))
+
+        exc_f = float(os_j) * (Z_exp[j, :] - z0[j]) / s_k
+        bi = int(np.argmax(exc_f))
+        dyn_turn_tau[j] = bi
+        dyn_reach_exp[j] = float(exc_f[bi])
+
+    return {
+        "ks": ks,
+        "scales": S_arr,
+        "states": st_arr,
+        "order_signs": os_arr,
+        "p_trans": p_arr,
+        "Z_lin": Z_lin,
+        "Z_exp_m1": Z_exp_m1,
+        "Z_hold": Z_hold,
+        "Z_trans": Z_trans,
+        "Z_exp": Z_exp,
+        "bimodal_spread": bimodal_spread,
+        "dyn_wall_cross_tau": dyn_cross_tau,
+        "dyn_turn_tau": dyn_turn_tau,
+        "dyn_reach_exp": dyn_reach_exp,
+        "dyn_parent_room": dyn_parent_room,
+    }
+
+
 __all__ = [
     "ZLEMA_SR_LADDER",
     "ZLEMA_ULTRA_LADDER",
@@ -1112,6 +1504,7 @@ __all__ = [
     "HANDOFF_ARCHETYPES",
     "PAIR_STATES",
     "PRICE_POSITIONS",
+    "ZLEMA_KERNEL_U_GRID",
     "zlema_params",
     "compute_zlema_log",
     "compute_zlema_sr_ladder",
@@ -1123,4 +1516,6 @@ __all__ = [
     "compute_zlema_cascade_state",
     "compute_conditional_transfer_entropy",
     "compute_zlema_projected_reach_field",
+    "fit_zlema_2branch_kernels_causal",
+    "solve_zlema_2branch_tridiagonal",
 ]

@@ -18,6 +18,8 @@ from src.zlema_sr_field import (
     compute_zlema_projected_reach_field,
     compute_zlema_sr_ladder,
     detect_zlema_sr_touches,
+    fit_zlema_2branch_kernels_causal,
+    solve_zlema_2branch_tridiagonal,
 )
 
 
@@ -276,3 +278,51 @@ def test_zlema_projected_reach_field_causality_and_dual_symmetry() -> None:
             assert _max_abs_diff_strict(reach_ref[k][ks], reach_d[k][kl], sl_all) < 1e-10
         assert np.array_equal(reach_ref[k]["is_open_sky_long"], reach_d[k]["is_open_sky_short"])
         assert np.array_equal(reach_ref[k]["is_open_sky_short"], reach_d[k]["is_open_sky_long"])
+
+
+def test_zlema_2branch_tridiagonal_solver_causality_and_dual_symmetry() -> None:
+    """Verify strict causality (0.0) and exact log-dual symmetry (<1e-10) for
+    `fit_zlema_2branch_kernels_causal` and `solve_zlema_2branch_tridiagonal`."""
+    df = _make_synth_ohlc(n=2400, seed=17)
+    ladder_sub = (5, 8, 13, 21, 34, 55, 89, 144, 233, 377)
+    solve_ks = (3, 4, 5, 6, 7)
+    pair_ks = (2, 3, 4, 5, 6, 7, 8)
+    train_end = 1500
+    t_eval = 1750
+    t_shock = 1800
+    H = 72
+
+    lad_ref = compute_zlema_sr_ladder(df, ladder=ladder_sub)
+    pair_ref = compute_zlema_pair_ladder(lad_ref, pair_ks=pair_ks)
+    kern_ref = fit_zlema_2branch_kernels_causal(lad_ref, pair_ref, solve_ks, train_end_idx=train_end, horizon_max=H)
+    p_map = {3: 0.35, 4: 0.62, 5: 0.48, 6: 0.71}
+    sol_ref = solve_zlema_2branch_tridiagonal(lad_ref, pair_ref, solve_ks, t_eval, kern_ref, p_trans_by_k=p_map, horizon_max=H, n_iters=5)
+
+    # 1) Strict causality under future shock at t_shock > t_eval > train_end
+    df_s = df.copy()
+    df_s.iloc[t_shock:, :] *= 1.45
+    lad_s = compute_zlema_sr_ladder(df_s, ladder=ladder_sub)
+    pair_s = compute_zlema_pair_ladder(lad_s, pair_ks=pair_ks)
+    kern_s = fit_zlema_2branch_kernels_causal(lad_s, pair_s, solve_ks, train_end_idx=train_end, horizon_max=H)
+    sol_s = solve_zlema_2branch_tridiagonal(lad_s, pair_s, solve_ks, t_eval, kern_s, p_trans_by_k=p_map, horizon_max=H, n_iters=5)
+
+    for key in ("Z_exp", "Z_hold", "Z_trans", "bimodal_spread", "dyn_reach_exp", "dyn_parent_room"):
+        assert float(np.max(np.abs(sol_ref[key] - sol_s[key]))) == 0.0
+    assert np.array_equal(sol_ref["dyn_wall_cross_tau"], sol_s["dyn_wall_cross_tau"])
+    assert np.array_equal(sol_ref["dyn_turn_tau"], sol_s["dyn_turn_tau"])
+
+    # 2) Exact log-dual symmetry
+    p0 = float(df["close"].iloc[0])
+    lp0 = float(np.log(p0))
+    df_d = invert_ohlc_log_dual(df, p0=p0)
+    lad_d = compute_zlema_sr_ladder(df_d, ladder=ladder_sub)
+    pair_d = compute_zlema_pair_ladder(lad_d, pair_ks=pair_ks)
+    kern_d = fit_zlema_2branch_kernels_causal(lad_d, pair_d, solve_ks, train_end_idx=train_end, horizon_max=H)
+    sol_d = solve_zlema_2branch_tridiagonal(lad_d, pair_d, solve_ks, t_eval, kern_d, p_trans_by_k=p_map, horizon_max=H, n_iters=5)
+
+    for zkey in ("Z_exp", "Z_hold", "Z_trans", "Z_lin"):
+        assert float(np.max(np.abs((2.0 * lp0 - sol_d[zkey]) - sol_ref[zkey]))) < 1e-10
+    for ekey in ("bimodal_spread", "dyn_reach_exp", "dyn_parent_room"):
+        assert float(np.max(np.abs(sol_ref[ekey] - sol_d[ekey]))) < 1e-10
+    assert np.array_equal(sol_ref["dyn_wall_cross_tau"], sol_d["dyn_wall_cross_tau"])
+    assert np.array_equal(sol_ref["dyn_turn_tau"], sol_d["dyn_turn_tau"])

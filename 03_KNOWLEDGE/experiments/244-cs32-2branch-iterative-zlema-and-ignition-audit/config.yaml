@@ -1,0 +1,29 @@
+experiment_id: 244-cs32-2branch-iterative-zlema-and-ignition-audit
+issue: 244
+title: "CS-32: Causally-Calibrated 2-Branch Tridiagonal Iterative ZLEMA, Dynamic Moving-Wall Reach Cone & High-Conviction Selective Ignition / CS-28 Fusion Audit"
+status: completed
+data:
+  symbol: BTCUSD
+  dev_universe: "2020-01-01 .. 2026-03-31"
+  holdout_sealed_after: "2026-04-01T00:00:00Z"
+  oos_blocks: ["B2", "B3", "B4", "B5", "B6"]
+  discovery_blocks: ["B2", "B3", "B4"]
+  confirmation_blocks: ["B5", "B6"]
+methodology:
+  zlema_ladder: [5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711]
+  solve_ks: [3, 4, 5, 6, 7, 8, 9]
+  horizon_max_bars: 144
+  purge_bars: 144
+  n_iters: 5
+  relax_lambda: 0.60
+  h3_executable_ks: [6, 7, 8]
+  h4_baseline_ref: "CS28_C3_Plus_FastS3Damp"
+  h4_pure0_ref: "CS28_P2_Pure0_Lap12_Plus_FastS3Damp"
+  h4_sleeve_ks:
+    4H_R3: 5
+    1D_C1: 7
+    1D_S1: 7
+  invariants:
+    causality_max_diff: 0.0
+    dual_max_err: 1.0e-10
+    dual_discrete_mismatches: 0
