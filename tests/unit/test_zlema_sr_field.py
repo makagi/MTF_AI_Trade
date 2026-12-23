@@ -13,13 +13,18 @@ from src.zlema_sr_field import (
     analyze_zlema_handoffs,
     compute_causal_active_sr_scale,
     compute_conditional_transfer_entropy,
+    compute_rw_price_deterministic_ladder,
+    compute_rw_price_filter_zlema,
     compute_zlema_cascade_state,
+    compute_zlema_log,
     compute_zlema_pair_ladder,
     compute_zlema_projected_reach_field,
     compute_zlema_sr_ladder,
     detect_zlema_sr_touches,
     fit_zlema_2branch_kernels_causal,
+    reconcile_zlema_mint_latent_price,
     solve_zlema_2branch_tridiagonal,
+    zlema_innovation_response,
 )
 
 
@@ -326,3 +331,72 @@ def test_zlema_2branch_tridiagonal_solver_causality_and_dual_symmetry() -> None:
         assert float(np.max(np.abs(sol_ref[ekey] - sol_d[ekey]))) < 1e-10
     assert np.array_equal(sol_ref["dyn_wall_cross_tau"], sol_d["dyn_wall_cross_tau"])
     assert np.array_equal(sol_ref["dyn_turn_tau"], sol_d["dyn_turn_tau"])
+
+
+def test_rw_price_filter_and_mint_latent_price_invariants() -> None:
+    """Verify exact mathematical decomposition (`<1e-13`), strict causality (`0.0`),
+    and exact log-dual symmetry (`<1e-10`) for `RW_Price_Filter` and MinT reconciliation."""
+    df = _make_synth_ohlc(n=2400, seed=31)
+    ladder_sub = (5, 8, 13, 21, 34, 55, 89, 144, 233, 377)
+    solve_ks = (3, 4, 5, 6, 7)
+    pair_ks = (2, 3, 4, 5, 6, 7, 8)
+    t_eval = 1750
+    t_shock = 1800
+    H = 72
+
+    lad_ref = compute_zlema_sr_ladder(df, ladder=ladder_sub)
+    pair_ref = compute_zlema_pair_ladder(lad_ref, pair_ks=pair_ks)
+    lc = lad_ref["lc"]
+
+    # 1) Exact decomposition: Z_k(P + dp) == RW_Price_Filter(P) + L_k[dp] to machine precision (<1e-12)
+    taus = np.arange(0, H + 1, dtype=float)
+    dp_syn = 0.018 * (1.0 - np.exp(-taus / 15.0)) - 0.008 * (taus / float(H))
+    lc_syn = lc[: t_eval + H + 1].copy()
+    lc_syn[t_eval + 1 :] = lc[t_eval] + dp_syn[1:]
+    for k in solve_ks:
+        S_k = ladder_sub[k]
+        z_exact = compute_zlema_log(lc_syn, S_k)[t_eval : t_eval + H + 1]
+        z_decomp = compute_rw_price_filter_zlema(lc, lad_ref["scales"][S_k]["z"], t_eval, S_k, H) + zlema_innovation_response(dp_syn, S_k)
+        assert float(np.max(np.abs(z_exact - z_decomp))) < 1e-12
+
+    # 2) Strict causality & exact log-dual symmetry on deterministic ladder + MinT reconciliation
+    det_ref = compute_rw_price_deterministic_ladder(lad_ref, pair_ref, solve_ks, t_eval, horizon_max=H)
+    base_odd_ref = {(k, min(H, max(4, ladder_sub[k] // 2))): float(lad_ref["scales"][ladder_sub[k]]["dist"][t_eval] * 0.05) for k in solve_ks}
+    mint_ref = reconcile_zlema_mint_latent_price(lad_ref, solve_ks, t_eval, base_odd_ref, horizon_max=H)
+
+    # Verify MinT reconstructed trajectories match exact ZLEMA of common latent price path (<1e-12)!
+    lc_mint = lc[: t_eval + H + 1].copy()
+    lc_mint[t_eval + 1 :] = lc[t_eval] + mint_ref["latent_dp_path"][1:]
+    for j, k in enumerate(solve_ks):
+        z_chk = compute_zlema_log(lc_mint, ladder_sub[k])[t_eval : t_eval + H + 1]
+        assert float(np.max(np.abs(z_chk - mint_ref["Z_reconciled"][j, :]))) < 1e-12
+
+    # Causality shock at t_shock > t_eval
+    df_s = df.copy()
+    df_s.iloc[t_shock:, :] *= 1.45
+    lad_s = compute_zlema_sr_ladder(df_s, ladder=ladder_sub)
+    pair_s = compute_zlema_pair_ladder(lad_s, pair_ks=pair_ks)
+    det_s = compute_rw_price_deterministic_ladder(lad_s, pair_s, solve_ks, t_eval, horizon_max=H)
+    base_odd_s = {(k, min(H, max(4, ladder_sub[k] // 2))): float(lad_s["scales"][ladder_sub[k]]["dist"][t_eval] * 0.05) for k in solve_ks}
+    mint_s = reconcile_zlema_mint_latent_price(lad_s, solve_ks, t_eval, base_odd_s, horizon_max=H)
+
+    assert float(np.max(np.abs(det_ref["Z_rwp"] - det_s["Z_rwp"]))) == 0.0
+    assert float(np.max(np.abs(det_ref["rw_parent_room"] - det_s["rw_parent_room"]))) == 0.0
+    assert np.array_equal(det_ref["rw_wall_cross_tau"], det_s["rw_wall_cross_tau"])
+    assert float(np.max(np.abs(mint_ref["Z_reconciled"] - mint_s["Z_reconciled"]))) == 0.0
+
+    # Exact log-dual symmetry
+    p0 = float(df["close"].iloc[0])
+    lp0 = float(np.log(p0))
+    df_d = invert_ohlc_log_dual(df, p0=p0)
+    lad_d = compute_zlema_sr_ladder(df_d, ladder=ladder_sub)
+    pair_d = compute_zlema_pair_ladder(lad_d, pair_ks=pair_ks)
+    det_d = compute_rw_price_deterministic_ladder(lad_d, pair_d, solve_ks, t_eval, horizon_max=H)
+    base_odd_d = {(k, min(H, max(4, ladder_sub[k] // 2))): float(lad_d["scales"][ladder_sub[k]]["dist"][t_eval] * 0.05) for k in solve_ks}
+    mint_d = reconcile_zlema_mint_latent_price(lad_d, solve_ks, t_eval, base_odd_d, horizon_max=H)
+
+    assert float(np.max(np.abs((2.0 * lp0 - det_d["Z_rwp"]) - det_ref["Z_rwp"]))) < 1e-10
+    assert float(np.max(np.abs(det_d["rw_parent_room"] - det_ref["rw_parent_room"]))) < 1e-10
+    assert np.array_equal(det_d["rw_wall_cross_tau"], det_ref["rw_wall_cross_tau"])
+    assert float(np.max(np.abs((2.0 * lp0 - mint_d["Z_reconciled"]) - mint_ref["Z_reconciled"]))) < 1e-10
+    assert float(np.max(np.abs(mint_d["latent_dp_path"] + mint_ref["latent_dp_path"]))) < 1e-10
