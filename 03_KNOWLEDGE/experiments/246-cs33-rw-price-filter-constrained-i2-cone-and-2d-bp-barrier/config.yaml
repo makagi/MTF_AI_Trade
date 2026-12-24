@@ -1,0 +1,28 @@
+experiment_id: 246-cs33-rw-price-filter-constrained-i2-cone-and-2d-bp-barrier
+issue: 246
+title: "CS-33: True-Null RW_Price_Filter, MinT Constrained Latent-Price, Causal I2* Distributional Reach Cone & 2D Multi-Scale First-Passage Barrier Audit"
+status: completed
+data:
+  symbol: BTCUSD
+  dev_universe: "2020-01-01 .. 2026-03-31"
+  holdout_sealed_after: "2026-04-01T00:00:00Z"
+  oos_blocks: ["B2", "B3", "B4", "B5", "B6"]
+  discovery_blocks: ["B2", "B3", "B4"]
+  confirmation_blocks: ["B5", "B6"]
+methodology:
+  zlema_ladder: [5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711]
+  solve_ks: [3, 4, 5, 6, 7, 8, 9]
+  eval_ks: [3, 4, 5, 6, 7, 8]
+  horizon_max_bars: 144
+  purge_bars: 144
+  cross_tfs: ["1M", "1H", "4H", "1D"]
+  first_passage_barriers: ["1.0:1.0", "1.5:1.0", "2.0:1.0"]
+  h4_baselines:
+    - "CS28_C3_Plus_FastS3Damp"
+    - "CS32_F6_StochExhaustDamp"
+    - "CS28_P2_Pure0_Lap12_Plus_FastS3Damp"
+  invariants:
+    exact_latent_price_identity_max_err: 1.0e-12
+    causality_max_diff: 0.0
+    dual_max_err: 1.0e-10
+    dual_discrete_mismatches: 0
