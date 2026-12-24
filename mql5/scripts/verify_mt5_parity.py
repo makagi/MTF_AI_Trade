@@ -141,6 +141,41 @@ def verify_static_parity_contracts() -> list[str]:
     assert "cs14_core_exp" in csv_txt
     checks.append("PASS static: Export_Parity_CSV v3.00 pre-Holdout seal + 32 columns")
 
+    zl_h_txt = (MQL5_ROOT / "Include" / "MTF_AI_Trade" / "Features" / "ZlemaSrField.mqh").read_text(encoding="utf-8")
+    m_zl = re.search(
+        r"MTF_ZLEMA_LADDER_18\[MTF_ZLEMA_LADDER_COUNT\]\s*=\s*\{\s*([0-9,\s]+)\s*\};",
+        zl_h_txt,
+        flags=re.MULTILINE,
+    )
+    assert m_zl is not None, "MTF_ZLEMA_LADDER_18 missing in ZlemaSrField.mqh"
+    parsed_zl = tuple(int(tok.strip()) for tok in m_zl.group(1).split(",") if tok.strip())
+    expected_zl = (5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711)
+    assert parsed_zl == expected_zl, f"ZLEMA ladder mismatch: {parsed_zl} != {expected_zl}"
+    for sym in (
+        "ZlemaGetParams(",
+        "CalcZlemaLogSeries(",
+        "CalcRwPriceFilterZlema(",
+        "CalcRwPriceParentRoom(",
+        "CalcZlemaPairStateAtBar(",
+        "CalcLogBbAndSqPctSeries(",
+        "CalcStochDCausalSeries(",
+        "CalcCs32F6ExhaustDamp(",
+        "CalcCs35V4RoleMult(",
+        "ShouldCs35V1LowVolRwLock(",
+    ):
+        assert sym in zl_h_txt, f"Missing {sym} in ZlemaSrField.mqh"
+    checks.append("PASS static: Phase 5 ZlemaSrField.mqh 18-scale ladder & CS-29..CS-35 APIs")
+
+    zl_i_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ZlemaField_Overlay.mq5").read_text(encoding="utf-8")
+    assert '#property version   "1.00"' in zl_i_txt
+    assert "#property indicator_buffers 4" in zl_i_txt
+    assert "#property indicator_plots   4" in zl_i_txt
+    assert "int t0 = rates_total - 2;" in zl_i_txt
+    assert "ObjectsDeleteAll(0, MTFSA_ZL_PREFIX);" in zl_i_txt
+    for sym in ("CalcRwPriceParentRoom(", "CalcCs32F6ExhaustDamp(", "CalcCs35V4RoleMult(", "ShouldCs35V1LowVolRwLock("):
+        assert sym in zl_i_txt, f"Missing {sym} in MTF_SA_ZlemaField_Overlay.mq5"
+    checks.append("PASS static: Phase 5 MTF_SA_ZlemaField_Overlay.mq5 v1.00 non-repainting + HUD")
+
     return checks
 
 

@@ -1,0 +1,476 @@
+//+------------------------------------------------------------------+
+//|                                   MTF_SA_ZlemaField_Overlay.mq5  |
+//|     Phase 5 Overlay: Pure-ZLEMA 55/89/144/233 + RW_Price_Filter  |
+//|     Reach Cone + Wall Cross Marker + CS32_F6 / CS35_V4 / V1 HUD  |
+//+------------------------------------------------------------------+
+#property copyright "MTF_AI_Trade"
+#property version   "1.00"
+#property description "Phase 5 (CS-29..CS-35): Pure-ZLEMA 55/89/144/233 S/R lines (log-space), exact martingale RW_Price_Filter rails, symmetric 80% Reach Cone & predicted parent-wall cross marker."
+#property description "HUD: ZLEMA Pair State, RW_Price_Room, sq_pct_144 Vol Regime (LOW: Z_8 Leads / HIGH: Z_144/233 Leads), CS32_F6 Exhaustion Damp, CS35_V4 Role Switch, CS35_V1 Low-Vol RW-Wall Lock."
+#property description "Strictly causal (closed bar t0 = rates_total - 2, non-repainting) & exact log-dual symmetric."
+#property indicator_chart_window
+#property indicator_buffers 4
+#property indicator_plots   4
+
+//--- Plot 1: Z_55 (Cyan)
+#property indicator_label1  "ZLEMA 55"
+#property indicator_type1   DRAW_LINE
+#property indicator_color1  clrCyan
+#property indicator_style1  STYLE_SOLID
+#property indicator_width1  1
+
+//--- Plot 2: Z_89 (Gold)
+#property indicator_label2  "ZLEMA 89"
+#property indicator_type2   DRAW_LINE
+#property indicator_color2  clrGold
+#property indicator_style2  STYLE_SOLID
+#property indicator_width2  2
+
+//--- Plot 3: Z_144 (DeepSkyBlue)
+#property indicator_label3  "ZLEMA 144"
+#property indicator_type3   DRAW_LINE
+#property indicator_color3  clrDeepSkyBlue
+#property indicator_style3  STYLE_SOLID
+#property indicator_width3  2
+
+//--- Plot 4: Z_233 (OrangeRed)
+#property indicator_label4  "ZLEMA 233"
+#property indicator_type4   DRAW_LINE
+#property indicator_color4  clrOrangeRed
+#property indicator_style4  STYLE_SOLID
+#property indicator_width4  2
+
+#include <MTF_AI_Trade/Core/SymbolUtils.mqh>
+#include <MTF_AI_Trade/Features/ZlemaSrField.mqh>
+
+input int    InpBrokerUtcOffsetHours = 0;      // Broker Server Time - UTC (hours)
+input int    InpSensorPeriod         = 8;      // Fast Low-Vol Lead Sensor ZLEMA Period (Z_8)
+input int    InpFastPeriod           = 55;     // Plot 1 ZLEMA Period (Z_55)
+input int    InpChildPeriod          = 89;     // Plot 2 ZLEMA Period / Cone Child (Z_89)
+input int    InpParentPeriod         = 144;    // Plot 3 ZLEMA Period / Cone Parent & Vol Regime (Z_144)
+input int    InpMacroPeriod          = 233;    // Plot 4 ZLEMA Period / Macro Anchor (Z_233)
+input int    InpConeHorizonBars      = 72;     // RW_Price_Filter Forward Projection Bars (<=144)
+input double InpRoomHorizonFrac      = 0.50;   // RW_Price_Room Fraction of Parent Period
+input double InpConeQ80Mult          = 0.72;   // Symmetric 80% Innovation Cone Scale (sigma_k units)
+input int    InpMaxBarsToProcess     = 6000;   // Max Historical Bars to Compute (performance cap)
+input bool   InpShowForwardCone      = true;   // Draw RW_Price_Filter Rails & 80% Reach Cone
+input bool   InpShowWallCrossMarker  = true;   // Mark Predicted Parent-Wall Crossing Bar
+input bool   InpShowHud              = true;   // Show Top-Right Phase 5 Status HUD
+input double InpF6ZInBbThr           = 0.50;   // CS32_F6 ZLEMA-in-BB Overextension Threshold
+input double InpF6DampMult           = 0.65;   // CS32_F6 Exhaustion Size Multiplier
+input double InpV4LowSqThr           = 0.30;   // CS35_V4 Low-Vol Regime Threshold (sq_pct_144)
+input double InpV4HighSqThr          = 0.70;   // CS35_V4 High-Vol Regime Threshold (sq_pct_144)
+input double InpV4BoostMult          = 1.15;   // CS35_V4 Aligned Role Boost Multiplier
+input double InpV4DampMult           = 0.80;   // CS35_V4 Opposed Role Damp Multiplier
+input double InpV1LowVolSqThr        = 0.50;   // CS35_V1 Low-Vol RW-Wall Lock Threshold (sq_pct_144)
+input double InpV1UnrSigmaGate       = 1.50;   // CS35_V1 Unrealized Profit Gate (sigma_k units)
+
+#define MTFSA_ZL_PREFIX "MTFSA_ZL_"
+
+//--- Indicator buffers (chronological: 0 = oldest .. rates_total - 1 = newest)
+double BufZFast[];
+double BufZChild[];
+double BufZParent[];
+double BufZMacro[];
+
+//--- Closed-bar state cache to avoid recomputing objects/HUD on every intrabar tick
+datetime g_last_closed_bar_time = 0;
+
+//+------------------------------------------------------------------+
+void ClearZlemaObjects()
+  {
+   ObjectsDeleteAll(0, MTFSA_ZL_PREFIX);
+  }
+
+void ClearProjectionObjects()
+  {
+   ObjectsDeleteAll(0, MTFSA_ZL_PREFIX + "PRJ_");
+  }
+
+void SetHudLine(const int row, const string text, const color clr)
+  {
+   string name = MTFSA_ZL_PREFIX + StringFormat("HUD_%02d", row);
+   if(ObjectFind(0, name) < 0)
+     {
+      ObjectCreate(0, name, OBJ_LABEL, 0, 0, 0);
+      ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_RIGHT_UPPER);
+      ObjectSetInteger(0, name, OBJPROP_ANCHOR, ANCHOR_RIGHT_UPPER);
+      ObjectSetString(0, name, OBJPROP_FONT, "Consolas");
+      ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 9);
+      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+     }
+   ObjectSetInteger(0, name, OBJPROP_XDISTANCE, 14);
+   ObjectSetInteger(0, name, OBJPROP_YDISTANCE, 18 + row * 16);
+   ObjectSetInteger(0, name, OBJPROP_COLOR, clr);
+   ObjectSetString(0, name, OBJPROP_TEXT, text);
+  }
+
+void DrawTrendSeg(const string name,
+                  const datetime t1,
+                  const double p1,
+                  const datetime t2,
+                  const double p2,
+                  const color clr,
+                  const ENUM_LINE_STYLE style,
+                  const int width)
+  {
+   if(!MtfIsValid(p1) || !MtfIsValid(p2) || t2 <= t1)
+      return;
+   if(ObjectFind(0, name) < 0)
+     {
+      ObjectCreate(0, name, OBJ_TREND, 0, t1, p1, t2, p2);
+      ObjectSetInteger(0, name, OBJPROP_RAY_RIGHT, false);
+      ObjectSetInteger(0, name, OBJPROP_RAY_LEFT, false);
+      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, name, OBJPROP_BACK, false);
+     }
+   else
+     {
+      ObjectMove(0, name, 0, t1, p1);
+      ObjectMove(0, name, 1, t2, p2);
+     }
+   ObjectSetInteger(0, name, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, name, OBJPROP_STYLE, style);
+   ObjectSetInteger(0, name, OBJPROP_WIDTH, width);
+  }
+
+void DrawForwardConeAndCross(const datetime t0_time,
+                             const int h_draw,
+                             const double sig_child,
+                             const double &rwp_child[],
+                             const double &rwp_parent[],
+                             const SRwPriceRoomResult &room)
+  {
+   ClearProjectionObjects();
+   if(!InpShowForwardCone || h_draw < 2)
+      return;
+
+   int bar_sec = PeriodSeconds((ENUM_TIMEFRAMES)_Period);
+   if(bar_sec <= 0)
+      bar_sec = 3600;
+
+   int step = MathMax(1, h_draw / 12);
+   int seg_idx = 0;
+   for(int tau = 0; tau < h_draw; tau += step)
+     {
+      int tau_next = MathMin(h_draw, tau + step);
+      datetime ts1 = t0_time + (datetime)((long)tau * (long)bar_sec);
+      datetime ts2 = t0_time + (datetime)((long)tau_next * (long)bar_sec);
+
+      DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_RC_%02d", seg_idx),
+                   ts1, MtfSafeExp(rwp_child[tau]),
+                   ts2, MtfSafeExp(rwp_child[tau_next]),
+                   clrGold, STYLE_DASH, 1);
+
+      DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_RP_%02d", seg_idx),
+                   ts1, MtfSafeExp(rwp_parent[tau]),
+                   ts2, MtfSafeExp(rwp_parent[tau_next]),
+                   clrDeepSkyBlue, STYLE_DASH, 1);
+
+      if(MtfIsValid(sig_child) && sig_child > MTF_EPS && InpConeQ80Mult > 0.0)
+        {
+         double w1 = InpConeQ80Mult * sig_child * MathSqrt((double)tau / (double)h_draw);
+         double w2 = InpConeQ80Mult * sig_child * MathSqrt((double)tau_next / (double)h_draw);
+         DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_CU_%02d", seg_idx),
+                      ts1, MtfSafeExp(rwp_child[tau] + w1),
+                      ts2, MtfSafeExp(rwp_child[tau_next] + w2),
+                      clrAqua, STYLE_DOT, 1);
+         DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_CL_%02d", seg_idx),
+                      ts1, MtfSafeExp(rwp_child[tau] - w1),
+                      ts2, MtfSafeExp(rwp_child[tau_next] - w2),
+                      clrAqua, STYLE_DOT, 1);
+        }
+      seg_idx++;
+     }
+
+   if(InpShowWallCrossMarker && room.valid && room.rw_wall_cross_tau >= 1 && room.rw_wall_cross_tau <= h_draw)
+     {
+      int ct = room.rw_wall_cross_tau;
+      datetime tc = t0_time + (datetime)((long)ct * (long)bar_sec);
+      double   pc = MtfSafeExp(rwp_child[ct]);
+
+      string vname = MTFSA_ZL_PREFIX + "PRJ_XLINE";
+      if(ObjectCreate(0, vname, OBJ_VLINE, 0, tc, 0))
+        {
+         ObjectSetInteger(0, vname, OBJPROP_COLOR, clrTomato);
+         ObjectSetInteger(0, vname, OBJPROP_STYLE, STYLE_DOT);
+         ObjectSetInteger(0, vname, OBJPROP_WIDTH, 1);
+         ObjectSetInteger(0, vname, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, vname, OBJPROP_HIDDEN, true);
+        }
+
+      if(MtfIsValid(pc))
+        {
+         string tname = MTFSA_ZL_PREFIX + "PRJ_XTXT";
+         if(ObjectCreate(0, tname, OBJ_TEXT, 0, tc, pc))
+           {
+            ObjectSetString(0, tname, OBJPROP_TEXT, StringFormat(" RW_X +%db", ct));
+            ObjectSetString(0, tname, OBJPROP_FONT, "Consolas");
+            ObjectSetInteger(0, tname, OBJPROP_FONTSIZE, 8);
+            ObjectSetInteger(0, tname, OBJPROP_COLOR, clrTomato);
+            ObjectSetInteger(0, tname, OBJPROP_SELECTABLE, false);
+            ObjectSetInteger(0, tname, OBJPROP_HIDDEN, true);
+           }
+        }
+     }
+  }
+
+//+------------------------------------------------------------------+
+int OnInit()
+  {
+   if(InpSensorPeriod < 1 || InpFastPeriod < 2 || InpChildPeriod < 2 ||
+      InpParentPeriod < 2 || InpMacroPeriod < 2)
+      return(INIT_PARAMETERS_INCORRECT);
+
+   SetIndexBuffer(0, BufZFast, INDICATOR_DATA);
+   SetIndexBuffer(1, BufZChild, INDICATOR_DATA);
+   SetIndexBuffer(2, BufZParent, INDICATOR_DATA);
+   SetIndexBuffer(3, BufZMacro, INDICATOR_DATA);
+
+   for(int p = 0; p < 4; p++)
+      PlotIndexSetDouble(p, PLOT_EMPTY_VALUE, EMPTY_VALUE);
+
+   PlotIndexSetString(0, PLOT_LABEL, StringFormat("ZLEMA %d", InpFastPeriod));
+   PlotIndexSetString(1, PLOT_LABEL, StringFormat("ZLEMA %d", InpChildPeriod));
+   PlotIndexSetString(2, PLOT_LABEL, StringFormat("ZLEMA %d", InpParentPeriod));
+   PlotIndexSetString(3, PLOT_LABEL, StringFormat("ZLEMA %d", InpMacroPeriod));
+
+   ArraySetAsSeries(BufZFast, false);
+   ArraySetAsSeries(BufZChild, false);
+   ArraySetAsSeries(BufZParent, false);
+   ArraySetAsSeries(BufZMacro, false);
+
+   g_last_closed_bar_time = 0;
+   IndicatorSetString(INDICATOR_SHORTNAME,
+                      StringFormat("MTF_SA_ZlemaField(%d/%d/%d/%d)",
+                                   InpFastPeriod, InpChildPeriod, InpParentPeriod, InpMacroPeriod));
+   return(INIT_SUCCEEDED);
+  }
+
+//+------------------------------------------------------------------+
+void OnDeinit(const int reason)
+  {
+   ClearZlemaObjects();
+  }
+
+//+------------------------------------------------------------------+
+int OnCalculate(const int rates_total,
+                const int prev_calculated,
+                const datetime &time[],
+                const double &open[],
+                const double &high[],
+                const double &low[],
+                const double &close[],
+                const long &tick_volume[],
+                const long &volume[],
+                const int &spread[])
+  {
+   if(rates_total < 20)
+      return(0);
+
+   // Enforce chronological indexing on input arrays
+   ArraySetAsSeries(time, false);
+   ArraySetAsSeries(open, false);
+   ArraySetAsSeries(high, false);
+   ArraySetAsSeries(low, false);
+   ArraySetAsSeries(close, false);
+
+   int t0 = rates_total - 2; // strictly closed bar (non-repainting)
+   if(prev_calculated > 0 && time[t0] == g_last_closed_bar_time)
+     {
+      // Keep forming bar empty (zero repainting)
+      BufZFast[rates_total - 1]   = EMPTY_VALUE;
+      BufZChild[rates_total - 1]  = EMPTY_VALUE;
+      BufZParent[rates_total - 1] = EMPTY_VALUE;
+      BufZMacro[rates_total - 1]  = EMPTY_VALUE;
+      return(rates_total);
+     }
+
+   int cap_bars = MathMax(InpMacroPeriod * 4, InpMaxBarsToProcess);
+   int start_i  = MathMax(0, rates_total - cap_bars);
+   int n_win    = rates_total - start_i;
+   int t0_rel   = t0 - start_i;
+   if(t0_rel < 5)
+      return(rates_total);
+
+   for(int i = 0; i < start_i; i++)
+     {
+      BufZFast[i]   = EMPTY_VALUE;
+      BufZChild[i]  = EMPTY_VALUE;
+      BufZParent[i] = EMPTY_VALUE;
+      BufZMacro[i]  = EMPTY_VALUE;
+     }
+
+   MqlRates sub_rates[];
+   double   lc[];
+   ArrayResize(sub_rates, n_win);
+   ArrayResize(lc, n_win);
+   ArraySetAsSeries(sub_rates, false);
+   ArraySetAsSeries(lc, false);
+
+   for(int i = 0; i < n_win; i++)
+     {
+      int idx = start_i + i;
+      sub_rates[i].time  = time[idx];
+      sub_rates[i].open  = open[idx];
+      sub_rates[i].high  = high[idx];
+      sub_rates[i].low   = low[idx];
+      sub_rates[i].close = close[idx];
+      sub_rates[i].tick_volume = tick_volume[idx];
+      sub_rates[i].spread      = spread[idx];
+      sub_rates[i].real_volume = volume[idx];
+      lc[i] = MtfSafeLog(close[idx]);
+     }
+
+   double tr_log[];
+   CalcZlemaLogTrueRangeSeries(sub_rates, tr_log);
+
+   double z_sens[];
+   double z_fast[], atr_fast[], sig_fast[], vel_fast[], acc_fast[], dist_fast[];
+   double z_ch[], atr_ch[], sig_ch[], vel_ch[], acc_ch[], dist_ch[];
+   double z_pa[], atr_pa[], sig_pa[], vel_pa[], acc_pa[], dist_pa[];
+   double z_ma[], atr_ma[], sig_ma[], vel_ma[], acc_ma[], dist_ma[];
+
+   CalcZlemaLogSeries(lc, InpSensorPeriod, z_sens, true);
+   CalcZlemaScaleSeries(lc, tr_log, InpFastPeriod,   z_fast, atr_fast, sig_fast, vel_fast, acc_fast, dist_fast);
+   CalcZlemaScaleSeries(lc, tr_log, InpChildPeriod,  z_ch,   atr_ch,   sig_ch,   vel_ch,   acc_ch,   dist_ch);
+   CalcZlemaScaleSeries(lc, tr_log, InpParentPeriod, z_pa,   atr_pa,   sig_pa,   vel_pa,   acc_pa,   dist_pa);
+   CalcZlemaScaleSeries(lc, tr_log, InpMacroPeriod,  z_ma,   atr_ma,   sig_ma,   vel_ma,   acc_ma,   dist_ma);
+
+   // Copy strictly up to closed bar t0_rel (keep forming bar EMPTY_VALUE -> non-repainting)
+   for(int i = 0; i <= t0_rel; i++)
+     {
+      int idx = start_i + i;
+      BufZFast[idx]   = MtfIsValid(z_fast[i]) ? MtfSafeExp(z_fast[i]) : EMPTY_VALUE;
+      BufZChild[idx]  = MtfIsValid(z_ch[i])   ? MtfSafeExp(z_ch[i])   : EMPTY_VALUE;
+      BufZParent[idx] = MtfIsValid(z_pa[i])   ? MtfSafeExp(z_pa[i])   : EMPTY_VALUE;
+      BufZMacro[idx]  = MtfIsValid(z_ma[i])   ? MtfSafeExp(z_ma[i])   : EMPTY_VALUE;
+     }
+   BufZFast[rates_total - 1]   = EMPTY_VALUE;
+   BufZChild[rates_total - 1]  = EMPTY_VALUE;
+   BufZParent[rates_total - 1] = EMPTY_VALUE;
+   BufZMacro[rates_total - 1]  = EMPTY_VALUE;
+
+   // Pair states at closed bar t0_rel
+   SZlemaPairSnapshot pair_cp, pair_pm;
+   CalcZlemaPairStateAtBar(lc, z_ch, sig_ch, vel_ch, z_pa, vel_pa, InpChildPeriod,  t0_rel, pair_cp);
+   CalcZlemaPairStateAtBar(lc, z_pa, sig_pa, vel_pa, z_ma, vel_ma, InpParentPeriod, t0_rel, pair_pm);
+
+   // Exact RW_Price_Filter cone & parent-wall clearance (Z_parent vs Z_macro -> Z_144/Z_233)
+   int h_proj = MathMax(4, MathMin(144, InpConeHorizonBars));
+   double rwp_child[], rwp_parent[];
+   SRwPriceRoomResult room_pm;
+   bool has_room = CalcRwPriceParentRoom(lc, z_pa, z_ma, sig_pa[t0_rel], pair_pm.order_sign,
+                                         t0_rel, InpParentPeriod, InpMacroPeriod,
+                                         h_proj, InpRoomHorizonFrac, room_pm, rwp_child, rwp_parent);
+   if(has_room)
+      DrawForwardConeAndCross(time[t0], h_proj, sig_pa[t0_rel], rwp_child, rwp_parent, room_pm);
+   else
+      ClearProjectionObjects();
+
+   // Vol regime sq_pct_144, CS32_F6, CS35_V4 & CS35_V1 live diagnostics
+   if(InpShowHud)
+     {
+      double bb_mid_pa[], bb_std_pa[], sq_pct_pa[], stoch_d_pa[];
+      CalcLogBbAndSqPctSeries(lc, InpParentPeriod, bb_mid_pa, bb_std_pa, sq_pct_pa, 2.0);
+      CalcStochDCausalSeries(sub_rates, lc, InpParentPeriod, stoch_d_pa);
+
+      int d_pa = MathMax(1, (int)MathRound((double)InpParentPeriod / 5.0));
+      double sq144 = sq_pct_pa[t0_rel];
+      double z_in_bb = CalcZInBbRaw(z_pa[t0_rel], bb_mid_pa[t0_rel], bb_std_pa[t0_rel], 2.0);
+      double d_stoch = (t0_rel >= d_pa && MtfIsValid(stoch_d_pa[t0_rel]) && MtfIsValid(stoch_d_pa[t0_rel - d_pa]))
+                       ? (stoch_d_pa[t0_rel] - stoch_d_pa[t0_rel - d_pa])
+                       : EMPTY_VALUE;
+      double v_sens  = (t0_rel >= 1 && MtfIsValid(z_sens[t0_rel]) && MtfIsValid(z_sens[t0_rel - 1]))
+                       ? (z_sens[t0_rel] - z_sens[t0_rel - 1])
+                       : EMPTY_VALUE;
+      double os_pm   = (double)pair_pm.order_sign;
+
+      double f6_l = CalcCs32F6ExhaustDamp( 1, z_in_bb, d_stoch, InpF6ZInBbThr, InpF6DampMult);
+      double f6_s = CalcCs32F6ExhaustDamp(-1, z_in_bb, d_stoch, InpF6ZInBbThr, InpF6DampMult);
+      double v4_l = CalcCs35V4RoleMult( 1, sq144, v_sens, os_pm, InpV4LowSqThr, InpV4HighSqThr, InpV4BoostMult, InpV4DampMult);
+      double v4_s = CalcCs35V4RoleMult(-1, sq144, v_sens, os_pm, InpV4LowSqThr, InpV4HighSqThr, InpV4BoostMult, InpV4DampMult);
+
+      datetime utc_t0 = MtfBrokerToUtc(time[t0], InpBrokerUtcOffsetHours);
+      SetHudLine(0, StringFormat("%s / %s | UTC %s | ZLEMA(%d/%d/%d/%d) s=%d",
+                                 MtfFormatSymbolLabel(_Symbol),
+                                 MtfTimeframeToString((ENUM_TIMEFRAMES)_Period),
+                                 MtfFormatUtcIso(utc_t0),
+                                 InpFastPeriod, InpChildPeriod, InpParentPeriod, InpMacroPeriod, InpSensorPeriod),
+                 clrWhite);
+
+      string line1 = StringFormat("Pair %d/%d: %s os=%+d gap=%s | %d/%d: %s",
+                                  InpParentPeriod, InpMacroPeriod,
+                                  ZlemaPairStateToString(pair_pm.state_id),
+                                  pair_pm.order_sign,
+                                  MtfIsValid(pair_pm.gap_signed) ? StringFormat("%+.2fs", pair_pm.gap_signed) : "n/a",
+                                  InpChildPeriod, InpParentPeriod,
+                                  ZlemaPairStateToString(pair_cp.state_id));
+      SetHudLine(1, line1, pair_pm.order_sign > 0 ? clrLimeGreen : (pair_pm.order_sign < 0 ? clrTomato : clrSilver));
+
+      string line2 = "RW_Price_Room: warming...";
+      color  clr2  = clrSilver;
+      if(has_room)
+        {
+         string status = (room_pm.rw_parent_room >= 0.0) ? "HELD" : "CROSS_WALL";
+         string xtag   = (room_pm.rw_wall_cross_tau >= 1) ? StringFormat("+%db", room_pm.rw_wall_cross_tau) : "NONE";
+         line2 = StringFormat("RW_Price_Room(%d/%d, h=%d): %+.2fs [%s] | cross=%s",
+                              InpParentPeriod, InpMacroPeriod, room_pm.horizon_used,
+                              room_pm.rw_parent_room, status, xtag);
+         clr2 = (room_pm.rw_parent_room >= 0.0) ? clrAqua : clrTomato;
+        }
+      SetHudLine(2, line2, clr2);
+
+      string reg_tag = "WARMING";
+      color  clr3    = clrSilver;
+      if(MtfIsValid(sq144))
+        {
+         if(sq144 <= InpV4LowSqThr)
+           { reg_tag = StringFormat("LOW: Z_%d Leads", InpSensorPeriod); clr3 = clrGold; }
+         else if(sq144 > InpV4HighSqThr)
+           { reg_tag = StringFormat("HIGH: Z_%d/%d Leads", InpParentPeriod, InpMacroPeriod); clr3 = clrDeepSkyBlue; }
+         else
+           { reg_tag = "MID: Balanced"; clr3 = clrSilver; }
+        }
+      SetHudLine(3, StringFormat("VolRegime sq_pct_%d=%s [%s]",
+                                 InpParentPeriod,
+                                 MtfIsValid(sq144) ? StringFormat("%.2f", sq144) : "n/a",
+                                 reg_tag),
+                 clr3);
+
+      bool f6_hit = (f6_l < 1.0 || f6_s < 1.0);
+      SetHudLine(4, StringFormat("CS32_F6 Exhaust: L=x%.2f S=x%.2f | zBB=%s dSt=%s",
+                                 f6_l, f6_s,
+                                 MtfIsValid(z_in_bb) ? StringFormat("%+.2f", z_in_bb) : "n/a",
+                                 MtfIsValid(d_stoch) ? StringFormat("%+.3f", d_stoch) : "n/a"),
+                 f6_hit ? clrDarkOrange : clrLightGreen);
+
+      color clr5 = (v4_l > 1.0 || v4_s > 1.0) ? clrLimeGreen : clrSilver;
+      SetHudLine(5, StringFormat("CS35_V4 RoleMult: L=x%.2f S=x%.2f | v%d=%s os=%+d",
+                                 v4_l, v4_s, InpSensorPeriod,
+                                 MtfIsValid(v_sens) ? StringFormat("%+.4f", v_sens) : "n/a",
+                                 pair_pm.order_sign),
+                 clr5);
+
+      string v1_tag = "WARMING";
+      color  clr6   = clrSilver;
+      if(MtfIsValid(sq144))
+        {
+         bool v1_armed_at_gate = has_room && ShouldCs35V1LowVolRwLock(sq144, InpV1UnrSigmaGate, room_pm.rw_parent_room,
+                                                                      InpV1LowVolSqThr, InpV1UnrSigmaGate);
+         if(sq144 > InpV1LowVolSqThr)
+           { v1_tag = "HANDS-OFF (HighVol)"; clr6 = clrDeepSkyBlue; }
+         else if(v1_armed_at_gate)
+           { v1_tag = StringFormat("WALL_NEG (Lock if unr>=%.1fs)", InpV1UnrSigmaGate); clr6 = clrTomato; }
+         else
+           { v1_tag = "ARMED (Wall Held)"; clr6 = clrGold; }
+        }
+      SetHudLine(6, StringFormat("CS35_V1 RW-Lock (sq<=%.2f): %s", InpV1LowVolSqThr, v1_tag), clr6);
+     }
+
+   g_last_closed_bar_time = time[t0];
+   return(rates_total);
+  }
+//+------------------------------------------------------------------+
