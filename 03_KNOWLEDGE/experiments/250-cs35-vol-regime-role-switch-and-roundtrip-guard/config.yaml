@@ -1,0 +1,20 @@
+experiment: 250-cs35-vol-regime-role-switch-and-roundtrip-guard
+issue: 250
+concept: CONC-SCL-001
+spec: SPEC-EVAL-001 v1.0.0
+dev_universe:
+  start: "2020-01-01 00:00:00+00:00"
+  end: "2026-03-31 23:59:59+00:00"
+holdout_sealed_after: "2026-04-01 00:00:00+00:00"
+friction_standard_bps: 40
+friction_stress_bps: 60
+purge_hours: 144
+solve_ks: [3, 4, 5, 6, 7, 8, 9]
+eval_ks: [3, 4, 5, 6, 7, 8]
+horizon_max: 144
+promotion_criteria:
+  causality_max_diff: 0.0
+  dual_symmetry_max_err: 1.0e-10
+  dual_discrete_mismatches: 0
+  plateau_cells_beating_both_calmars_min: 9
+  positive_blocks_of_6: 6
