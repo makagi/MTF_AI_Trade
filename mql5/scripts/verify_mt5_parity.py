@@ -162,19 +162,31 @@ def verify_static_parity_contracts() -> list[str]:
         "CalcCs32F6ExhaustDamp(",
         "CalcCs35V4RoleMult(",
         "ShouldCs35V1LowVolRwLock(",
+        "CalcTailConeRatioVs80(",
+        "CalcReachConeHalfWidth(",
+        "CalcRollingLogReturnSkewness(",
+        "CalcVolRegimeSkewTag(",
     ):
         assert sym in zl_h_txt, f"Missing {sym} in ZlemaSrField.mqh"
-    checks.append("PASS static: Phase 5 ZlemaSrField.mqh 18-scale ladder & CS-29..CS-35 APIs")
+    checks.append("PASS static: Phase 5.1 ZlemaSrField.mqh 18-scale ladder, CS-29..CS-35 & Student-t tail APIs")
 
     zl_i_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ZlemaField_Overlay.mq5").read_text(encoding="utf-8")
-    assert '#property version   "1.00"' in zl_i_txt
+    assert '#property version   "1.10"' in zl_i_txt
     assert "#property indicator_buffers 4" in zl_i_txt
     assert "#property indicator_plots   4" in zl_i_txt
     assert "int t0 = rates_total - 2;" in zl_i_txt
     assert "ObjectsDeleteAll(0, MTFSA_ZL_PREFIX);" in zl_i_txt
-    for sym in ("CalcRwPriceParentRoom(", "CalcCs32F6ExhaustDamp(", "CalcCs35V4RoleMult(", "ShouldCs35V1LowVolRwLock("):
+    for sym in (
+        "CalcRwPriceParentRoom(",
+        "CalcCs32F6ExhaustDamp(",
+        "CalcCs35V4RoleMult(",
+        "ShouldCs35V1LowVolRwLock(",
+        "CalcReachConeHalfWidth(",
+        "CalcRollingLogReturnSkewness(",
+        "CalcVolRegimeSkewTag(",
+    ):
         assert sym in zl_i_txt, f"Missing {sym} in MTF_SA_ZlemaField_Overlay.mq5"
-    checks.append("PASS static: Phase 5 MTF_SA_ZlemaField_Overlay.mq5 v1.00 non-repainting + HUD")
+    checks.append("PASS static: Phase 5.1 MTF_SA_ZlemaField_Overlay.mq5 v1.10 non-repainting + Student-t 95/99% + Skew HUD")
 
     return checks
 

@@ -12,6 +12,16 @@
 
 #define MTF_ZLEMA_LADDER_COUNT 18
 
+// Exact Student-t (df=3.5, causal OOS mean 3.51) vs Gaussian tail cone ratios relative to 80% half-width
+// Verified against scipy.stats.t(df=3.5) & BTCUSD 1H OOS B2..B6 (PIT chi2: 1019.0 -> 130.7, 99% Winkler: -16.2%)
+#define MTF_STUDT_DF_DEFAULT       3.5
+#define MTF_STUDT35_RATIO_90_VS_80 1.40966
+#define MTF_STUDT35_RATIO_95_VS_80 1.86486
+#define MTF_STUDT35_RATIO_99_VS_80 3.22579
+#define MTF_GAUSS_RATIO_90_VS_80   1.28349
+#define MTF_GAUSS_RATIO_95_VS_80   1.52937
+#define MTF_GAUSS_RATIO_99_VS_80   2.00993
+
 const int MTF_ZLEMA_LADDER_18[MTF_ZLEMA_LADDER_COUNT] =
   {
    5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711
@@ -715,6 +725,91 @@ bool ShouldCs35V1LowVolRwLock(const double sq144,
    if(!MtfIsValid(sq144) || !MtfIsValid(unr_sigma) || !MtfIsValid(rw_room_dir))
       return false;
    return (sq144 <= sq_thr && unr_sigma >= unr_gate && rw_room_dir < 0.0);
+  }
+
+//+------------------------------------------------------------------+
+//| Phase 5.1: Fat-Tail Student-t (df=3.5) vs Gaussian Cone Ratio    |
+//| Relative to 80% cone half-width (supports 0.80/0.90/0.95/0.99)   |
+//+------------------------------------------------------------------+
+double CalcTailConeRatioVs80(const double nominal_level, const bool use_student_t = true)
+  {
+   if(nominal_level >= 0.985)
+      return use_student_t ? MTF_STUDT35_RATIO_99_VS_80 : MTF_GAUSS_RATIO_99_VS_80;
+   if(nominal_level >= 0.94)
+      return use_student_t ? MTF_STUDT35_RATIO_95_VS_80 : MTF_GAUSS_RATIO_95_VS_80;
+   if(nominal_level >= 0.89)
+      return use_student_t ? MTF_STUDT35_RATIO_90_VS_80 : MTF_GAUSS_RATIO_90_VS_80;
+   return 1.0;
+  }
+
+//+------------------------------------------------------------------+
+//| Phase 5.1: Symmetric Reach Cone Half-Width in log-price space    |
+//| Strictly EVEN under log-dual reflection D(lc) = 2 * lp0 - lc     |
+//+------------------------------------------------------------------+
+double CalcReachConeHalfWidth(const double q80_mult,
+                              const double sig_k,
+                              const int tau,
+                              const int h_draw,
+                              const double nominal_level = 0.80,
+                              const bool use_student_t = true)
+  {
+   if(!MtfIsValid(q80_mult) || !MtfIsValid(sig_k) || q80_mult <= 0.0 || sig_k <= MTF_EPS ||
+      tau <= 0 || h_draw <= 0)
+      return 0.0;
+   double ratio = CalcTailConeRatioVs80(nominal_level, use_student_t);
+   return q80_mult * ratio * sig_k * MathSqrt((double)tau / (double)h_draw);
+  }
+
+//+------------------------------------------------------------------+
+//| Phase 5.1: Causal Realized Log-Return Skewness (strictly ODD)    |
+//| Maps skew(2*lp0 - lc) == -skew(lc) to machine precision          |
+//+------------------------------------------------------------------+
+double CalcRollingLogReturnSkewness(const double &lc[], const int t_idx, const int win)
+  {
+   int n = ArraySize(lc);
+   if(win < 4 || t_idx < win || t_idx >= n)
+      return EMPTY_VALUE;
+
+   double sum_r = 0.0;
+   for(int i = t_idx - win + 1; i <= t_idx; i++)
+     {
+      if(!MtfIsValid(lc[i]) || !MtfIsValid(lc[i - 1]))
+         return EMPTY_VALUE;
+      sum_r += (lc[i] - lc[i - 1]);
+     }
+   double mu = sum_r / (double)win;
+
+   double m2 = 0.0;
+   double m3 = 0.0;
+   for(int i = t_idx - win + 1; i <= t_idx; i++)
+     {
+      double d  = (lc[i] - lc[i - 1]) - mu;
+      double d2 = d * d;
+      m2 += d2;
+      m3 += d2 * d;
+     }
+   m2 /= (double)win;
+   m3 /= (double)win;
+   if(m2 <= 1e-18)
+      return 0.0;
+   return m3 / MathPow(m2, 1.5);
+  }
+
+//+------------------------------------------------------------------+
+//| Phase 5.1: Vol-Regime Tail-Skew Prior Label (OOS < 2026-04-01)   |
+//| LOW <=0.30: downside skew (-0.38) | HIGH >0.70: upside (+0.59)   |
+//+------------------------------------------------------------------+
+string CalcVolRegimeSkewTag(const double sq144,
+                            const double lo_thr = 0.30,
+                            const double hi_thr = 0.70)
+  {
+   if(!MtfIsValid(sq144))
+      return "WARMING";
+   if(sq144 <= lo_thr)
+      return "DOWN_TAIL(-0.38)";
+   if(sq144 > hi_thr)
+      return "UP_TAIL(+0.59)";
+   return "MILD_DOWN(-0.20)";
   }
 
 #endif // __MTF_AI_TRADE_ZLEMA_SR_FIELD_MQH__

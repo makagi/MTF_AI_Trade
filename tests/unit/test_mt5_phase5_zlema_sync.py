@@ -130,10 +130,14 @@ def test_phase5_static_mql5_contracts() -> None:
         "CalcCs32F6ExhaustDamp(",
         "CalcCs35V4RoleMult(",
         "ShouldCs35V1LowVolRwLock(",
+        "CalcTailConeRatioVs80(",
+        "CalcReachConeHalfWidth(",
+        "CalcRollingLogReturnSkewness(",
+        "CalcVolRegimeSkewTag(",
     ):
         assert fn in h_txt, f"Missing {fn}"
 
-    assert '#property version   "1.00"' in i_txt
+    assert '#property version   "1.10"' in i_txt
     assert "int t0 = rates_total - 2;" in i_txt
     assert "ObjectsDeleteAll(0, MTFSA_ZL_PREFIX);" in i_txt
     assert "BufZFast[rates_total - 1]   = EMPTY_VALUE;" in i_txt
@@ -141,6 +145,9 @@ def test_phase5_static_mql5_contracts() -> None:
     assert "CalcCs32F6ExhaustDamp(" in i_txt
     assert "CalcCs35V4RoleMult(" in i_txt
     assert "ShouldCs35V1LowVolRwLock(" in i_txt
+    assert "CalcReachConeHalfWidth(" in i_txt
+    assert "CalcRollingLogReturnSkewness(" in i_txt
+    assert "CalcVolRegimeSkewTag(" in i_txt
 
     # Ensure Phase 4C files remain intact at their exact versions
     ovl_4c = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ReversalTrail_Overlay.mq5").read_text(encoding="utf-8")
@@ -210,3 +217,41 @@ def test_phase5_causality_and_log_dual_symmetry() -> None:
     assert _mql5_should_v1(0.75, 1.6, -0.1) is False
     assert _mql5_should_v1(0.30, 1.2, -0.1) is False
     assert _mql5_should_v1(0.30, 1.6, 0.1) is False
+
+
+def test_phase51_student_t_ratios_and_skew_odd_symmetry() -> None:
+    """Verify MQL5 Student-t (df=3.5) tail cone ratios match scipy & skewness is strictly ODD."""
+    from scipy import stats
+
+    h_txt = ZLEMA_MQH.read_text(encoding="utf-8")
+    expected_defs = {
+        "MTF_STUDT35_RATIO_90_VS_80": float(stats.t.ppf(0.95, 3.5) / stats.t.ppf(0.90, 3.5)),
+        "MTF_STUDT35_RATIO_95_VS_80": float(stats.t.ppf(0.975, 3.5) / stats.t.ppf(0.90, 3.5)),
+        "MTF_STUDT35_RATIO_99_VS_80": float(stats.t.ppf(0.995, 3.5) / stats.t.ppf(0.90, 3.5)),
+        "MTF_GAUSS_RATIO_90_VS_80": float(stats.norm.ppf(0.95) / stats.norm.ppf(0.90)),
+        "MTF_GAUSS_RATIO_95_VS_80": float(stats.norm.ppf(0.975) / stats.norm.ppf(0.90)),
+        "MTF_GAUSS_RATIO_99_VS_80": float(stats.norm.ppf(0.995) / stats.norm.ppf(0.90)),
+    }
+    for name, ref_val in expected_defs.items():
+        m = re.search(rf"#define\s+{name}\s+([0-9.]+)", h_txt)
+        assert m is not None, f"Missing #define {name}"
+        assert abs(float(m.group(1)) - ref_val) < 1e-5, f"{name}: {m.group(1)} vs {ref_val:.6f}"
+
+    # Verify MQL5-twin causal log-return skewness is strictly ODD under D(lc) = 2*lp0 - lc
+    df = _make_synthetic_ohlc(300, seed=99)
+    lc = np.log(df["close"].to_numpy(float))
+    lp0 = float(lc[0])
+    lc_dual = 2.0 * lp0 - lc
+
+    def _mql5_skew(arr: np.ndarray, t_idx: int, win: int) -> float:
+        r = arr[t_idx - win + 1 : t_idx + 1] - arr[t_idx - win : t_idx]
+        d = r - float(np.mean(r))
+        m2 = float(np.mean(d * d))
+        m3 = float(np.mean(d * d * d))
+        return 0.0 if m2 <= 1e-18 else m3 / (m2 ** 1.5)
+
+    s_a = _mql5_skew(lc, 250, 144)
+    s_b = _mql5_skew(lc_dual, 250, 144)
+    assert abs(s_a + s_b) < 1e-12
+    assert abs(s_a - float(stats.skew(np.diff(lc[106:251])))) < 1e-12
+
