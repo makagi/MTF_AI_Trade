@@ -4,9 +4,9 @@
 //|     Reach Cone + Wall Cross Marker + CS32_F6 / CS35_V4 / V1 HUD  |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "1.00"
-#property description "Phase 5 (CS-29..CS-35): Pure-ZLEMA 55/89/144/233 S/R lines (log-space), exact martingale RW_Price_Filter rails, symmetric 80% Reach Cone & predicted parent-wall cross marker."
-#property description "HUD: ZLEMA Pair State, RW_Price_Room, sq_pct_144 Vol Regime (LOW: Z_8 Leads / HIGH: Z_144/233 Leads), CS32_F6 Exhaustion Damp, CS35_V4 Role Switch, CS35_V1 Low-Vol RW-Wall Lock."
+#property version   "1.10"
+#property description "Phase 5.1 (CS-29..CS-35 + Tail/PIT Audit): Pure-ZLEMA 55/89/144/233 S/R lines, exact martingale RW_Price_Filter rails, Student-t (df=3.5) 80%/95%/99% Reach Cones & predicted parent-wall cross marker."
+#property description "HUD: ZLEMA Pair State, RW_Price_Room, sq_pct_144 Vol Regime, CS32_F6, CS35_V4, CS35_V1 & Tail-Risk/Skew-Flip (Regime prior + live causal skewness)."
 #property description "Strictly causal (closed bar t0 = rates_total - 2, non-repainting) & exact log-dual symmetric."
 #property indicator_chart_window
 #property indicator_buffers 4
@@ -51,9 +51,12 @@ input int    InpParentPeriod         = 144;    // Plot 3 ZLEMA Period / Cone Par
 input int    InpMacroPeriod          = 233;    // Plot 4 ZLEMA Period / Macro Anchor (Z_233)
 input int    InpConeHorizonBars      = 72;     // RW_Price_Filter Forward Projection Bars (<=144)
 input double InpRoomHorizonFrac      = 0.50;   // RW_Price_Room Fraction of Parent Period
-input double InpConeQ80Mult          = 0.72;   // Symmetric 80% Innovation Cone Scale (sigma_k units)
+input double InpConeQ80Mult          = 0.48;   // Causal S2-C Student-t 80% Base Half-Width (sigma_k units)
+input bool   InpConeUseStudentT      = true;   // Use Student-t (df=3.5) Fat-Tail Scaling vs Gaussian
+input bool   InpShowOuter95Cone      = true;   // Draw 95% Outer Warning Cone (x1.86 Student-t / x1.53 Gauss)
+input bool   InpShowOuter99Cone      = true;   // Draw 99% Extreme Tail Cone (x3.23 Student-t / x2.01 Gauss)
 input int    InpMaxBarsToProcess     = 6000;   // Max Historical Bars to Compute (performance cap)
-input bool   InpShowForwardCone      = true;   // Draw RW_Price_Filter Rails & 80% Reach Cone
+input bool   InpShowForwardCone      = true;   // Draw RW_Price_Filter Rails & 80%/95%/99% Reach Cones
 input bool   InpShowWallCrossMarker  = true;   // Mark Predicted Parent-Wall Crossing Bar
 input bool   InpShowHud              = true;   // Show Top-Right Phase 5 Status HUD
 input double InpF6ZInBbThr           = 0.50;   // CS32_F6 ZLEMA-in-BB Overextension Threshold
@@ -171,16 +174,44 @@ void DrawForwardConeAndCross(const datetime t0_time,
 
       if(MtfIsValid(sig_child) && sig_child > MTF_EPS && InpConeQ80Mult > 0.0)
         {
-         double w1 = InpConeQ80Mult * sig_child * MathSqrt((double)tau / (double)h_draw);
-         double w2 = InpConeQ80Mult * sig_child * MathSqrt((double)tau_next / (double)h_draw);
+         double w80_1 = CalcReachConeHalfWidth(InpConeQ80Mult, sig_child, tau,      h_draw, 0.80, InpConeUseStudentT);
+         double w80_2 = CalcReachConeHalfWidth(InpConeQ80Mult, sig_child, tau_next, h_draw, 0.80, InpConeUseStudentT);
          DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_CU_%02d", seg_idx),
-                      ts1, MtfSafeExp(rwp_child[tau] + w1),
-                      ts2, MtfSafeExp(rwp_child[tau_next] + w2),
+                      ts1, MtfSafeExp(rwp_child[tau] + w80_1),
+                      ts2, MtfSafeExp(rwp_child[tau_next] + w80_2),
                       clrAqua, STYLE_DOT, 1);
          DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_CL_%02d", seg_idx),
-                      ts1, MtfSafeExp(rwp_child[tau] - w1),
-                      ts2, MtfSafeExp(rwp_child[tau_next] - w2),
+                      ts1, MtfSafeExp(rwp_child[tau] - w80_1),
+                      ts2, MtfSafeExp(rwp_child[tau_next] - w80_2),
                       clrAqua, STYLE_DOT, 1);
+
+         if(InpShowOuter95Cone)
+           {
+            double w95_1 = CalcReachConeHalfWidth(InpConeQ80Mult, sig_child, tau,      h_draw, 0.95, InpConeUseStudentT);
+            double w95_2 = CalcReachConeHalfWidth(InpConeQ80Mult, sig_child, tau_next, h_draw, 0.95, InpConeUseStudentT);
+            DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_C95U_%02d", seg_idx),
+                         ts1, MtfSafeExp(rwp_child[tau] + w95_1),
+                         ts2, MtfSafeExp(rwp_child[tau_next] + w95_2),
+                         clrDarkOrange, STYLE_DOT, 1);
+            DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_C95L_%02d", seg_idx),
+                         ts1, MtfSafeExp(rwp_child[tau] - w95_1),
+                         ts2, MtfSafeExp(rwp_child[tau_next] - w95_2),
+                         clrDarkOrange, STYLE_DOT, 1);
+           }
+
+         if(InpShowOuter99Cone)
+           {
+            double w99_1 = CalcReachConeHalfWidth(InpConeQ80Mult, sig_child, tau,      h_draw, 0.99, InpConeUseStudentT);
+            double w99_2 = CalcReachConeHalfWidth(InpConeQ80Mult, sig_child, tau_next, h_draw, 0.99, InpConeUseStudentT);
+            DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_C99U_%02d", seg_idx),
+                         ts1, MtfSafeExp(rwp_child[tau] + w99_1),
+                         ts2, MtfSafeExp(rwp_child[tau_next] + w99_2),
+                         clrTomato, STYLE_DASHDOTDOT, 1);
+            DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_C99L_%02d", seg_idx),
+                         ts1, MtfSafeExp(rwp_child[tau] - w99_1),
+                         ts2, MtfSafeExp(rwp_child[tau_next] - w99_2),
+                         clrTomato, STYLE_DASHDOTDOT, 1);
+           }
         }
       seg_idx++;
      }
@@ -468,6 +499,21 @@ int OnCalculate(const int rates_total,
            { v1_tag = "ARMED (Wall Held)"; clr6 = clrGold; }
         }
       SetHudLine(6, StringFormat("CS35_V1 RW-Lock (sq<=%.2f): %s", InpV1LowVolSqThr, v1_tag), clr6);
+
+      string dist_tag = InpConeUseStudentT ? StringFormat("t(df=%.1f)", MTF_STUDT_DF_DEFAULT) : "Gauss";
+      double r95 = CalcTailConeRatioVs80(0.95, InpConeUseStudentT);
+      double r99 = CalcTailConeRatioVs80(0.99, InpConeUseStudentT);
+      string skew_prior = CalcVolRegimeSkewTag(sq144, InpV4LowSqThr, InpV4HighSqThr);
+      double live_skew  = CalcRollingLogReturnSkewness(lc, t0_rel, InpParentPeriod);
+      color  clr7 = clrAqua;
+      if(MtfIsValid(sq144) && sq144 <= InpV4LowSqThr)
+         clr7 = clrTomato;
+      else if(MtfIsValid(sq144) && sq144 > InpV4HighSqThr)
+         clr7 = clrLimeGreen;
+      SetHudLine(7, StringFormat("Tail[%s] 95=x%.2f 99=x%.2f | Prior=%s | LiveSk=%s",
+                                 dist_tag, r95, r99, skew_prior,
+                                 MtfIsValid(live_skew) ? StringFormat("%+.2f", live_skew) : "n/a"),
+                 clr7);
      }
 
    g_last_closed_bar_time = time[t0];
