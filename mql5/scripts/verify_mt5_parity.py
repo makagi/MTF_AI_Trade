@@ -188,6 +188,30 @@ def verify_static_parity_contracts() -> list[str]:
         assert sym in zl_i_txt, f"Missing {sym} in MTF_SA_ZlemaField_Overlay.mq5"
     checks.append("PASS static: Phase 5.1 MTF_SA_ZlemaField_Overlay.mq5 v1.10 non-repainting + Student-t 95/99% + Skew HUD")
 
+    tl_h_txt = (MQL5_ROOT / "Include" / "MTF_AI_Trade" / "Features" / "MtfTradeLevels.mqh").read_text(encoding="utf-8")
+    for sym in (
+        "IsScaleFrictionViable(",
+        "CalcMtfLevelPriority(",
+        "ComputeMtfLevelConfluence(",
+        "FindNearestDirectionalLevel(",
+        "BuildMtfTradeLevelLadder(",
+    ):
+        assert sym in tl_h_txt, f"Missing {sym} in MtfTradeLevels.mqh"
+    checks.append("PASS static: Phase 5.2 MtfTradeLevels.mqh priority, friction, confluence & ladder APIs")
+
+    tl_i_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_TradeLines_Overlay.mq5").read_text(encoding="utf-8")
+    assert '#property version   "1.00"' in tl_i_txt
+    assert "int t0 = rates_total - 2;" in tl_i_txt
+    assert "ObjectsDeleteAll(0, MTFSA_TL_PREFIX);" in tl_i_txt
+    for sym in (
+        "FindLastClosedBarIndex(",
+        "ComputeDailyCoreSeries(",
+        "Compute4HLevelsSeries(",
+        "BuildMtfTradeLevelLadder(",
+    ):
+        assert sym in tl_i_txt, f"Missing {sym} in MTF_SA_TradeLines_Overlay.mq5"
+    checks.append("PASS static: Phase 5.2 MTF_SA_TradeLines_Overlay.mq5 v1.00 non-repainting MTF ladder + HUD")
+
     return checks
 
 
