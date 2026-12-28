@@ -222,34 +222,41 @@ def verify_static_parity_contracts() -> list[str]:
         "Calc1HPre24AtrDir(",
         "Is1DChasedEntry(",
         "CalcD5EarlyStopPrice(",
+        "CalcScaleCovSigma(",
+        "CalcScaleCovPreMoveSigmaDir(",
+        "IsScaleCovChasedEntry(",
+        "CalcScaleCovEarlyStopPrice(",
+        "CalcScaleCovWindowSeconds(",
     ):
         assert sym in es_h_txt, f"Missing {sym} in MtfEntrySignals.mqh"
-    checks.append("PASS static: Phase 5.3/5.4 MtfEntrySignals.mqh live 1D/4H/1H entry, V4*F6 & D5 early-stop APIs")
+    checks.append("PASS static: Phase 5.3-5.5 MtfEntrySignals.mqh live 1D/4H/1H entry, V4*F6, D5 & CS-37 E1/E5a APIs")
 
     le_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_LiveEntries_Overlay.mq5").read_text(encoding="utf-8")
-    assert '#property version   "1.10"' in le_txt
+    assert '#property version   "1.20"' in le_txt
     assert "#property indicator_buffers 6" in le_txt
     assert "int t0 = rates_total - 2;" in le_txt
     assert "ObjectsDeleteAll(0, MTFSA_LE_PREFIX);" in le_txt
     assert "CORNER_LEFT_UPPER" in le_txt
-    assert "InpShowD5EarlyStop" in le_txt and "CalcD5EarlyStopPrice(" in le_txt
-    checks.append("PASS static: Phase 5.3/5.4 MTF_SA_LiveEntries_Overlay.mq5 v1.10 non-repainting live arrows + D5")
+    assert "InpShowScaleCovStop" in le_txt and "InpShowScaleCov4HStop" in le_txt
+    assert "CalcScaleCovEarlyStopPrice(" in le_txt
+    checks.append("PASS static: Phase 5.5 MTF_SA_LiveEntries_Overlay.mq5 v1.20 CS-37 E1/E5a (1D+4H)")
 
     er_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_EntryReview_Overlay.mq5").read_text(encoding="utf-8")
-    assert '#property version   "1.20"' in er_txt
+    assert '#property version   "1.30"' in er_txt
     assert "InpRespectHoldoutSeal   = true;" in er_txt
     assert "D'2026.04.01 00:00:00'" in er_txt
     assert "ObjectsDeleteAll(0, MTFSA_ER_PREFIX);" in er_txt
     assert "CORNER_RIGHT_LOWER" in er_txt
     assert "h1_pos144" in er_txt and "h1_pre24_atr" in er_txt
-    assert "InpShowD5EarlyStop" in er_txt and "d5_stop_px" in er_txt and "d5_hit" in er_txt
-    checks.append("PASS static: Phase 5.3/5.4 MTF_SA_EntryReview_Overlay.mq5 v1.20 Holdout-sealed CSV review + D5")
+    assert "InpShowScaleCovStop" in er_txt and "sc_stop_px" in er_txt and "sc_hit" in er_txt
+    checks.append("PASS static: Phase 5.5 MTF_SA_EntryReview_Overlay.mq5 v1.30 CS-37 E5a + legacy D5")
 
     exp_py = (REPO_ROOT / "mql5" / "scripts" / "export_cs35_entry_review_csv.py").read_text(encoding="utf-8")
     assert "HOLDOUT_START" in exp_py and "detect_missed_ideal_entries(" in exp_py
     assert '"1D_C1"' in exp_py and '"1D_S1"' in exp_py and '"h1_pos144"' in exp_py
     assert '"d5_stop_px"' in exp_py and '"d5_hit"' in exp_py and '"d5_delta_pct"' in exp_py
-    checks.append("PASS static: Phase 5.3/5.4 export_cs35_entry_review_csv.py Holdout seal + C1/S1 + D5 cols")
+    assert '"sc_stop_px"' in exp_py and '"sc_hit"' in exp_py and '"sc_delta_pct"' in exp_py
+    checks.append("PASS static: Phase 5.5 export_cs35_entry_review_csv.py Holdout seal + 26 cols (D5 + CS-37 E5a)")
 
     return checks
 

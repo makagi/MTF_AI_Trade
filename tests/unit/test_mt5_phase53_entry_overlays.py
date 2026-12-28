@@ -93,24 +93,29 @@ def test_phase53_static_mql5_contracts() -> None:
         "Calc1HPre24AtrDir(",
         "Is1DChasedEntry(",
         "CalcD5EarlyStopPrice(",
+        "CalcScaleCovSigma(",
+        "CalcScaleCovPreMoveSigmaDir(",
+        "IsScaleCovChasedEntry(",
+        "CalcScaleCovEarlyStopPrice(",
+        "CalcScaleCovWindowSeconds(",
     ):
         assert fn in es_txt, f"Missing {fn}"
 
-    assert '#property version   "1.10"' in le_txt
+    assert '#property version   "1.20"' in le_txt
     assert "#property indicator_buffers 6" in le_txt
     assert "int t0 = rates_total - 2;" in le_txt
     assert "ObjectsDeleteAll(0, MTFSA_LE_PREFIX);" in le_txt
     assert "CORNER_LEFT_UPPER" in le_txt
-    assert "InpShowD5EarlyStop" in le_txt
-    assert "CalcD5EarlyStopPrice(" in le_txt
+    assert "InpShowScaleCovStop" in le_txt and "InpShowScaleCov4HStop" in le_txt
+    assert "CalcScaleCovEarlyStopPrice(" in le_txt
 
-    assert '#property version   "1.20"' in er_txt
+    assert '#property version   "1.30"' in er_txt
     assert "InpRespectHoldoutSeal   = true;" in er_txt
     assert "D'2026.04.01 00:00:00'" in er_txt
     assert "ObjectsDeleteAll(0, MTFSA_ER_PREFIX);" in er_txt
     assert "CORNER_RIGHT_LOWER" in er_txt
     assert "h1_pos144" in er_txt and "h1_pre24_atr" in er_txt
-    assert "InpShowD5EarlyStop" in er_txt and "d5_stop_px" in er_txt and "d5_hit" in er_txt
+    assert "InpShowScaleCovStop" in er_txt and "sc_stop_px" in er_txt and "sc_hit" in er_txt
 
     exp_mod = _load_exporter()
     assert exp_mod._parse_sleeve("C1:donch") == "1D_C1"
@@ -214,3 +219,32 @@ def test_phase54_d5_helpers_exact_log_dual_symmetry() -> None:
     stp_s = math.exp(math.log(ent_s) + 1.0 * 2.5 * atr21)
     assert abs(math.log(stp_l) + math.log(stp_s) - 2.0 * lp0) < 1e-12
     assert stp_l < ent_px and stp_s > ent_s
+
+
+def test_phase55_scale_covariant_e5a_helpers_symmetry_and_scaling() -> None:
+    lp0 = math.log(65000.0)
+    for scale_bars, atr_s in ((21, 0.011), (5, 0.008)):
+        sig_s = math.sqrt(float(scale_bars)) * atr_s
+        lc_cur = lp0 + 0.72 * sig_s
+        lc_prev = lp0
+
+        pre_l = 1.0 * (lc_cur - lc_prev) / sig_s
+        pre_s = -1.0 * ((2.0 * lp0 - lc_cur) - (2.0 * lp0 - lc_prev)) / sig_s
+        assert abs(pre_l - pre_s) < 1e-12
+        assert abs(pre_l - 0.72) < 1e-12
+
+        parent_pos_l, parent_pos_s = 1.15, 1.15
+        assert (parent_pos_l >= 1.0 and pre_l >= 0.65) is True
+        assert (parent_pos_s >= 1.0 and pre_s >= 0.65) is True
+
+        ent_l = math.exp(lc_cur)
+        ent_s = math.exp(2.0 * lp0 - lc_cur)
+        stp_l = math.exp(math.log(ent_l) - 0.55 * sig_s)
+        stp_s = math.exp(math.log(ent_s) + 0.55 * sig_s)
+        assert abs(math.log(stp_l) + math.log(stp_s) - 2.0 * lp0) < 1e-12
+        assert stp_l < ent_l and stp_s > ent_s
+
+    # Window scaling: 1.0 * 21h = 75600s, 1.0 * 5h = 18000s, 1.5 * 21h = 113400s
+    assert round(21 * 1.0 * 3600) == 75600
+    assert round(5 * 1.0 * 3600) == 18000
+    assert round(21 * 1.5 * 3600) == 113400

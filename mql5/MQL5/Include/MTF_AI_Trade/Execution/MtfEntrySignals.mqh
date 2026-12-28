@@ -180,5 +180,74 @@ double CalcD5EarlyStopPrice(const int sig_dir,
    return MathExp(MathLog(entry_px) - (double)sig_dir * stop_atr * atr21_1h);
   }
 
+//+------------------------------------------------------------------+
+//| CS-37 (K-222): Scale-Covariant Sigma_s = sqrt(S) * ATR_s         |
+//+------------------------------------------------------------------+
+double CalcScaleCovSigma(const double atr_s, const int scale_bars)
+  {
+   if(!MtfIsValid(atr_s) || atr_s <= 1e-8 || scale_bars <= 0)
+      return EMPTY_VALUE;
+
+   return MathSqrt((double)scale_bars) * atr_s;
+  }
+
+//+------------------------------------------------------------------+
+//| CS-37 (K-222): Directional Pre-Entry Move in sigma(S0) units     |
+//| Strictly causal & EVEN under (ohlc, sig_dir) -> (dual, -sig_dir) |
+//+------------------------------------------------------------------+
+double CalcScaleCovPreMoveSigmaDir(const int sig_dir,
+                                   const double lc_cur,
+                                   const double lc_prev_s,
+                                   const double sigma_s)
+  {
+   if(sig_dir == 0 || !MtfIsValid(lc_cur) || !MtfIsValid(lc_prev_s) ||
+      !MtfIsValid(sigma_s) || sigma_s <= 1e-8)
+      return EMPTY_VALUE;
+
+   return (double)sig_dir * (lc_cur - lc_prev_s) / MathMax(sigma_s, 1e-8);
+  }
+
+//+------------------------------------------------------------------+
+//| CS-37 (K-222): Dimensionless Scale-Covariant Chase Gate          |
+//| Applied identically across 1D (S0=21,parent=144) & 4H (5,34)     |
+//+------------------------------------------------------------------+
+bool IsScaleCovChasedEntry(const double parent_pos_dir,
+                           const double pre_move_sigma_dir,
+                           const double pos_thr = 1.0,
+                           const double pre_sig_thr = 0.65)
+  {
+   return (MtfIsValid(parent_pos_dir) && MtfIsValid(pre_move_sigma_dir) &&
+           parent_pos_dir >= pos_thr && pre_move_sigma_dir >= pre_sig_thr);
+  }
+
+//+------------------------------------------------------------------+
+//| CS-37 (K-222): Scale-Covariant Early-Invalidation Stop Price     |
+//| Log-dual invariant: ln(stop_L) + ln(stop_S) == 2 * ln(p0)        |
+//+------------------------------------------------------------------+
+double CalcScaleCovEarlyStopPrice(const int sig_dir,
+                                  const double entry_px,
+                                  const double sigma_s,
+                                  const double c_sig = 0.55)
+  {
+   if(sig_dir == 0 || entry_px <= 0.0 ||
+      !MtfIsValid(sigma_s) || sigma_s <= 1e-8 || c_sig <= 0.0)
+      return EMPTY_VALUE;
+
+   return MathExp(MathLog(entry_px) - (double)sig_dir * c_sig * sigma_s);
+  }
+
+//+------------------------------------------------------------------+
+//| CS-37 (K-222): Scale-Relative Active Window (seconds)            |
+//+------------------------------------------------------------------+
+long CalcScaleCovWindowSeconds(const int scale_bars,
+                               const double c_t = 1.0,
+                               const int base_bar_sec = 3600)
+  {
+   if(scale_bars <= 0 || c_t <= 0.0 || base_bar_sec <= 0)
+      return 60;
+
+   return (long)MathMax(60.0, MathRound((double)scale_bars * c_t * (double)base_bar_sec));
+  }
+
 #endif // __MTF_AI_TRADE_MTF_ENTRY_SIGNALS_MQH__
 //+------------------------------------------------------------------+

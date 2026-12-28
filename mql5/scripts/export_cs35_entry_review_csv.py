@@ -219,6 +219,11 @@ def detect_missed_ideal_entries(
                 "d5_stop_px": 0.0,
                 "d5_hit": 0,
                 "d5_delta_pct": 0.0,
+                "sc_chased": 0,
+                "sc_scale_h": 0,
+                "sc_stop_px": 0.0,
+                "sc_hit": 0,
+                "sc_delta_pct": 0.0,
             })
 
     return missed
@@ -285,10 +290,17 @@ def export_cs35_review(
     os144 = z_pair[7]["order_sign"].astype(float)
     z_fast_gap = z13 - z21
     sq144 = sr_lad["scales"][144]["sq_pct"]
+    pos34_raw = sr_lad["scales"][34]["pos"]
     pos144_raw = sr_lad["scales"][144]["pos"]
     atr21_1h = sr_lad["scales"][21]["atr_s"]
+    sig5 = math.sqrt(5.0) * sr_lad["scales"][5]["atr_s"]
+    sig21 = math.sqrt(21.0) * sr_lad["scales"][21]["atr_s"]
     pre24_atr_raw = np.full(n_1h, np.nan, dtype=float)
     pre24_atr_raw[24:] = (lc[24:] - lc[:-24]) / np.maximum(atr21_1h[24:], 1e-8)
+    pre_sig5_raw = np.full(n_1h, np.nan, dtype=float)
+    pre_sig5_raw[5:] = (lc[5:] - lc[:-5]) / np.maximum(sig5[5:], 1e-8)
+    pre_sig21_raw = np.full(n_1h, np.nan, dtype=float)
+    pre_sig21_raw[21:] = (lc[21:] - lc[:-21]) / np.maximum(sig21[21:], 1e-8)
 
     # Causal CS-33 I2* vol models
     grid_ts = np.arange(2000, n_1h - H_max - 1, 12)
@@ -433,6 +445,52 @@ def export_cs35_review(
                     d5_delta_pct = round((d5_net40 - float(tr_n["net_ret_40"])) * 100.0, 2)
                     break
 
+        # CS-37 (K-222) Scale-Covariant E5a (1D: S0=21/parent=144, 4H: S0=5/parent=34, 0.55*sigma(S0), 1.0*S0)
+        sc_chased = 0
+        sc_scale_h = 0
+        sc_stop_px = 0.0
+        sc_hit = 0
+        sc_delta_pct = 0.0
+        if ii_en >= 0 and w_new > 0.0 and ex_s > es + 60:
+            sc_cand_s = 0
+            sc_parent_pos = float("nan")
+            sc_pre_sig = float("nan")
+            sc_sig_val = float("nan")
+            if slv_name in ("1D_C1", "1D_S1"):
+                sc_cand_s = 21
+                sc_parent_pos = float(d_val * pos144_raw[ii_en])
+                sc_pre_sig = float(d_val * pre_sig21_raw[ii_en]) if ii_en >= 21 else float("nan")
+                sc_sig_val = float(sig21[ii_en])
+            elif slv_name == "4H_R3":
+                sc_cand_s = 5
+                sc_parent_pos = float(d_val * pos34_raw[ii_en])
+                sc_pre_sig = float(d_val * pre_sig5_raw[ii_en]) if ii_en >= 5 else float("nan")
+                sc_sig_val = float(sig5[ii_en])
+            if (
+                sc_cand_s > 0
+                and np.isfinite(sc_parent_pos) and sc_parent_pos >= 1.00
+                and np.isfinite(sc_pre_sig) and sc_pre_sig >= 0.65
+                and np.isfinite(sc_sig_val) and sc_sig_val > 1e-8
+            ):
+                sc_chased = 1
+                sc_scale_h = sc_cand_s
+                p_ent_f = float(t["p_ent"])
+                lp_ent_f = math.log(max(p_ent_f, 1e-12))
+                sc_stp_log = lp_ent_f - float(d_val) * 0.55 * sc_sig_val
+                sc_stop_px = round(math.exp(sc_stp_log), 2)
+                sc_end_w = min(ex_s, es + int(sc_cand_s) * 3600)
+                i0_sc = int(np.searchsorted(ts_1m_sec, es, side="left"))
+                i1_sc = int(np.searchsorted(ts_1m_sec, sc_end_w, side="left"))
+                for mm in range(i0_sc, i1_sc):
+                    hit_sc = (ll_1m[mm] <= sc_stp_log) if d_val == 1 else (lh_1m[mm] >= sc_stp_log)
+                    if hit_sc:
+                        h_px_sc = min(float(o_1m[mm]), math.exp(sc_stp_log)) if d_val == 1 else max(float(o_1m[mm]), math.exp(sc_stp_log))
+                        raw_r_sc = ((h_px_sc - p_ent_f) / p_ent_f) if d_val == 1 else ((p_ent_f - h_px_sc) / p_ent_f)
+                        sc_net40 = float(raw_r_sc - FEE_40) * w_new
+                        sc_hit = 1
+                        sc_delta_pct = round((sc_net40 - float(tr_n["net_ret_40"])) * 100.0, 2)
+                        break
+
         meta_by_pid[pid] = {
             "side_int": d_val,
             "sleeve": slv_name,
@@ -447,6 +505,11 @@ def export_cs35_review(
             "d5_stop_px": d5_stop_px,
             "d5_hit": d5_hit,
             "d5_delta_pct": d5_delta_pct,
+            "sc_chased": sc_chased,
+            "sc_scale_h": sc_scale_h,
+            "sc_stop_px": sc_stop_px,
+            "sc_hit": sc_hit,
+            "sc_delta_pct": sc_delta_pct,
         }
 
         if profile == "CS35_V6":
@@ -500,6 +563,7 @@ def export_cs35_review(
     csv_rows: list[dict[str, Any]] = []
     n_win = n_loss = n_gb = 0
     n_chased_1d = n_d5_hit = 0
+    n_sc_ch1d = n_sc_hit1d = n_sc_ch4h = n_sc_hit4h = 0
 
     max_pre_ho_sec = int(pd.Timestamp("2026-03-31 23:59:00", tz="UTC").timestamp())
     for pid in sorted(by_pid.keys()):
@@ -534,6 +598,15 @@ def export_cs35_review(
             n_chased_1d += 1
         if mt["d5_hit"]:
             n_d5_hit += 1
+        if mt["sc_chased"] == 1:
+            if mt["sc_scale_h"] == 21:
+                n_sc_ch1d += 1
+                if mt["sc_hit"] == 1:
+                    n_sc_hit1d += 1
+            elif mt["sc_scale_h"] == 5:
+                n_sc_ch4h += 1
+                if mt["sc_hit"] == 1:
+                    n_sc_hit4h += 1
         trade_rows_for_overlap.append({"entry_sec": ent_sec, "exit_sec": ex_sec, "side_int": mt["side_int"]})
         csv_rows.append({
             "kind": "TRADE",
@@ -557,6 +630,11 @@ def export_cs35_review(
             "d5_stop_px": mt["d5_stop_px"],
             "d5_hit": mt["d5_hit"],
             "d5_delta_pct": mt["d5_delta_pct"],
+            "sc_chased": mt["sc_chased"],
+            "sc_scale_h": mt["sc_scale_h"],
+            "sc_stop_px": mt["sc_stop_px"],
+            "sc_hit": mt["sc_hit"],
+            "sc_delta_pct": mt["sc_delta_pct"],
         })
 
     missed_rows = detect_missed_ideal_entries(
@@ -573,6 +651,7 @@ def export_cs35_review(
         "weight", "v4_mult", "f6_mult", "exit_tag", "outcome",
         "h1_pos144", "h1_pre24_atr", "h1_sq144", "reason_detail",
         "d5_stop_px", "d5_hit", "d5_delta_pct",
+        "sc_chased", "sc_scale_h", "sc_stop_px", "sc_hit", "sc_delta_pct",
     ]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", newline="", encoding="utf-8") as f:
@@ -593,6 +672,10 @@ def export_cs35_review(
         "missed_ideal": len(missed_rows),
         "chased_1d": n_chased_1d,
         "d5_hit": n_d5_hit,
+        "sc_chased_1d": n_sc_ch1d,
+        "sc_hit_1d": n_sc_hit1d,
+        "sc_chased_4h": n_sc_ch4h,
+        "sc_hit_4h": n_sc_hit4h,
         "total_rows": len(csv_rows),
         "max_utc": max_utc,
         "pf40": ev["pf40"],
