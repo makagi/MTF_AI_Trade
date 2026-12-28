@@ -216,6 +216,9 @@ def detect_missed_ideal_entries(
                 "h1_pre24_atr": h1_pr24,
                 "h1_sq144": h1_sq,
                 "reason_detail": "EXPOST_7D_GE12PCT",
+                "d5_stop_px": 0.0,
+                "d5_hit": 0,
+                "d5_delta_pct": 0.0,
             })
 
     return missed
@@ -394,13 +397,45 @@ def export_cs35_review(
             mfe = max(0.0, raw_r)
 
         rs_clean = str(t.get("reason", "")).replace(",", ";")[:64]
-        h1_p144 = round(float(d_val * pos144_raw[ii_en]), 2) if (ii_en >= 0 and np.isfinite(pos144_raw[ii_en])) else 0.0
-        h1_pr24 = round(float(d_val * pre24_atr_raw[ii_en]), 2) if (ii_en >= 24 and np.isfinite(pre24_atr_raw[ii_en])) else 0.0
+        raw_p144 = float(d_val * pos144_raw[ii_en]) if (ii_en >= 0 and np.isfinite(pos144_raw[ii_en])) else float("nan")
+        raw_pr24 = float(d_val * pre24_atr_raw[ii_en]) if (ii_en >= 24 and np.isfinite(pre24_atr_raw[ii_en])) else float("nan")
+        raw_atr21 = float(atr21_1h[ii_en]) if (ii_en >= 0 and np.isfinite(atr21_1h[ii_en])) else float("nan")
+        h1_p144 = round(raw_p144, 2) if np.isfinite(raw_p144) else 0.0
+        h1_pr24 = round(raw_pr24, 2) if np.isfinite(raw_pr24) else 0.0
         h1_sq = round(float(sq144[ii_en]), 2) if (ii_en >= 0 and np.isfinite(sq144[ii_en])) else 0.0
+
+        slv_name = _parse_sleeve(str(t.get("reason", "")))
+        d5_stop_px = 0.0
+        d5_hit = 0
+        d5_delta_pct = 0.0
+        is_d5_chased = (
+            slv_name in ("1D_C1", "1D_S1")
+            and np.isfinite(raw_p144) and raw_p144 >= 1.00
+            and np.isfinite(raw_pr24) and raw_pr24 >= 3.00
+            and np.isfinite(raw_atr21) and raw_atr21 > 1e-8
+            and w_new > 0.0 and ex_s > es + 60
+        )
+        if is_d5_chased:
+            p_ent_f = float(t["p_ent"])
+            lp_ent_f = math.log(max(p_ent_f, 1e-12))
+            stp_log = lp_ent_f - float(d_val) * 2.5 * raw_atr21
+            d5_stop_px = round(math.exp(stp_log), 2)
+            end_w = min(ex_s, es + 48 * 3600)
+            i0_m = int(np.searchsorted(ts_1m_sec, es, side="left"))
+            i1_m = int(np.searchsorted(ts_1m_sec, end_w, side="left"))
+            for mm in range(i0_m, i1_m):
+                hit_m = (ll_1m[mm] <= stp_log) if d_val == 1 else (lh_1m[mm] >= stp_log)
+                if hit_m:
+                    h_px = min(float(o_1m[mm]), math.exp(stp_log)) if d_val == 1 else max(float(o_1m[mm]), math.exp(stp_log))
+                    raw_r_es = ((h_px - p_ent_f) / p_ent_f) if d_val == 1 else ((p_ent_f - h_px) / p_ent_f)
+                    d5_net40 = float(raw_r_es - FEE_40) * w_new
+                    d5_hit = 1
+                    d5_delta_pct = round((d5_net40 - float(tr_n["net_ret_40"])) * 100.0, 2)
+                    break
 
         meta_by_pid[pid] = {
             "side_int": d_val,
-            "sleeve": _parse_sleeve(str(t.get("reason", ""))),
+            "sleeve": slv_name,
             "v4_mult": v4_mult,
             "f6_mult": f6_mult,
             "mfe_pct": max(0.0, mfe * 100.0),
@@ -408,6 +443,10 @@ def export_cs35_review(
             "h1_pre24_atr": h1_pr24,
             "h1_sq144": h1_sq,
             "reason_detail": rs_clean,
+            "is_d5_chased": is_d5_chased,
+            "d5_stop_px": d5_stop_px,
+            "d5_hit": d5_hit,
+            "d5_delta_pct": d5_delta_pct,
         }
 
         if profile == "CS35_V6":
@@ -460,6 +499,7 @@ def export_cs35_review(
     trade_rows_for_overlap: list[dict[str, Any]] = []
     csv_rows: list[dict[str, Any]] = []
     n_win = n_loss = n_gb = 0
+    n_chased_1d = n_d5_hit = 0
 
     max_pre_ho_sec = int(pd.Timestamp("2026-03-31 23:59:00", tz="UTC").timestamp())
     for pid in sorted(by_pid.keys()):
@@ -490,6 +530,10 @@ def export_cs35_review(
             outcome = "LOSS"
             n_loss += 1
 
+        if mt["is_d5_chased"]:
+            n_chased_1d += 1
+        if mt["d5_hit"]:
+            n_d5_hit += 1
         trade_rows_for_overlap.append({"entry_sec": ent_sec, "exit_sec": ex_sec, "side_int": mt["side_int"]})
         csv_rows.append({
             "kind": "TRADE",
@@ -510,6 +554,9 @@ def export_cs35_review(
             "h1_pre24_atr": mt["h1_pre24_atr"],
             "h1_sq144": mt["h1_sq144"],
             "reason_detail": mt["reason_detail"],
+            "d5_stop_px": mt["d5_stop_px"],
+            "d5_hit": mt["d5_hit"],
+            "d5_delta_pct": mt["d5_delta_pct"],
         })
 
     missed_rows = detect_missed_ideal_entries(
@@ -525,6 +572,7 @@ def export_cs35_review(
         "entry_px", "exit_px", "net40_pct", "mfe_pct",
         "weight", "v4_mult", "f6_mult", "exit_tag", "outcome",
         "h1_pos144", "h1_pre24_atr", "h1_sq144", "reason_detail",
+        "d5_stop_px", "d5_hit", "d5_delta_pct",
     ]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", newline="", encoding="utf-8") as f:
@@ -543,6 +591,8 @@ def export_cs35_review(
         "losses": n_loss,
         "givebacks": n_gb,
         "missed_ideal": len(missed_rows),
+        "chased_1d": n_chased_1d,
+        "d5_hit": n_d5_hit,
         "total_rows": len(csv_rows),
         "max_utc": max_utc,
         "pf40": ev["pf40"],

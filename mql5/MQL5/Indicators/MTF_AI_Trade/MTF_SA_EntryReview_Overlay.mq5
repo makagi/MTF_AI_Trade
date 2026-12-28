@@ -4,8 +4,8 @@
 //|   Strictly Pre-Holdout (< 2026-04-01) Visual Review Tool         |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "1.10"
-#property description "Phase 5.3 (方式A v1.10): Reads pre-Holdout (<2026-04-01) cs35_entry_review.csv with 1D_C1/1D_S1/4H_R3 reason separation + pre-entry 1H chase diagnostics (h1_pos144, h1_pre24_atr, h1_sq144, [CH] badge) + EXPOST MISSED_IDEAL origins."
+#property version   "1.20"
+#property description "Phase 5.3/5.4 (方式A v1.20): Reads pre-Holdout (<2026-04-01) cs35_entry_review.csv with 1D_C1/1D_S1/4H_R3 reason separation, 1H chase diagnostics ([CH]), CS-36 D5 48h early-stop lines (d5_stop_px/d5_hit/d5_delta_pct), and EXPOST MISSED_IDEAL origins."
 #property description "Hard Holdout seal enabled by default (InpRespectHoldoutSeal=true). HUD: CORNER_RIGHT_LOWER."
 #property indicator_chart_window
 #property indicator_buffers 0
@@ -26,6 +26,8 @@ input bool             InpShowLabels           = true;                    // Dra
 input int              InpMaxDisplayedRows     = 400;                     // Max Recent Rows to Draw
 input bool             InpShowHud              = true;                    // Show Review Summary HUD
 input ENUM_BASE_CORNER InpHudCorner            = CORNER_RIGHT_LOWER;      // HUD Corner (avoids other overlays)
+input bool             InpShowD5EarlyStop      = true;                    // Show D5 48h Early-Stop Line on Chased 1D
+input int              InpD5StopWindowHours    = 48;                      // D5 Early Stop Window (hours)
 
 #define MTFSA_ER_PREFIX "MTFSA_ER_"
 
@@ -49,6 +51,9 @@ struct SEntryReviewRow
    double   h1_pre24_atr;
    double   h1_sq144;
    string   reason_detail;
+   double   d5_stop_px;
+   int      d5_hit;
+   double   d5_delta_pct;
   };
 
 SEntryReviewRow g_rows[];
@@ -85,7 +90,7 @@ void SetHudLine(const int row, const string text, const color clr)
    ObjectSetInteger(0, name, OBJPROP_CORNER, InpHudCorner);
    ObjectSetInteger(0, name, OBJPROP_ANCHOR, anchor);
    ObjectSetInteger(0, name, OBJPROP_XDISTANCE, 12);
-   int y_dist = is_lower ? (14 + (3 - row) * 14) : (16 + row * 14);
+   int y_dist = is_lower ? (14 + (4 - row) * 14) : (16 + row * 14);
    ObjectSetInteger(0, name, OBJPROP_YDISTANCE, y_dist);
    ObjectSetInteger(0, name, OBJPROP_COLOR, clr);
    ObjectSetString(0, name, OBJPROP_TEXT, text);
@@ -161,6 +166,18 @@ bool LoadReviewCsv()
          r.h1_sq144      = 0.0;
          r.reason_detail = "";
         }
+      if(nc >= 21)
+        {
+         r.d5_stop_px   = StringToDouble(cols[18]);
+         r.d5_hit       = (int)StringToInteger(cols[19]);
+         r.d5_delta_pct = StringToDouble(cols[20]);
+        }
+      else
+        {
+         r.d5_stop_px   = 0.0;
+         r.d5_hit       = 0;
+         r.d5_delta_pct = 0.0;
+        }
 
       ArrayResize(g_rows, g_row_cnt + 1);
       g_rows[g_row_cnt] = r;
@@ -176,7 +193,7 @@ void DrawReviewObjects()
   {
    ClearEntryReviewObjects();
 
-   int n_win = 0, n_loss = 0, n_gb = 0, n_miss = 0, n_drawn = 0;
+   int n_win = 0, n_loss = 0, n_gb = 0, n_miss = 0, n_ch1d = 0, n_d5hit = 0, n_drawn = 0;
    if(g_csv_loaded && g_row_cnt > 0)
      {
       int start_idx = MathMax(0, g_row_cnt - MathMax(1, InpMaxDisplayedRows));
@@ -206,6 +223,12 @@ void DrawReviewObjects()
 
          bool is_1d_chase = (!is_miss && StringFind(r.sleeve, "1D_") == 0 &&
                             r.h1_pos144 >= 1.0 && r.h1_pre24_atr >= 3.0);
+         if(is_1d_chase)
+           {
+            n_ch1d++;
+            if(r.d5_hit == 1)
+               n_d5hit++;
+           }
          string sl_short = r.sleeve;
          if(r.sleeve == "1D_C1") sl_short = "C1";
          else if(r.sleeve == "1D_S1") sl_short = "S1";
@@ -288,6 +311,44 @@ void DrawReviewObjects()
                ObjectSetString(0, tname, OBJPROP_TOOLTIP, tip);
               }
            }
+
+         if(InpShowD5EarlyStop && is_1d_chase && MtfIsValid(r.d5_stop_px) && r.d5_stop_px > 0.0)
+           {
+            datetime t_d5_end = (datetime)((long)t_ent + (long)MathMax(1, InpD5StopWindowHours) * 3600L);
+            if(t_ex > t_ent && t_ex < t_d5_end)
+               t_d5_end = t_ex;
+            color d5_clr = (r.d5_hit == 1) ? clrMagenta : clrOrchid;
+            string d5_tip = StringFormat("D5 %dh Early-Stop [%s] | stop=%.2f | hit=%s | dNet40=%+.2f%%",
+                                         InpD5StopWindowHours, r.sleeve, r.d5_stop_px,
+                                         (r.d5_hit == 1 ? "YES" : "NO"), r.d5_delta_pct);
+            string d5ln = MTFSA_ER_PREFIX + StringFormat("D5L_%04d", i);
+            if(ObjectCreate(0, d5ln, OBJ_TREND, 0, t_ent, r.d5_stop_px, t_d5_end, r.d5_stop_px))
+              {
+               ObjectSetInteger(0, d5ln, OBJPROP_RAY_RIGHT, false);
+               ObjectSetInteger(0, d5ln, OBJPROP_RAY_LEFT, false);
+               ObjectSetInteger(0, d5ln, OBJPROP_COLOR, d5_clr);
+               ObjectSetInteger(0, d5ln, OBJPROP_STYLE, (r.d5_hit == 1) ? STYLE_SOLID : STYLE_DOT);
+               ObjectSetInteger(0, d5ln, OBJPROP_WIDTH, (r.d5_hit == 1) ? 2 : 1);
+               ObjectSetInteger(0, d5ln, OBJPROP_SELECTABLE, false);
+               ObjectSetInteger(0, d5ln, OBJPROP_HIDDEN, true);
+               ObjectSetString(0, d5ln, OBJPROP_TOOLTIP, d5_tip);
+              }
+            if(r.d5_hit == 1 && InpShowLabels)
+              {
+               string d5tx = MTFSA_ER_PREFIX + StringFormat("D5T_%04d", i);
+               if(ObjectCreate(0, d5tx, OBJ_TEXT, 0, t_d5_end, r.d5_stop_px))
+                 {
+                  ObjectSetString(0, d5tx, OBJPROP_TEXT, StringFormat("D5 HIT %+.1f%%", r.d5_delta_pct));
+                  ObjectSetString(0, d5tx, OBJPROP_FONT, "Consolas");
+                  ObjectSetInteger(0, d5tx, OBJPROP_FONTSIZE, 7);
+                  ObjectSetInteger(0, d5tx, OBJPROP_COLOR, clrMagenta);
+                  ObjectSetInteger(0, d5tx, OBJPROP_ANCHOR, (r.side >= 0) ? ANCHOR_UPPER : ANCHOR_LOWER);
+                  ObjectSetInteger(0, d5tx, OBJPROP_SELECTABLE, false);
+                  ObjectSetInteger(0, d5tx, OBJPROP_HIDDEN, true);
+                  ObjectSetString(0, d5tx, OBJPROP_TOOLTIP, d5_tip);
+                 }
+              }
+           }
          n_drawn++;
         }
      }
@@ -296,17 +357,19 @@ void DrawReviewObjects()
      {
       if(!g_csv_loaded)
         {
-         SetHudLine(0, "EntryReview v1.00 | CSV NOT FOUND", clrTomato);
+         SetHudLine(0, "EntryReview v1.20 | CSV NOT FOUND", clrTomato);
          SetHudLine(1, "File: Files/MTF_AI_Trade/" + InpCsvFile, clrSilver);
          SetHudLine(2, "Run: mql5/scripts/export_cs35_entry_review_csv.py", clrGold);
-         SetHudLine(3, "Holdout Seal: < 2026-04-01", clrLightGreen);
+         SetHudLine(3, "D5 Early-Stop: waiting CSV (21 cols)", clrOrchid);
+         SetHudLine(4, "Holdout Seal: < 2026-04-01", clrLightGreen);
         }
       else
         {
-         SetHudLine(0, StringFormat("EntryReview v1.10 | %s (%d drawn)", InpCsvFile, n_drawn), clrWhite);
+         SetHudLine(0, StringFormat("EntryReview v1.20 | %s (%d drawn)", InpCsvFile, n_drawn), clrWhite);
          SetHudLine(1, StringFormat("Trades: WIN=%d | LOSS=%d | GB=%d", n_win, n_loss, n_gb), clrLimeGreen);
          SetHudLine(2, StringFormat("Missed Ideal (Gold diamond): %d", n_miss), clrGold);
-         SetHudLine(3, StringFormat("Holdout Seal <2026-04-01: %s (skip=%d)",
+         SetHudLine(3, StringFormat("D5 Chased 1D: %d (HIT=%d)", n_ch1d, n_d5hit), clrMagenta);
+         SetHudLine(4, StringFormat("Holdout Seal <2026-04-01: %s (skip=%d)",
                                     InpRespectHoldoutSeal ? "ON" : "OFF", g_skipped_ho),
                     InpRespectHoldoutSeal ? clrLightGreen : clrTomato);
         }
@@ -318,7 +381,7 @@ int OnInit()
   {
    g_drawn = false;
    LoadReviewCsv();
-   IndicatorSetString(INDICATOR_SHORTNAME, "MTF_SA_EntryReview_Overlay(v1.10)");
+   IndicatorSetString(INDICATOR_SHORTNAME, "MTF_SA_EntryReview_Overlay(v1.20)");
    return(INIT_SUCCEEDED);
   }
 

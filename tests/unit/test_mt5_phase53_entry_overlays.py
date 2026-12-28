@@ -84,21 +84,33 @@ def test_phase53_static_mql5_contracts() -> None:
     le_txt = LE_MQ5.read_text(encoding="utf-8")
     er_txt = ER_MQ5.read_text(encoding="utf-8")
 
-    for fn in ("Eval1DCoreEntrySignal(", "Eval4HConfirmEntrySignal(", "Eval1HZlemaTacticalEntrySignal(", "CalcLiveEntryEffectiveMult("):
+    for fn in (
+        "Eval1DCoreEntrySignal(",
+        "Eval4HConfirmEntrySignal(",
+        "Eval1HZlemaTacticalEntrySignal(",
+        "CalcLiveEntryEffectiveMult(",
+        "Calc1HPos144Dir(",
+        "Calc1HPre24AtrDir(",
+        "Is1DChasedEntry(",
+        "CalcD5EarlyStopPrice(",
+    ):
         assert fn in es_txt, f"Missing {fn}"
 
-    assert '#property version   "1.00"' in le_txt
+    assert '#property version   "1.10"' in le_txt
     assert "#property indicator_buffers 6" in le_txt
     assert "int t0 = rates_total - 2;" in le_txt
     assert "ObjectsDeleteAll(0, MTFSA_LE_PREFIX);" in le_txt
     assert "CORNER_LEFT_UPPER" in le_txt
+    assert "InpShowD5EarlyStop" in le_txt
+    assert "CalcD5EarlyStopPrice(" in le_txt
 
-    assert '#property version   "1.10"' in er_txt
+    assert '#property version   "1.20"' in er_txt
     assert "InpRespectHoldoutSeal   = true;" in er_txt
     assert "D'2026.04.01 00:00:00'" in er_txt
     assert "ObjectsDeleteAll(0, MTFSA_ER_PREFIX);" in er_txt
     assert "CORNER_RIGHT_LOWER" in er_txt
     assert "h1_pos144" in er_txt and "h1_pre24_atr" in er_txt
+    assert "InpShowD5EarlyStop" in er_txt and "d5_stop_px" in er_txt and "d5_hit" in er_txt
 
     exp_mod = _load_exporter()
     assert exp_mod._parse_sleeve("C1:donch") == "1D_C1"
@@ -176,3 +188,29 @@ def test_phase53_missed_ideal_detector_symmetry_and_holdout_guard() -> None:
     ts_ho = np.array([int(t.timestamp()) for t in idx_ho], dtype=np.int64)
     m_ho = exp_mod.detect_missed_ideal_entries(ts_ho, lc_ho, lc_ho + 0.002, lc_ho - 0.002, [], horizon=168, ideal_move_pct=12.0, start_bar=400)
     assert len(m_ho) == 0
+
+
+def test_phase54_d5_helpers_exact_log_dual_symmetry() -> None:
+    lp0 = math.log(60000.0)
+    lc, mid, std = lp0 + 0.035, lp0 + 0.005, 0.012
+    lc_24, atr21 = lp0 - 0.010, 0.011
+    ent_px = math.exp(lc)
+
+    # Twin formulas matching MtfEntrySignals.mqh Phase 5.4 helpers
+    pos_l = 1.0 * (lc - mid) / (2.0 * max(std, 1e-8) + 1e-8)
+    pos_s = -1.0 * ((2.0 * lp0 - lc) - (2.0 * lp0 - mid)) / (2.0 * max(std, 1e-8) + 1e-8)
+    assert abs(pos_l - pos_s) < 1e-12
+
+    pre_l = 1.0 * (lc - lc_24) / max(atr21, 1e-8)
+    pre_s = -1.0 * ((2.0 * lp0 - lc) - (2.0 * lp0 - lc_24)) / max(atr21, 1e-8)
+    assert abs(pre_l - pre_s) < 1e-12
+
+    assert (pos_l >= 1.0 and pre_l >= 3.0) == (pos_s >= 1.0 and pre_s >= 3.0)
+    assert (pos_l >= 1.0 and pre_l >= 3.0) is True
+
+    # D5 early stop exact log-dual reflection: ln(stop_L) + ln(stop_S) == 2 * lp0
+    stp_l = math.exp(math.log(ent_px) - 1.0 * 2.5 * atr21)
+    ent_s = math.exp(2.0 * lp0 - lc)
+    stp_s = math.exp(math.log(ent_s) + 1.0 * 2.5 * atr21)
+    assert abs(math.log(stp_l) + math.log(stp_s) - 2.0 * lp0) < 1e-12
+    assert stp_l < ent_px and stp_s > ent_s
