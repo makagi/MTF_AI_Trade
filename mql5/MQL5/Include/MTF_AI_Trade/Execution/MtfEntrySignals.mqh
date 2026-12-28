@@ -118,5 +118,67 @@ double CalcLiveEntryEffectiveMult(const int sig_dir,
    return v4 * f6;
   }
 
+//+------------------------------------------------------------------+
+//| CS-36 (K-219): Directional 1H BB144 Position                     |
+//| Strictly causal & EVEN under (ohlc, sig_dir) -> (dual, -sig_dir) |
+//+------------------------------------------------------------------+
+double Calc1HPos144Dir(const int sig_dir,
+                       const double lc,
+                       const double bb_mid,
+                       const double bb_std,
+                       const double band_sigma = 2.0)
+  {
+   if(sig_dir == 0 || band_sigma <= 0.0 ||
+      !MtfIsValid(lc) || !MtfIsValid(bb_mid) || !MtfIsValid(bb_std))
+      return EMPTY_VALUE;
+
+   double half_w = band_sigma * MathMax(bb_std, 1e-8) + 1e-8;
+   return (double)sig_dir * (lc - bb_mid) / half_w;
+  }
+
+//+------------------------------------------------------------------+
+//| CS-36 (K-219): Directional 1H 24h Pre-Entry Move (ATR21_1H units)|
+//| Strictly causal & EVEN under (ohlc, sig_dir) -> (dual, -sig_dir) |
+//+------------------------------------------------------------------+
+double Calc1HPre24AtrDir(const int sig_dir,
+                          const double lc_cur,
+                          const double lc_24ago,
+                          const double atr21_1h)
+  {
+   if(sig_dir == 0 || !MtfIsValid(lc_cur) ||
+      !MtfIsValid(lc_24ago) || !MtfIsValid(atr21_1h) || atr21_1h <= 1e-8)
+      return EMPTY_VALUE;
+
+   return (double)sig_dir * (lc_cur - lc_24ago) / MathMax(atr21_1h, 1e-8);
+  }
+
+//+------------------------------------------------------------------+
+//| CS-36 (K-219): Chased 1D Entry Gate (EVEN under log-dual)        |
+//+------------------------------------------------------------------+
+bool Is1DChasedEntry(const double pos144_dir,
+                     const double pre24_atr_dir,
+                     const double pos_thr = 1.0,
+                     const double pre_thr = 3.0)
+  {
+   return (MtfIsValid(pos144_dir) && MtfIsValid(pre24_atr_dir) &&
+           pos144_dir >= pos_thr && pre24_atr_dir >= pre_thr);
+  }
+
+//+------------------------------------------------------------------+
+//| CS-36 (K-219): D5 48h Early-Invalidation Stop Price              |
+//| Log-dual invariant: ln(stop_long) + ln(stop_short) == 2*ln(p0)   |
+//+------------------------------------------------------------------+
+double CalcD5EarlyStopPrice(const int sig_dir,
+                            const double entry_px,
+                            const double atr21_1h,
+                            const double stop_atr = 2.5)
+  {
+   if(sig_dir == 0 || entry_px <= 0.0 ||
+      !MtfIsValid(atr21_1h) || atr21_1h <= 1e-8 || stop_atr <= 0.0)
+      return EMPTY_VALUE;
+
+   return MathExp(MathLog(entry_px) - (double)sig_dir * stop_atr * atr21_1h);
+  }
+
 #endif // __MTF_AI_TRADE_MTF_ENTRY_SIGNALS_MQH__
 //+------------------------------------------------------------------+
