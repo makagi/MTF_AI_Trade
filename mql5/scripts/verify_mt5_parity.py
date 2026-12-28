@@ -212,6 +212,38 @@ def verify_static_parity_contracts() -> list[str]:
         assert sym in tl_i_txt, f"Missing {sym} in MTF_SA_TradeLines_Overlay.mq5"
     checks.append("PASS static: Phase 5.2 MTF_SA_TradeLines_Overlay.mq5 v1.00 non-repainting MTF ladder + HUD")
 
+    es_h_txt = (MQL5_ROOT / "Include" / "MTF_AI_Trade" / "Execution" / "MtfEntrySignals.mqh").read_text(encoding="utf-8")
+    for sym in (
+        "Eval1DCoreEntrySignal(",
+        "Eval4HConfirmEntrySignal(",
+        "Eval1HZlemaTacticalEntrySignal(",
+        "CalcLiveEntryEffectiveMult(",
+    ):
+        assert sym in es_h_txt, f"Missing {sym} in MtfEntrySignals.mqh"
+    checks.append("PASS static: Phase 5.3 MtfEntrySignals.mqh live 1D/4H/1H entry & V4*F6 APIs")
+
+    le_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_LiveEntries_Overlay.mq5").read_text(encoding="utf-8")
+    assert '#property version   "1.00"' in le_txt
+    assert "#property indicator_buffers 6" in le_txt
+    assert "int t0 = rates_total - 2;" in le_txt
+    assert "ObjectsDeleteAll(0, MTFSA_LE_PREFIX);" in le_txt
+    assert "CORNER_LEFT_UPPER" in le_txt
+    checks.append("PASS static: Phase 5.3 MTF_SA_LiveEntries_Overlay.mq5 v1.00 non-repainting live arrows")
+
+    er_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_EntryReview_Overlay.mq5").read_text(encoding="utf-8")
+    assert '#property version   "1.10"' in er_txt
+    assert "InpRespectHoldoutSeal   = true;" in er_txt
+    assert "D'2026.04.01 00:00:00'" in er_txt
+    assert "ObjectsDeleteAll(0, MTFSA_ER_PREFIX);" in er_txt
+    assert "CORNER_RIGHT_LOWER" in er_txt
+    assert "h1_pos144" in er_txt and "h1_pre24_atr" in er_txt
+    checks.append("PASS static: Phase 5.3 MTF_SA_EntryReview_Overlay.mq5 v1.10 Holdout-sealed CSV review + 1H chase")
+
+    exp_py = (REPO_ROOT / "mql5" / "scripts" / "export_cs35_entry_review_csv.py").read_text(encoding="utf-8")
+    assert "HOLDOUT_START" in exp_py and "detect_missed_ideal_entries(" in exp_py
+    assert '"1D_C1"' in exp_py and '"1D_S1"' in exp_py and '"h1_pos144"' in exp_py
+    checks.append("PASS static: Phase 5.3 export_cs35_entry_review_csv.py Holdout seal + C1/S1 + 1H chase")
+
     return checks
 
 
