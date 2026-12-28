@@ -4,8 +4,8 @@
 //|   Strictly Pre-Holdout (< 2026-04-01) Visual Review Tool         |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "1.00"
-#property description "Phase 5.3 (方式A): Reads pre-Holdout (<2026-04-01) cs35_entry_review.csv exported by export_cs35_entry_review_csv.py and plots WIN/LOSS/GIVEBACK trades + EXPOST MISSED_IDEAL big-move origins."
+#property version   "1.10"
+#property description "Phase 5.3 (方式A v1.10): Reads pre-Holdout (<2026-04-01) cs35_entry_review.csv with 1D_C1/1D_S1/4H_R3 reason separation + pre-entry 1H chase diagnostics (h1_pos144, h1_pre24_atr, h1_sq144, [CH] badge) + EXPOST MISSED_IDEAL origins."
 #property description "Hard Holdout seal enabled by default (InpRespectHoldoutSeal=true). HUD: CORNER_RIGHT_LOWER."
 #property indicator_chart_window
 #property indicator_buffers 0
@@ -45,6 +45,10 @@ struct SEntryReviewRow
    double   f6_mult;
    string   exit_tag;
    string   outcome;
+   double   h1_pos144;
+   double   h1_pre24_atr;
+   double   h1_sq144;
+   string   reason_detail;
   };
 
 SEntryReviewRow g_rows[];
@@ -141,8 +145,22 @@ bool LoadReviewCsv()
       r.weight    = StringToDouble(cols[9]);
       r.v4_mult   = StringToDouble(cols[10]);
       r.f6_mult   = StringToDouble(cols[11]);
-      r.exit_tag  = cols[12];
-      r.outcome   = cols[13];
+      r.exit_tag      = cols[12];
+      r.outcome       = cols[13];
+      if(nc >= 18)
+        {
+         r.h1_pos144    = StringToDouble(cols[14]);
+         r.h1_pre24_atr = StringToDouble(cols[15]);
+         r.h1_sq144     = StringToDouble(cols[16]);
+         r.reason_detail = cols[17];
+        }
+      else
+        {
+         r.h1_pos144     = 0.0;
+         r.h1_pre24_atr  = 0.0;
+         r.h1_sq144      = 0.0;
+         r.reason_detail = "";
+        }
 
       ArrayResize(g_rows, g_row_cnt + 1);
       g_rows[g_row_cnt] = r;
@@ -186,6 +204,14 @@ void DrawReviewObjects()
          int   arr_w    = 2;
          string lbl_txt = "";
 
+         bool is_1d_chase = (!is_miss && StringFind(r.sleeve, "1D_") == 0 &&
+                            r.h1_pos144 >= 1.0 && r.h1_pre24_atr >= 3.0);
+         string sl_short = r.sleeve;
+         if(r.sleeve == "1D_C1") sl_short = "C1";
+         else if(r.sleeve == "1D_S1") sl_short = "S1";
+         else if(r.sleeve == "4H_R3") sl_short = "R3";
+         string ch_mark = is_1d_chase ? " [CH]" : "";
+
          if(is_miss)
            {
             clr      = clrGold;
@@ -196,26 +222,27 @@ void DrawReviewObjects()
          else if(is_win)
            {
             clr     = clrLimeGreen;
-            lbl_txt = StringFormat("%+.1f%%", r.net40_pct);
+            lbl_txt = StringFormat("%s %+.1f%%%s", sl_short, r.net40_pct, ch_mark);
            }
          else if(is_gb)
            {
             clr     = clrDarkOrange;
-            lbl_txt = StringFormat("GB %+.1f%%", r.net40_pct);
+            lbl_txt = StringFormat("%s GB %+.1f%%%s", sl_short, r.net40_pct, ch_mark);
            }
          else
            {
             clr     = clrTomato;
-            lbl_txt = StringFormat("%+.1f%%", r.net40_pct);
+            lbl_txt = StringFormat("%s %+.1f%%%s", sl_short, r.net40_pct, ch_mark);
            }
 
          datetime t_ent = (datetime)((long)r.entry_utc + off_sec);
          datetime t_ex  = (datetime)((long)r.exit_utc  + off_sec);
-         string tip = StringFormat("%s [%s] %s | %s -> %s | net40=%+.2f%% mfe=+%.2f%% w=%.2f V4=%.2f F6=%.2f tag=%s",
+         string tip = StringFormat("%s [%s] %s | %s -> %s | net40=%+.2f%% mfe=+%.2f%% w=%.2f V4=%.2f F6=%.2f tag=%s | 1H pos144=%+.2f pre24=%+.1fATR sq144=%.2f | reason=%s",
                                    r.outcome, r.sleeve, (r.side >= 0 ? "LONG" : "SHORT"),
                                    TimeToString(r.entry_utc, TIME_DATE | TIME_MINUTES),
                                    TimeToString(r.exit_utc,  TIME_DATE | TIME_MINUTES),
-                                   r.net40_pct, r.mfe_pct, r.weight, r.v4_mult, r.f6_mult, r.exit_tag);
+                                   r.net40_pct, r.mfe_pct, r.weight, r.v4_mult, r.f6_mult, r.exit_tag,
+                                   r.h1_pos144, r.h1_pre24_atr, r.h1_sq144, r.reason_detail);
 
          string aname = MTFSA_ER_PREFIX + StringFormat("A_%04d", i);
          if(ObjectCreate(0, aname, OBJ_ARROW, 0, t_ent, r.entry_px))
@@ -276,7 +303,7 @@ void DrawReviewObjects()
         }
       else
         {
-         SetHudLine(0, StringFormat("EntryReview v1.00 | %s (%d drawn)", InpCsvFile, n_drawn), clrWhite);
+         SetHudLine(0, StringFormat("EntryReview v1.10 | %s (%d drawn)", InpCsvFile, n_drawn), clrWhite);
          SetHudLine(1, StringFormat("Trades: WIN=%d | LOSS=%d | GB=%d", n_win, n_loss, n_gb), clrLimeGreen);
          SetHudLine(2, StringFormat("Missed Ideal (Gold diamond): %d", n_miss), clrGold);
          SetHudLine(3, StringFormat("Holdout Seal <2026-04-01: %s (skip=%d)",
@@ -291,7 +318,7 @@ int OnInit()
   {
    g_drawn = false;
    LoadReviewCsv();
-   IndicatorSetString(INDICATOR_SHORTNAME, "MTF_SA_EntryReview_Overlay(v1.00)");
+   IndicatorSetString(INDICATOR_SHORTNAME, "MTF_SA_EntryReview_Overlay(v1.10)");
    return(INIT_SUCCEEDED);
   }
 

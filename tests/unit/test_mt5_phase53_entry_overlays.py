@@ -93,11 +93,17 @@ def test_phase53_static_mql5_contracts() -> None:
     assert "ObjectsDeleteAll(0, MTFSA_LE_PREFIX);" in le_txt
     assert "CORNER_LEFT_UPPER" in le_txt
 
-    assert '#property version   "1.00"' in er_txt
+    assert '#property version   "1.10"' in er_txt
     assert "InpRespectHoldoutSeal   = true;" in er_txt
     assert "D'2026.04.01 00:00:00'" in er_txt
     assert "ObjectsDeleteAll(0, MTFSA_ER_PREFIX);" in er_txt
     assert "CORNER_RIGHT_LOWER" in er_txt
+    assert "h1_pos144" in er_txt and "h1_pre24_atr" in er_txt
+
+    exp_mod = _load_exporter()
+    assert exp_mod._parse_sleeve("C1:donch") == "1D_C1"
+    assert exp_mod._parse_sleeve("S1:tsmom") == "1D_S1"
+    assert exp_mod._parse_sleeve("R3:4h_swing") == "4H_R3"
 
     # Ensure Phase 4C / 5.1 / 5.2 files untouched
     assert '#property version   "3.00"' in (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ReversalTrail_Overlay.mq5").read_text(encoding="utf-8")

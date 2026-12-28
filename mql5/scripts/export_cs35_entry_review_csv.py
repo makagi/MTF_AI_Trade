@@ -89,10 +89,14 @@ def _fmt_utc_mt5(sec: int) -> str:
 def _parse_sleeve(reason: str) -> str:
     rs = str(reason or "")
     if rs.startswith("R3:"):
-        return "R3_4H"
+        return "4H_R3"
+    if rs.startswith("C1:") or "C1" in rs:
+        return "1D_C1"
+    if rs.startswith("S1:") or "S1" in rs:
+        return "1D_S1"
     if "Pyr" in rs or "PYR" in rs:
         return "PyrMacro"
-    return "1D_Core"
+    return "1D_Other"
 
 
 def detect_missed_ideal_entries(
@@ -106,6 +110,9 @@ def detect_missed_ideal_entries(
     ideal_move_pct: float = 12.0,
     max_adverse_frac: float = 0.35,
     start_bar: int = 400,
+    pos144: np.ndarray | None = None,
+    pre24_atr: np.ndarray | None = None,
+    sq144: np.ndarray | None = None,
 ) -> list[dict[str, Any]]:
     """Strictly log-dual-symmetric ex-post missed big-move origin detector (review only)."""
     n = len(lc)
@@ -186,6 +193,10 @@ def detect_missed_ideal_entries(
             ex_utc = _fmt_utc_mt5(int(ts_1h_sec[best_peak_t]))
             if ent_utc >= HOLDOUT_CUT_STR or ex_utc >= HOLDOUT_CUT_STR:
                 continue
+            i_pre = max(0, best_t - 1)
+            h1_p144 = round(float(side * pos144[i_pre]), 2) if (pos144 is not None and np.isfinite(pos144[i_pre])) else 0.0
+            h1_pr24 = round(float(side * pre24_atr[i_pre]), 2) if (pre24_atr is not None and np.isfinite(pre24_atr[i_pre])) else 0.0
+            h1_sq = round(float(sq144[i_pre]), 2) if (sq144 is not None and np.isfinite(sq144[i_pre])) else 0.0
             missed.append({
                 "kind": "MISSED_IDEAL",
                 "entry_utc": ent_utc,
@@ -201,6 +212,10 @@ def detect_missed_ideal_entries(
                 "f6_mult": 1.0,
                 "exit_tag": "expost_peak",
                 "outcome": "MISSED",
+                "h1_pos144": h1_p144,
+                "h1_pre24_atr": h1_pr24,
+                "h1_sq144": h1_sq,
+                "reason_detail": "EXPOST_7D_GE12PCT",
             })
 
     return missed
@@ -267,6 +282,10 @@ def export_cs35_review(
     os144 = z_pair[7]["order_sign"].astype(float)
     z_fast_gap = z13 - z21
     sq144 = sr_lad["scales"][144]["sq_pct"]
+    pos144_raw = sr_lad["scales"][144]["pos"]
+    atr21_1h = sr_lad["scales"][21]["atr_s"]
+    pre24_atr_raw = np.full(n_1h, np.nan, dtype=float)
+    pre24_atr_raw[24:] = (lc[24:] - lc[:-24]) / np.maximum(atr21_1h[24:], 1e-8)
 
     # Causal CS-33 I2* vol models
     grid_ts = np.arange(2000, n_1h - H_max - 1, 12)
@@ -374,12 +393,21 @@ def export_cs35_review(
         else:
             mfe = max(0.0, raw_r)
 
+        rs_clean = str(t.get("reason", "")).replace(",", ";")[:64]
+        h1_p144 = round(float(d_val * pos144_raw[ii_en]), 2) if (ii_en >= 0 and np.isfinite(pos144_raw[ii_en])) else 0.0
+        h1_pr24 = round(float(d_val * pre24_atr_raw[ii_en]), 2) if (ii_en >= 24 and np.isfinite(pre24_atr_raw[ii_en])) else 0.0
+        h1_sq = round(float(sq144[ii_en]), 2) if (ii_en >= 0 and np.isfinite(sq144[ii_en])) else 0.0
+
         meta_by_pid[pid] = {
             "side_int": d_val,
             "sleeve": _parse_sleeve(str(t.get("reason", ""))),
             "v4_mult": v4_mult,
             "f6_mult": f6_mult,
             "mfe_pct": max(0.0, mfe * 100.0),
+            "h1_pos144": h1_p144,
+            "h1_pre24_atr": h1_pr24,
+            "h1_sq144": h1_sq,
+            "reason_detail": rs_clean,
         }
 
         if profile == "CS35_V6":
@@ -478,11 +506,16 @@ def export_cs35_review(
             "f6_mult": round(float(mt["f6_mult"]), 2),
             "exit_tag": tags,
             "outcome": outcome,
+            "h1_pos144": mt["h1_pos144"],
+            "h1_pre24_atr": mt["h1_pre24_atr"],
+            "h1_sq144": mt["h1_sq144"],
+            "reason_detail": mt["reason_detail"],
         })
 
     missed_rows = detect_missed_ideal_entries(
         ts_1h_open, lc, lh, ll, trade_rows_for_overlap,
         horizon=168, ideal_move_pct=ideal_move_pct, max_adverse_frac=max_adverse_frac,
+        pos144=pos144_raw, pre24_atr=pre24_atr_raw, sq144=sq144,
     )
     csv_rows.extend(missed_rows)
     csv_rows.sort(key=lambda r: r["entry_utc"])
@@ -491,6 +524,7 @@ def export_cs35_review(
         "kind", "entry_utc", "exit_utc", "side", "sleeve",
         "entry_px", "exit_px", "net40_pct", "mfe_pct",
         "weight", "v4_mult", "f6_mult", "exit_tag", "outcome",
+        "h1_pos144", "h1_pre24_atr", "h1_sq144", "reason_detail",
     ]
     out_path.parent.mkdir(parents=True, exist_ok=True)
     with out_path.open("w", newline="", encoding="utf-8") as f:

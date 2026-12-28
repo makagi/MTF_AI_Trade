@@ -231,16 +231,18 @@ def verify_static_parity_contracts() -> list[str]:
     checks.append("PASS static: Phase 5.3 MTF_SA_LiveEntries_Overlay.mq5 v1.00 non-repainting live arrows")
 
     er_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_EntryReview_Overlay.mq5").read_text(encoding="utf-8")
-    assert '#property version   "1.00"' in er_txt
+    assert '#property version   "1.10"' in er_txt
     assert "InpRespectHoldoutSeal   = true;" in er_txt
     assert "D'2026.04.01 00:00:00'" in er_txt
     assert "ObjectsDeleteAll(0, MTFSA_ER_PREFIX);" in er_txt
     assert "CORNER_RIGHT_LOWER" in er_txt
-    checks.append("PASS static: Phase 5.3 MTF_SA_EntryReview_Overlay.mq5 v1.00 Holdout-sealed CSV review")
+    assert "h1_pos144" in er_txt and "h1_pre24_atr" in er_txt
+    checks.append("PASS static: Phase 5.3 MTF_SA_EntryReview_Overlay.mq5 v1.10 Holdout-sealed CSV review + 1H chase")
 
     exp_py = (REPO_ROOT / "mql5" / "scripts" / "export_cs35_entry_review_csv.py").read_text(encoding="utf-8")
     assert "HOLDOUT_START" in exp_py and "detect_missed_ideal_entries(" in exp_py
-    checks.append("PASS static: Phase 5.3 export_cs35_entry_review_csv.py Holdout seal + missed-ideal detector")
+    assert '"1D_C1"' in exp_py and '"1D_S1"' in exp_py and '"h1_pos144"' in exp_py
+    checks.append("PASS static: Phase 5.3 export_cs35_entry_review_csv.py Holdout seal + C1/S1 + 1H chase")
 
     return checks
 
