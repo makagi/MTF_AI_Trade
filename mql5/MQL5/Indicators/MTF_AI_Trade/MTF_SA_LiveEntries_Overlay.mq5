@@ -4,9 +4,9 @@
 //|   1D Core + 4H Confirm + 1H Pure-ZLEMA 55/89 + V4/F6 Multipliers |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "1.10"
-#property description "Phase 5.3/5.4 (方式B v1.10): Non-repainting causal entry arrows across 1D Core (Donchian/TSMOM), 4H Confirm breakout, and 1H Pure-ZLEMA 55/89 tactical reclaim."
-#property description "Applies 8x RT friction gate, CS35_V4 * CS32_F6 effective multiplier, and draws CS-36 D5 48h early-invalidation stop lines on chased 1D entries (HUD: CORNER_LEFT_UPPER)."
+#property version   "1.20"
+#property description "Phase 5.5 (方式B v1.20): Non-repainting causal entry arrows across 1D Core, 4H Confirm, and 1H Pure-ZLEMA 55/89 tactical reclaim."
+#property description "Upgrades early-stop overlay to CS-37 universal scale-covariant E1/E5a (0.55*sigma(S0), c_T*S0) across 1D (S21/144) and 4H (S5/34) (HUD: CORNER_LEFT_UPPER)."
 #property indicator_chart_window
 #property indicator_buffers 6
 #property indicator_plots   6
@@ -73,11 +73,12 @@ input bool             InpShowHud              = true;              // Show Comp
 input ENUM_BASE_CORNER InpHudCorner            = CORNER_LEFT_UPPER; // HUD Corner (avoids other overlays)
 input double           InpV4LowSqThr           = 0.30;              // CS35_V4 Low-Vol Regime Threshold
 input double           InpV4HighSqThr          = 0.70;              // CS35_V4 High-Vol Regime Threshold
-input bool             InpShowD5EarlyStop      = true;              // Draw D5 48h Early-Stop on Chased 1D
-input double           InpD5ChasePosThr        = 1.00;              // D5 Chase Gate: 1H pos_144 >=
-input double           InpD5ChasePre24Thr      = 3.00;              // D5 Chase Gate: 1H pre24_atr >=
-input double           InpD5StopAtrMult        = 2.50;              // D5 Early Stop Distance (ATR21_1H)
-input int              InpD5StopWindowHours    = 48;                // D5 Early Stop Active Window (hours)
+input bool             InpShowScaleCovStop     = true;              // Draw CS-37 Scale-Covariant Stop (1D S21)
+input bool             InpShowScaleCov4HStop   = true;              // Draw CS-37 Scale-Covariant Stop (4H S5)
+input double           InpChaseParentPosThr    = 1.00;              // Chase Gate: Parent BB pos >= (144h / 34h)
+input double           InpChasePreSigThr       = 0.65;              // Chase Gate: Pre-Move / sigma(S0) >=
+input double           InpScaleCovSigmaMult    = 0.55;              // Early-Stop Distance (c_sig * sigma(S0))
+input double           InpScaleCovWinMult      = 1.00;              // Active Window Mult (1.0=E5a 21h/5h, 1.5=31.5h)
 
 #define MTFSA_LE_PREFIX "MTFSA_LE_"
 
@@ -90,16 +91,17 @@ struct SRecentEntryLabel
    bool     is_buy;
   };
 
-struct SD5StopSegment
+struct SScaleCovStopSegment
   {
    datetime t_start;
    datetime t_end;
    double   stop_px;
    int      sig_dir;
+   int      scale_h;
    bool     hit;
    datetime hit_time;
-   double   pos144;
-   double   pre24;
+   double   parent_pos;
+   double   pre_sig;
   };
 
 //--- Indicator buffers (chronological)
@@ -127,19 +129,20 @@ void ClearLiveEntryObjects()
 void ClearEntryLabelsOnly()
   {
    ObjectsDeleteAll(0, MTFSA_LE_PREFIX + "LBL_");
-   ObjectsDeleteAll(0, MTFSA_LE_PREFIX + "D5_");
+   ObjectsDeleteAll(0, MTFSA_LE_PREFIX + "SC_");
   }
 
-void PushD5Segment(SD5StopSegment &ring[],
-                   int &ring_cnt,
-                   const datetime t_start,
-                   const datetime t_end,
-                   const double stop_px,
-                   const int sig_dir,
-                   const bool hit,
-                   const datetime hit_time,
-                   const double pos144,
-                   const double pre24)
+void PushScaleCovSegment(SScaleCovStopSegment &ring[],
+                         int &ring_cnt,
+                         const datetime t_start,
+                         const datetime t_end,
+                         const double stop_px,
+                         const int sig_dir,
+                         const int scale_h,
+                         const bool hit,
+                         const datetime hit_time,
+                         const double parent_pos,
+                         const double pre_sig)
   {
    int cap = MathMax(1, InpMaxRecentLabels);
    int dst = ring_cnt;
@@ -154,14 +157,15 @@ void PushD5Segment(SD5StopSegment &ring[],
          ring[k - 1] = ring[k];
       dst = cap - 1;
      }
-   ring[dst].t_start  = t_start;
-   ring[dst].t_end    = t_end;
-   ring[dst].stop_px  = stop_px;
-   ring[dst].sig_dir  = sig_dir;
-   ring[dst].hit      = hit;
-   ring[dst].hit_time = hit_time;
-   ring[dst].pos144   = pos144;
-   ring[dst].pre24    = pre24;
+   ring[dst].t_start    = t_start;
+   ring[dst].t_end      = t_end;
+   ring[dst].stop_px    = stop_px;
+   ring[dst].sig_dir    = sig_dir;
+   ring[dst].scale_h    = scale_h;
+   ring[dst].hit        = hit;
+   ring[dst].hit_time   = hit_time;
+   ring[dst].parent_pos = parent_pos;
+   ring[dst].pre_sig    = pre_sig;
   }
 
 void SetHudLine(const int row, const string text, const color clr)
@@ -259,7 +263,7 @@ int OnInit()
    ArraySetAsSeries(Buf1HSell, false);
 
    g_last_closed_bar_time = 0;
-   IndicatorSetString(INDICATOR_SHORTNAME, "MTF_SA_LiveEntries_Overlay(v1.10)");
+   IndicatorSetString(INDICATOR_SHORTNAME, "MTF_SA_LiveEntries_Overlay(v1.20)");
    return(INIT_SUCCEEDED);
   }
 
@@ -318,13 +322,14 @@ int OnCalculate(const int rates_total,
    if(n_h4 > 2) Compute4HLevelsSeries(g_h4_rates, g_h4_levels, 55, 13, 21, 20);
    else         ArrayResize(g_h4_levels, 0);
 
-   double lc_h1[], tr_h1[], atr20_h1[], atr21_h1[];
+   double lc_h1[], tr_h1[], atr5_h1[], atr20_h1[], atr21_h1[];
    double z8_a[];
    double z55_a[], a55[], s55[], v55[], ac55[], d55[];
    double z89_a[], a89[], s89[], v89[], ac89[], d89[];
    double z144_a[], a144[], s144[], v144[], ac144[], d144[];
    double z233_a[], a233[], s233[], v233[], ac233[], d233[];
    double bb_mid[], bb_std[], sq144_a[], stoch_d[];
+   double bb34_mid[], bb34_std[], sq34_a[];
 
    if(n_h1 > 20)
      {
@@ -334,6 +339,7 @@ int OnCalculate(const int rates_total,
          lc_h1[i] = MtfSafeLog(g_h1_rates[i].close);
 
       CalcZlemaLogTrueRangeSeries(g_h1_rates, tr_h1);
+      CalcLogAtrSeries(g_h1_rates, 5, atr5_h1);
       CalcLogAtrSeries(g_h1_rates, 20, atr20_h1);
       CalcLogAtrSeries(g_h1_rates, 21, atr21_h1);
       CalcZlemaLogSeries(lc_h1, 8, z8_a, true);
@@ -341,7 +347,8 @@ int OnCalculate(const int rates_total,
       CalcZlemaScaleSeries(lc_h1, tr_h1, 89,  z89_a,  a89,  s89,  v89,  ac89,  d89);
       CalcZlemaScaleSeries(lc_h1, tr_h1, 144, z144_a, a144, s144, v144, ac144, d144);
       CalcZlemaScaleSeries(lc_h1, tr_h1, 233, z233_a, a233, s233, v233, ac233, d233);
-      CalcLogBbAndSqPctSeries(lc_h1, 144, bb_mid, bb_std, sq144_a, 2.0);
+      CalcLogBbAndSqPctSeries(lc_h1, 34,  bb34_mid, bb34_std, sq34_a,  2.0);
+      CalcLogBbAndSqPctSeries(lc_h1, 144, bb_mid,   bb_std,   sq144_a, 2.0);
       CalcStochDCausalSeries(g_h1_rates, lc_h1, 144, stoch_d);
      }
 
@@ -360,12 +367,12 @@ int OnCalculate(const int rates_total,
    int last_h1_sig_idx = -100000;
    int d144_lag = MathMax(1, (int)MathRound(144.0 / 5.0));
 
-   int cnt_1d = 0, cnt_1d_ch = 0, cnt_4h = 0, cnt_1h = 0;
+   int cnt_1d = 0, cnt_1d_ch = 0, cnt_4h = 0, cnt_4h_ch = 0, cnt_1h = 0;
    string last_sig_desc = "none";
    SRecentEntryLabel ring[];
    int ring_cnt = 0;
-   SD5StopSegment d5_ring[];
-   int d5_cnt = 0;
+   SScaleCovStopSegment sc_ring[];
+   int sc_cnt = 0;
 
    SZlemaPairSnapshot pair_55_89, pair_144_233;
    ResetZlemaPairSnapshot(pair_55_89);
@@ -421,23 +428,26 @@ int OnCalculate(const int rates_total,
                if(s1d > 0) Buf1DBuy[i]  = y_px;
                else        Buf1DSell[i] = y_px;
                cnt_1d++;
+               double sig21 = (h1_p >= 0 && h1_p < ArraySize(atr21_h1))
+                              ? CalcScaleCovSigma(atr21_h1[h1_p], 21) : EMPTY_VALUE;
                double pos144_dir = (h1_p >= 0 && h1_p < ArraySize(bb_mid))
                                    ? Calc1HPos144Dir(s1d, lc_h1[h1_p], bb_mid[h1_p], bb_std[h1_p], 2.0) : EMPTY_VALUE;
-               double pre24_dir  = (h1_p >= 24 && h1_p < ArraySize(atr21_h1))
-                                   ? Calc1HPre24AtrDir(s1d, lc_h1[h1_p], lc_h1[h1_p - 24], atr21_h1[h1_p]) : EMPTY_VALUE;
-               bool is_chased    = Is1DChasedEntry(pos144_dir, pre24_dir, InpD5ChasePosThr, InpD5ChasePre24Thr);
-               if(is_chased)
+               double pre_sig21  = (h1_p >= 21)
+                                   ? CalcScaleCovPreMoveSigmaDir(s1d, lc_h1[h1_p], lc_h1[h1_p - 21], sig21) : EMPTY_VALUE;
+               bool is_chased_1d = IsScaleCovChasedEntry(pos144_dir, pre_sig21, InpChaseParentPosThr, InpChasePreSigThr);
+               if(is_chased_1d)
                   cnt_1d_ch++;
-               string tag = StringFormat("1D-%s x%.2f%s", s1d > 0 ? "L" : "S", mult, is_chased ? " [CH]" : "");
+               string tag = StringFormat("1D-%s x%.2f%s", s1d > 0 ? "L" : "S", mult, is_chased_1d ? " [CH]" : "");
                last_sig_desc = tag + " @ " + MtfFormatUtcIso(MtfBrokerToUtc(time[i], InpBrokerUtcOffsetHours));
                if(InpShowRecentLabels)
                   PushRecentLabel(ring, ring_cnt, time[i], y_px, tag, s1d > 0 ? clrLime : clrTomato, s1d > 0);
-               if(is_chased && InpShowD5EarlyStop && h1_p >= 0 && h1_p < ArraySize(atr21_h1))
+               if(is_chased_1d && InpShowScaleCovStop)
                  {
-                  double stp_px = CalcD5EarlyStopPrice(s1d, close[i], atr21_h1[h1_p], InpD5StopAtrMult);
+                  double stp_px = CalcScaleCovEarlyStopPrice(s1d, close[i], sig21, InpScaleCovSigmaMult);
                   if(MtfIsValid(stp_px) && stp_px > 0.0)
                     {
-                     datetime t_end = (datetime)((long)time[i] + (long)MathMax(1, InpD5StopWindowHours) * 3600L);
+                     long win_sec = CalcScaleCovWindowSeconds(21, InpScaleCovWinMult, 3600);
+                     datetime t_end = (datetime)((long)time[i] + win_sec);
                      bool hit = false;
                      datetime hit_t = 0;
                      for(int j = i + 1; j <= t0 && time[j] <= t_end; j++)
@@ -450,7 +460,7 @@ int OnCalculate(const int rates_total,
                            break;
                           }
                        }
-                     PushD5Segment(d5_ring, d5_cnt, time[i], t_end, stp_px, s1d, hit, hit_t, pos144_dir, pre24_dir);
+                     PushScaleCovSegment(sc_ring, sc_cnt, time[i], t_end, stp_px, s1d, 21, hit, hit_t, pos144_dir, pre_sig21);
                     }
                  }
               }
@@ -471,10 +481,41 @@ int OnCalculate(const int rates_total,
                else        Buf4HSell[i] = y_px;
                last_h4_sig_bar = i;
                cnt_4h++;
-               string tag = StringFormat("4H-%s x%.2f", s4h > 0 ? "L" : "S", mult);
+               double sig5 = (h1_p >= 0 && h1_p < ArraySize(atr5_h1))
+                             ? CalcScaleCovSigma(atr5_h1[h1_p], 5) : EMPTY_VALUE;
+               double pos34_dir = (h1_p >= 0 && h1_p < ArraySize(bb34_mid))
+                                  ? Calc1HPos144Dir(s4h, lc_h1[h1_p], bb34_mid[h1_p], bb34_std[h1_p], 2.0) : EMPTY_VALUE;
+               double pre_sig5  = (h1_p >= 5)
+                                  ? CalcScaleCovPreMoveSigmaDir(s4h, lc_h1[h1_p], lc_h1[h1_p - 5], sig5) : EMPTY_VALUE;
+               bool is_chased_4h = IsScaleCovChasedEntry(pos34_dir, pre_sig5, InpChaseParentPosThr, InpChasePreSigThr);
+               if(is_chased_4h)
+                  cnt_4h_ch++;
+               string tag = StringFormat("4H-%s x%.2f%s", s4h > 0 ? "L" : "S", mult, is_chased_4h ? " [CH]" : "");
                last_sig_desc = tag + " @ " + MtfFormatUtcIso(MtfBrokerToUtc(time[i], InpBrokerUtcOffsetHours));
                if(InpShowRecentLabels)
                   PushRecentLabel(ring, ring_cnt, time[i], y_px, tag, s4h > 0 ? clrSpringGreen : clrOrangeRed, s4h > 0);
+               if(is_chased_4h && InpShowScaleCov4HStop)
+                 {
+                  double stp_px = CalcScaleCovEarlyStopPrice(s4h, close[i], sig5, InpScaleCovSigmaMult);
+                  if(MtfIsValid(stp_px) && stp_px > 0.0)
+                    {
+                     long win_sec = CalcScaleCovWindowSeconds(5, InpScaleCovWinMult, 3600);
+                     datetime t_end = (datetime)((long)time[i] + win_sec);
+                     bool hit = false;
+                     datetime hit_t = 0;
+                     for(int j = i + 1; j <= t0 && time[j] <= t_end; j++)
+                       {
+                        bool touched = (s4h > 0 && low[j] <= stp_px) || (s4h < 0 && high[j] >= stp_px);
+                        if(touched)
+                          {
+                           hit = true;
+                           hit_t = time[j];
+                           break;
+                          }
+                       }
+                     PushScaleCovSegment(sc_ring, sc_cnt, time[i], t_end, stp_px, s4h, 5, hit, hit_t, pos34_dir, pre_sig5);
+                    }
+                 }
               }
            }
         }
@@ -527,35 +568,38 @@ int OnCalculate(const int rates_total,
         }
      }
 
-   if(InpShowD5EarlyStop && d5_cnt > 0)
+   if((InpShowScaleCovStop || InpShowScaleCov4HStop) && sc_cnt > 0)
      {
-      for(int k = 0; k < d5_cnt; k++)
+      for(int k = 0; k < sc_cnt; k++)
         {
-         SD5StopSegment sg = d5_ring[k];
+         SScaleCovStopSegment sg = sc_ring[k];
+         bool is_1d_sg = (sg.scale_h == 21);
          datetime t2 = (sg.hit && sg.hit_time > sg.t_start) ? sg.hit_time : sg.t_end;
-         color sclr  = sg.hit ? clrMagenta : clrOrchid;
-         string lnm  = MTFSA_LE_PREFIX + StringFormat("D5_LN_%02d", k);
-         string tip  = StringFormat("D5 %dh Early-Stop (%s) | stop=%.2f | %s | 1H pos144=%+.2f pre24=%+.1fATR",
-                                    InpD5StopWindowHours,
-                                    sg.sig_dir > 0 ? "LONG" : "SHORT",
-                                    sg.stop_px,
-                                    sg.hit ? ("HIT @ " + MtfFormatUtcIso(MtfBrokerToUtc(sg.hit_time, InpBrokerUtcOffsetHours))) : "ACTIVE/NOT HIT",
-                                    sg.pos144, sg.pre24);
+         color sclr = is_1d_sg ? (sg.hit ? clrMagenta : clrOrchid) : (sg.hit ? clrDeepPink : clrViolet);
+         int   lwid = is_1d_sg ? 2 : (sg.hit ? 2 : 1);
+         string tag_k = is_1d_sg ? "E1" : "E5-4H";
+         string lnm = MTFSA_LE_PREFIX + StringFormat("SC_LN_%02d", k);
+         string tip = StringFormat("CS-37 %s (S0=%dh, %.2fS0=%.1fh) (%s) | stop=%.2f (%.2fs) | %s | pos=%+.2f preSig=%+.2f",
+                                   tag_k, sg.scale_h, InpScaleCovWinMult, (double)sg.scale_h * InpScaleCovWinMult,
+                                   sg.sig_dir > 0 ? "LONG" : "SHORT",
+                                   sg.stop_px, InpScaleCovSigmaMult,
+                                   sg.hit ? ("HIT @ " + MtfFormatUtcIso(MtfBrokerToUtc(sg.hit_time, InpBrokerUtcOffsetHours))) : "ACTIVE/NOT HIT",
+                                   sg.parent_pos, sg.pre_sig);
          if(ObjectCreate(0, lnm, OBJ_TREND, 0, sg.t_start, sg.stop_px, t2, sg.stop_px))
            {
             ObjectSetInteger(0, lnm, OBJPROP_RAY_RIGHT, false);
             ObjectSetInteger(0, lnm, OBJPROP_RAY_LEFT, false);
             ObjectSetInteger(0, lnm, OBJPROP_COLOR, sclr);
             ObjectSetInteger(0, lnm, OBJPROP_STYLE, sg.hit ? STYLE_SOLID : STYLE_DASHDOT);
-            ObjectSetInteger(0, lnm, OBJPROP_WIDTH, 2);
+            ObjectSetInteger(0, lnm, OBJPROP_WIDTH, lwid);
             ObjectSetInteger(0, lnm, OBJPROP_SELECTABLE, false);
             ObjectSetInteger(0, lnm, OBJPROP_HIDDEN, true);
             ObjectSetString(0, lnm, OBJPROP_TOOLTIP, tip);
            }
          if(InpShowRecentLabels)
            {
-            string tnm = MTFSA_LE_PREFIX + StringFormat("D5_TX_%02d", k);
-            string txt = sg.hit ? "D5 HIT" : StringFormat("D5 STP %.1fA", InpD5StopAtrMult);
+            string tnm = MTFSA_LE_PREFIX + StringFormat("SC_TX_%02d", k);
+            string txt = sg.hit ? (tag_k + " HIT") : StringFormat("%s %.2fs", is_1d_sg ? "E1" : "E5", InpScaleCovSigmaMult);
             if(ObjectCreate(0, tnm, OBJ_TEXT, 0, t2, sg.stop_px))
               {
                ObjectSetString(0, tnm, OBJPROP_TEXT, txt);
@@ -574,15 +618,15 @@ int OnCalculate(const int rates_total,
    if(InpShowHud)
      {
       datetime utc_t0 = MtfBrokerToUtc(time[t0], InpBrokerUtcOffsetHours);
-      SetHudLine(0, StringFormat("LiveEntries v1.10 | %s/%s | UTC %s",
+      SetHudLine(0, StringFormat("LiveEntries v1.20 | %s/%s | UTC %s",
                                  MtfFormatSymbolLabel(_Symbol),
                                  MtfTimeframeToString((ENUM_TIMEFRAMES)_Period),
                                  MtfFormatUtcIso(utc_t0)), clrWhite);
-      SetHudLine(1, StringFormat("Signals: 1D=%d (CH=%d) | 4H=%d | 1H_Z55=%d", cnt_1d, cnt_1d_ch, cnt_4h, cnt_1h), clrSilver);
-      SetHudLine(2, StringFormat("Filter V4*F6>=0.99: %s | 8xFric: %.2f%%",
-                                 InpFilterByV4F6 ? "ON" : "OFF (all shown)",
-                                 100.0 * InpFrictionRtFee * InpFrictionMinMult),
-                 InpFilterByV4F6 ? clrLimeGreen : clrSilver);
+      SetHudLine(1, StringFormat("Signals: 1D=%d(CH=%d) | 4H=%d(CH=%d) | 1H=%d", cnt_1d, cnt_1d_ch, cnt_4h, cnt_4h_ch, cnt_1h), clrSilver);
+      SetHudLine(2, StringFormat("CS37 E5a: %.2fs x %.2fS0 | V4*F6>=0.99: %s",
+                                 InpScaleCovSigmaMult, InpScaleCovWinMult,
+                                 InpFilterByV4F6 ? "ON" : "OFF"),
+                 clrMagenta);
       SetHudLine(3, "Last: " + last_sig_desc, clrAqua);
       SetHudLine(4, "Non-repainting (closed bar t0) | Causal Live", clrLightGreen);
      }
