@@ -1,0 +1,700 @@
+//+------------------------------------------------------------------+
+//|                                          MtfCascadeHbbField.mqh  |
+//|   Phase 5.6 (CS-38 / CS-39): H4 15-Scale ZLEMA Cascade Front,    |
+//|   Ultra-Macro Tide/SymAxis, MTF AFS/Stoch_d & Horizontal BB Slam |
+//|   Reference Truth: 268-cs38 & 270-cs39 run.py (Strict Causal)    |
+//+------------------------------------------------------------------+
+#ifndef __MTF_AI_TRADE_CASCADE_HBB_FIELD_MQH__
+#define __MTF_AI_TRADE_CASCADE_HBB_FIELD_MQH__
+
+#include <MTF_AI_Trade/Core/SymbolUtils.mqh>
+#include <MTF_AI_Trade/Features/ZlemaSrField.mqh>
+
+#define MTF_H4_ZLEMA_COUNT 15
+#define MTF_H4_BB_COUNT    12
+#define MTF_HBB_START_IDX   2   // S = 55
+#define MTF_HBB_END_IDX    10   // S = 2584
+#define MTF_OSC_START_IDX   2   // S = 55
+#define MTF_OSC_END_IDX     9   // S = 1597
+
+const int MTF_H4_ZLEMA_SCALES[MTF_H4_ZLEMA_COUNT] =
+  {
+   21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711
+  };
+
+// Capped at 4181 on H4 (~13,692 bars) because AFS requires 2*S - 1 bars
+const int MTF_H4_BB_SCALES[MTF_H4_BB_COUNT] =
+  {
+   21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181
+  };
+
+struct SH4CascadeHbbBar
+  {
+   int    bear_front_idx;
+   int    bull_front_idx;
+   int    bear_front_scale;
+   int    bull_front_scale;
+   int    net_front_idx;
+   double um_tide;
+   double um_sym_pos;
+   double osc_mean_raw;
+   int    hbb_slam_dir;
+   int    hbb_slam_scale;
+   bool   hbb_slam_osc;
+   double hbb_band_px;
+   bool   valid;
+  };
+
+double MtfSafeTanh(const double x)
+  {
+   if(!MtfIsValid(x))
+      return 0.0;
+   if(x >= 20.0)
+      return 1.0;
+   if(x <= -20.0)
+      return -1.0;
+   double e2 = MathExp(2.0 * x);
+   return (e2 - 1.0) / (e2 + 1.0);
+  }
+
+void ResetH4CascadeHbbBar(SH4CascadeHbbBar &out)
+  {
+   out.bear_front_idx   = -1;
+   out.bull_front_idx   = -1;
+   out.bear_front_scale = 0;
+   out.bull_front_scale = 0;
+   out.net_front_idx    = 0;
+   out.um_tide          = EMPTY_VALUE;
+   out.um_sym_pos       = EMPTY_VALUE;
+   out.osc_mean_raw     = EMPTY_VALUE;
+   out.hbb_slam_dir     = 0;
+   out.hbb_slam_scale   = 0;
+   out.hbb_slam_osc     = false;
+   out.hbb_band_px      = EMPTY_VALUE;
+   out.valid            = false;
+  }
+
+//+------------------------------------------------------------------+
+//| Fast O(N) causal rolling mean (requiring all win finite)         |
+//+------------------------------------------------------------------+
+void CalcCausalSmaExact(const double &x[], const int win, double &out[])
+  {
+   int n = ArraySize(x);
+   ArrayResize(out, n);
+   ArraySetAsSeries(out, false);
+   for(int i = 0; i < n; i++)
+      out[i] = EMPTY_VALUE;
+
+   if(win < 1 || n < win)
+      return;
+
+   double sum = 0.0;
+   int bad = 0;
+   for(int i = 0; i < n; i++)
+     {
+      if(MtfIsValid(x[i]))
+         sum += x[i];
+      else
+         bad++;
+
+      if(i >= win)
+        {
+         double old = x[i - win];
+         if(MtfIsValid(old))
+            sum -= old;
+         else
+            bad--;
+        }
+
+      if(i >= win - 1 && bad == 0)
+        {
+         // Periodic exact resync to avoid cumulative floating drift
+         if(((i - (win - 1)) % 512) == 0)
+           {
+            double s_re = 0.0;
+            for(int j = i - win + 1; j <= i; j++)
+               s_re += x[j];
+            sum = s_re;
+           }
+         out[i] = sum / (double)win;
+        }
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| Fast O(N) causal log-BB + scale-covariant slope_mid              |
+//| Parity: src/scale_relative.py (two-pass population std)          |
+//+------------------------------------------------------------------+
+void CalcO1LogBbSeries(const double &lc[],
+                       const double &tr_log[],
+                       const int period,
+                       double &out_mid[],
+                       double &out_std[],
+                       double &out_slope_mid[])
+  {
+   int n = ArraySize(lc);
+   ArrayResize(out_mid, n);
+   ArrayResize(out_std, n);
+   ArrayResize(out_slope_mid, n);
+   ArraySetAsSeries(out_mid, false);
+   ArraySetAsSeries(out_std, false);
+   ArraySetAsSeries(out_slope_mid, false);
+   for(int i = 0; i < n; i++)
+     {
+      out_mid[i]       = EMPTY_VALUE;
+      out_std[i]       = EMPTY_VALUE;
+      out_slope_mid[i] = EMPTY_VALUE;
+     }
+
+   if(period < 2 || n < period)
+      return;
+
+   double atr_s[];
+   CalcCausalSmaExact(tr_log, period, atr_s);
+
+   double sum = 0.0;
+   double sum_sq = 0.0;
+   int bad = 0;
+   double inv_p = 1.0 / (double)period;
+
+   for(int i = 0; i < n; i++)
+     {
+      double v = lc[i];
+      if(MtfIsValid(v))
+        {
+         sum    += v;
+         sum_sq += v * v;
+        }
+      else
+         bad++;
+
+      if(i >= period)
+        {
+         double old = lc[i - period];
+         if(MtfIsValid(old))
+           {
+            sum    -= old;
+            sum_sq -= old * old;
+           }
+         else
+            bad--;
+        }
+
+      if(i >= period - 1 && bad == 0)
+        {
+         if(((i - (period - 1)) % 256) == 0)
+           {
+            double m_re = 0.0;
+            for(int j = i - period + 1; j <= i; j++)
+               m_re += lc[j];
+            m_re *= inv_p;
+            double v_re = 0.0;
+            double s_re = 0.0;
+            for(int j = i - period + 1; j <= i; j++)
+              {
+               double d = lc[j] - m_re;
+               v_re += d * d;
+               s_re += lc[j] * lc[j];
+              }
+            sum    = m_re * (double)period;
+            sum_sq = s_re;
+            out_mid[i] = m_re;
+            out_std[i] = MathMax(MathSqrt(MathMax(v_re * inv_p, 0.0)), MTF_EPS);
+           }
+         else
+           {
+            double mu  = sum * inv_p;
+            double var = MathMax(sum_sq * inv_p - mu * mu, 0.0);
+            out_mid[i] = mu;
+            out_std[i] = MathMax(MathSqrt(var), MTF_EPS);
+           }
+        }
+     }
+
+   int d_s = MathMax(1, (int)MathRound((double)period / 5.0));
+   double sqrt_ds = MathSqrt((double)d_s);
+   for(int i = d_s; i < n; i++)
+     {
+      if(MtfIsValid(out_mid[i]) && MtfIsValid(out_mid[i - d_s]) && MtfIsValid(atr_s[i]))
+        {
+         double denom = sqrt_ds * MathMax(atr_s[i], MTF_EPS) + MTF_EPS;
+         out_slope_mid[i] = (out_mid[i] - out_mid[i - d_s]) / denom;
+        }
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| Fast O(N) causal AFS & Stoch_d (monotonic deque sliding min/max) |
+//| Strictly odd-symmetric centered in [-0.5, +0.5]                  |
+//+------------------------------------------------------------------+
+void CalcAfsAndStochDCausalSeries(const double &lh[],
+                                  const double &ll[],
+                                  const double &lc[],
+                                  const int period,
+                                  double &out_stoch_d[],
+                                  double &out_stoch_slope[],
+                                  double &out_afs[],
+                                  double &out_afs_curv[])
+  {
+   int n = ArraySize(lc);
+   ArrayResize(out_stoch_d, n);
+   ArrayResize(out_stoch_slope, n);
+   ArrayResize(out_afs, n);
+   ArrayResize(out_afs_curv, n);
+   ArraySetAsSeries(out_stoch_d, false);
+   ArraySetAsSeries(out_stoch_slope, false);
+   ArraySetAsSeries(out_afs, false);
+   ArraySetAsSeries(out_afs_curv, false);
+   for(int i = 0; i < n; i++)
+     {
+      out_stoch_d[i]     = EMPTY_VALUE;
+      out_stoch_slope[i] = EMPTY_VALUE;
+      out_afs[i]         = EMPTY_VALUE;
+      out_afs_curv[i]    = EMPTY_VALUE;
+     }
+
+   if(period < 2 || n < period)
+      return;
+
+   double raw_stoch[];
+   ArrayResize(raw_stoch, n);
+   for(int i = 0; i < n; i++)
+      raw_stoch[i] = EMPTY_VALUE;
+
+   // Monotonic deques storing chronological indices
+   int dq_max[], dq_min[];
+   ArrayResize(dq_max, n);
+   ArrayResize(dq_min, n);
+   int max_head = 0, max_tail = 0;
+   int min_head = 0, min_tail = 0;
+
+   for(int i = 0; i < n; i++)
+     {
+      int win_lo = i - period + 1;
+      while(max_head < max_tail && dq_max[max_head] < win_lo)
+         max_head++;
+      while(min_head < min_tail && dq_min[min_head] < win_lo)
+         min_head++;
+
+      if(MtfIsValid(lh[i]))
+        {
+         while(max_head < max_tail && lh[dq_max[max_tail - 1]] <= lh[i])
+            max_tail--;
+         dq_max[max_tail++] = i;
+        }
+      if(MtfIsValid(ll[i]))
+        {
+         while(min_head < min_tail && ll[dq_min[min_tail - 1]] >= ll[i])
+            min_tail--;
+         dq_min[min_tail++] = i;
+        }
+
+      if(i >= period - 1 && MtfIsValid(lc[i]) && max_head < max_tail && min_head < min_tail)
+        {
+         double hi = lh[dq_max[max_head]];
+         double lo = ll[dq_min[min_head]];
+         double sp = hi - lo;
+         if(sp > 1e-12)
+            raw_stoch[i] = MtfClip(((lc[i] - lo) - (hi - lc[i])) / (2.0 * sp), -0.5, 0.5);
+         else
+            raw_stoch[i] = 0.0;
+        }
+     }
+
+   int sm_st = MathMax(1, (int)MathRound(0.10 * (double)period));
+   CalcCausalSmaExact(raw_stoch, sm_st, out_stoch_d);
+   CalcCausalSmaExact(raw_stoch, period, out_afs);
+
+   int d_bb = MathMax(1, (int)MathRound((double)period / 5.0));
+   double sqrt_dbb = MathSqrt((double)d_bb);
+   for(int i = d_bb; i < n; i++)
+     {
+      if(MtfIsValid(out_stoch_d[i]) && MtfIsValid(out_stoch_d[i - d_bb]))
+         out_stoch_slope[i] = out_stoch_d[i] - out_stoch_d[i - d_bb];
+     }
+   for(int i = 2 * d_bb; i < n; i++)
+     {
+      if(MtfIsValid(out_afs[i]) && MtfIsValid(out_afs[i - d_bb]) && MtfIsValid(out_afs[i - 2 * d_bb]))
+         out_afs_curv[i] = (out_afs[i] - 2.0 * out_afs[i - d_bb] + out_afs[i - 2 * d_bb]) / sqrt_dbb;
+     }
+  }
+
+//+------------------------------------------------------------------+
+//| Full H4 CS-38 / CS-39 Cascade + Osc + Horizontal BB Slam Engine  |
+//+------------------------------------------------------------------+
+bool ComputeH4CascadeHbbSeries(const MqlRates &h4_rates[],
+                               const double flat_thr,
+                               const double vel_thr,
+                               SH4CascadeHbbBar &out_bars[],
+                               double &out_latest_z_px[],
+                               int &out_latest_scale_dir[])
+  {
+   int n = ArraySize(h4_rates);
+   ArrayResize(out_bars, n);
+   ArrayResize(out_latest_z_px, MTF_H4_ZLEMA_COUNT);
+   ArrayResize(out_latest_scale_dir, MTF_H4_ZLEMA_COUNT);
+   ArraySetAsSeries(out_bars, false);
+   ArraySetAsSeries(out_latest_z_px, false);
+   ArraySetAsSeries(out_latest_scale_dir, false);
+   for(int i = 0; i < n; i++)
+      ResetH4CascadeHbbBar(out_bars[i]);
+   for(int k = 0; k < MTF_H4_ZLEMA_COUNT; k++)
+     {
+      out_latest_z_px[k]      = EMPTY_VALUE;
+      out_latest_scale_dir[k] = 0;
+     }
+   if(n < 30)
+      return false;
+
+   double lc[], lh[], ll[], tr_log[], atr21[];
+   ArrayResize(lc, n);
+   ArrayResize(lh, n);
+   ArrayResize(ll, n);
+   ArrayResize(tr_log, n);
+   for(int i = 0; i < n; i++)
+     {
+      lc[i] = MtfSafeLog(h4_rates[i].close);
+      lh[i] = MtfSafeLog(h4_rates[i].high);
+      ll[i] = MtfSafeLog(h4_rates[i].low);
+      if(i == 0)
+         tr_log[0] = (MtfIsValid(lh[0]) && MtfIsValid(ll[0])) ? MathMax(0.0, lh[0] - ll[0]) : EMPTY_VALUE;
+      else if(MtfIsValid(lh[i]) && MtfIsValid(ll[i]) && MtfIsValid(lc[i - 1]))
+         tr_log[i] = MathMax(lh[i] - ll[i], MathMax(MathAbs(lh[i] - lc[i - 1]), MathAbs(ll[i] - lc[i - 1])));
+      else
+         tr_log[i] = EMPTY_VALUE;
+     }
+   CalcCausalSmaExact(tr_log, 21, atr21);
+
+   // Flat 2D storage [k * n + t] for speed and zero heap churn
+   double z_flat[], vel_flat[], acc_flat[], rp_flat[];
+   bool tdn_flat[], tup_flat[];
+   ArrayResize(z_flat,   MTF_H4_ZLEMA_COUNT * n);
+   ArrayResize(vel_flat, MTF_H4_ZLEMA_COUNT * n);
+   ArrayResize(acc_flat, MTF_H4_ZLEMA_COUNT * n);
+   ArrayResize(rp_flat,  MTF_H4_ZLEMA_COUNT * n);
+   ArrayResize(tdn_flat, MTF_H4_ZLEMA_COUNT * n);
+   ArrayResize(tup_flat, MTF_H4_ZLEMA_COUNT * n);
+   ArrayInitialize(tdn_flat, false);
+   ArrayInitialize(tup_flat, false);
+
+   double z_tmp[];
+   for(int k = 0; k < MTF_H4_ZLEMA_COUNT; k++)
+     {
+      int S = MTF_H4_ZLEMA_SCALES[k];
+      int off = k * n;
+      CalcZlemaLogSeries(lc, S, z_tmp, false);
+      int d_k = MathMax(2, (int)MathRound((double)S / 20.0));
+      double sqrt_dk = MathSqrt((double)d_k);
+      for(int t = 0; t < n; t++)
+        {
+         z_flat[off + t]   = z_tmp[t];
+         vel_flat[off + t] = EMPTY_VALUE;
+         acc_flat[off + t] = EMPTY_VALUE;
+         rp_flat[off + t]  = EMPTY_VALUE;
+        }
+      for(int t = d_k; t < n; t++)
+        {
+         if(MtfIsValid(z_tmp[t]) && MtfIsValid(z_tmp[t - d_k]) && MtfIsValid(atr21[t]) && atr21[t] > MTF_EPS)
+            vel_flat[off + t] = (z_tmp[t] - z_tmp[t - d_k]) / (sqrt_dk * atr21[t]);
+        }
+      for(int t = 2 * d_k; t < n; t++)
+        {
+         double v0 = vel_flat[off + t];
+         double v1 = vel_flat[off + t - d_k];
+         if(MtfIsValid(v0) && MtfIsValid(v1))
+            acc_flat[off + t] = (v0 - v1) / sqrt_dk;
+        }
+     }
+
+   // Adjacent pair rel_pos & turnover flags
+   double gap_sq[];
+   ArrayResize(gap_sq, n);
+   for(int k = 0; k < MTF_H4_ZLEMA_COUNT - 1; k++)
+     {
+      int S = MTF_H4_ZLEMA_SCALES[k];
+      int off = k * n;
+      int off_p = (k + 1) * n;
+      int win_rms = MathMin(MathMax(120, 4 * S), 4000);
+      int mp_rms  = MathMin(win_rms, MathMax(20, S));
+      double sum_sq = 0.0;
+      int cnt_sq = 0;
+      int head = 0;
+      for(int t = 0; t < n; t++)
+        {
+         double zk = z_flat[off + t];
+         double zp = z_flat[off_p + t];
+         double g  = (MtfIsValid(zk) && MtfIsValid(zp)) ? (zk - zp) : EMPTY_VALUE;
+         gap_sq[t] = MtfIsValid(g) ? (g * g) : EMPTY_VALUE;
+         if(MtfIsValid(gap_sq[t]))
+           {
+            sum_sq += gap_sq[t];
+            cnt_sq++;
+           }
+         while(t - head + 1 > win_rms)
+           {
+            if(MtfIsValid(gap_sq[head]))
+              {
+               sum_sq -= gap_sq[head];
+               cnt_sq--;
+              }
+            head++;
+           }
+         if(MtfIsValid(g) && MtfIsValid(atr21[t]) && atr21[t] > MTF_EPS && cnt_sq >= mp_rms)
+           {
+            double rms = MathSqrt(MathMax(sum_sq / (double)cnt_sq, 0.0));
+            double amp = MathMax(rms, 0.5 * atr21[t]);
+            double rp  = MtfClip(g / amp, -3.0, 3.0);
+            rp_flat[off + t] = rp;
+            double v = vel_flat[off + t];
+            double a = acc_flat[off + t];
+            if(MtfIsValid(v))
+              {
+               tdn_flat[off + t] = (v < 0.0) || (v > 0.0 && MtfIsValid(a) && a < -0.05 && rp >= 0.85);
+               tup_flat[off + t] = (v > 0.0) || (v < 0.0 && MtfIsValid(a) && a > 0.05 && rp <= -0.85);
+              }
+           }
+         else if(MtfIsValid(vel_flat[off + t]))
+           {
+            double v = vel_flat[off + t];
+            tdn_flat[off + t] = (v < 0.0);
+            tup_flat[off + t] = (v > 0.0);
+           }
+        }
+     }
+   // Last scale (17711) uses velocity sign
+   int off_last = (MTF_H4_ZLEMA_COUNT - 1) * n;
+   for(int t = 0; t < n; t++)
+     {
+      double v = vel_flat[off_last + t];
+      if(MtfIsValid(v))
+        {
+         tdn_flat[off_last + t] = (v < 0.0);
+         tup_flat[off_last + t] = (v > 0.0);
+        }
+     }
+
+   // Contiguous bottom-up front starting at S=55 (idx=2) + UM tide + UM sym_pos
+   int tide_idxs[6] = {9, 10, 11, 12, 13, 14}; // 1597..17711
+   int axis_a[4]    = {8, 9, 10, 11};          // 987, 1597, 2584, 4181
+   int axis_b[4]    = {9, 10, 11, 12};         // 1597, 2584, 4181, 6765
+
+   for(int t = 0; t < n; t++)
+     {
+      int bf = -1, uf = -1;
+      bool a_dn = true, a_up = true;
+      for(int k = MTF_HBB_START_IDX; k < MTF_H4_ZLEMA_COUNT; k++)
+        {
+         if(a_dn && tdn_flat[k * n + t])
+            bf = k;
+         else
+            a_dn = false;
+         if(a_up && tup_flat[k * n + t])
+            uf = k;
+         else
+            a_up = false;
+        }
+      out_bars[t].bear_front_idx   = bf;
+      out_bars[t].bull_front_idx   = uf;
+      out_bars[t].bear_front_scale = (bf >= 0) ? MTF_H4_ZLEMA_SCALES[bf] : 0;
+      out_bars[t].bull_front_scale = (uf >= 0) ? MTF_H4_ZLEMA_SCALES[uf] : 0;
+      out_bars[t].net_front_idx    = uf - bf;
+
+      // Ultra-Macro Tide (1597..17711, fallback 610, 987)
+      double t_sum = 0.0;
+      int t_cnt = 0;
+      for(int j = 0; j < 6; j++)
+        {
+         double vv = vel_flat[tide_idxs[j] * n + t];
+         if(MtfIsValid(vv))
+           {
+            t_sum += MtfSafeTanh(vv);
+            t_cnt++;
+           }
+        }
+      if(t_cnt == 0)
+        {
+         for(int j = 7; j <= 8; j++) // 610, 987
+           {
+            double vv = vel_flat[j * n + t];
+            if(MtfIsValid(vv))
+              {
+               t_sum += MtfSafeTanh(vv);
+               t_cnt++;
+              }
+           }
+        }
+      if(t_cnt > 0)
+         out_bars[t].um_tide = t_sum / (double)t_cnt;
+
+      // Ultra-Macro Symmetric Axis Position (largest active pair)
+      if(MtfIsValid(atr21[t]) && atr21[t] > MTF_EPS && MtfIsValid(lc[t]))
+        {
+         for(int j = 3; j >= 0; j--)
+           {
+            double za = z_flat[axis_a[j] * n + t];
+            double zp = z_flat[axis_b[j] * n + t];
+            if(MtfIsValid(za) && MtfIsValid(zp) && MathAbs(za - zp) >= atr21[t])
+              {
+               out_bars[t].um_sym_pos = MtfClip((lc[t] - za) / MathAbs(za - zp), -3.0, 3.0);
+               break;
+              }
+           }
+        }
+      out_bars[t].valid = true;
+     }
+
+   // BB / AFS / Stoch_d across 21..4181 (capped at 4181!) + HBB Slam (55..2584)
+   double osc_sum[];
+   int    osc_cnt[];
+   bool   bull_any[], bear_any[], bull_osc[], bear_osc[];
+   int    bull_ms[], bear_ms[];
+   double bull_bpx[], bear_bpx[];
+   ArrayResize(osc_sum, n);   ArrayInitialize(osc_sum, 0.0);
+   ArrayResize(osc_cnt, n);   ArrayInitialize(osc_cnt, 0);
+   ArrayResize(bull_any, n);  ArrayInitialize(bull_any, false);
+   ArrayResize(bear_any, n);  ArrayInitialize(bear_any, false);
+   ArrayResize(bull_osc, n);  ArrayInitialize(bull_osc, false);
+   ArrayResize(bear_osc, n);  ArrayInitialize(bear_osc, false);
+   ArrayResize(bull_ms, n);   ArrayInitialize(bull_ms, 0);
+   ArrayResize(bear_ms, n);   ArrayInitialize(bear_ms, 0);
+   ArrayResize(bull_bpx, n);  ArrayResize(bear_bpx, n);
+   for(int t = 0; t < n; t++)
+     {
+      bull_bpx[t] = EMPTY_VALUE;
+      bear_bpx[t] = EMPTY_VALUE;
+     }
+
+   double b_mid[], b_std[], b_slp[], st_d[], st_sl[], afs[], afs_cv[];
+   for(int kb = MTF_OSC_START_IDX; kb <= MTF_HBB_END_IDX; kb++)
+     {
+      int S = MTF_H4_BB_SCALES[kb];
+      CalcO1LogBbSeries(lc, tr_log, S, b_mid, b_std, b_slp);
+      CalcAfsAndStochDCausalSeries(lh, ll, lc, S, st_d, st_sl, afs, afs_cv);
+
+      int d_imp = MathMax(3, MathMin(18, (int)MathRound((double)S / 10.0)));
+      double sqrt_di = MathSqrt((double)d_imp);
+
+      for(int t = 0; t < n; t++)
+        {
+         if(kb <= MTF_OSC_END_IDX && MtfIsValid(st_d[t]) && MtfIsValid(afs[t]))
+           {
+            osc_sum[t] += (st_d[t] + afs[t]);
+            osc_cnt[t]++;
+           }
+         if(t < d_imp || !MtfIsValid(b_slp[t]) || !MtfIsValid(b_mid[t]) || !MtfIsValid(b_std[t]) || !MtfIsValid(atr21[t]) || atr21[t] <= MTF_EPS)
+            continue;
+         if(MathAbs(b_slp[t]) > flat_thr)
+            continue;
+         double denom = 2.0 * b_std[t] + MTF_EPS;
+         double plo = (ll[t] - b_mid[t]) / denom;
+         double phi = (lh[t] - b_mid[t]) / denom;
+         double iv  = (lc[t] - lc[t - d_imp]) / (sqrt_di * atr21[t]);
+
+         bool o_bot = MtfIsValid(st_d[t]) && (st_d[t] <= -0.30) &&
+                      ((MtfIsValid(st_sl[t]) && st_sl[t] > 0.0) ||
+                       (MtfIsValid(afs_cv[t]) && afs_cv[t] > 0.0) ||
+                       (MtfIsValid(afs[t]) && afs[t] <= -0.25));
+         bool o_top = MtfIsValid(st_d[t]) && (st_d[t] >= 0.30) &&
+                      ((MtfIsValid(st_sl[t]) && st_sl[t] < 0.0) ||
+                       (MtfIsValid(afs_cv[t]) && afs_cv[t] < 0.0) ||
+                       (MtfIsValid(afs[t]) && afs[t] >= 0.25));
+
+         if(plo <= -0.95 && iv <= -vel_thr)
+           {
+            bull_any[t] = true;
+            if(o_bot) bull_osc[t] = true;
+            bull_ms[t]  = S;
+            bull_bpx[t] = MtfSafeExp(b_mid[t] - 2.0 * b_std[t]);
+           }
+         if(phi >= 0.95 && iv >= vel_thr)
+           {
+            bear_any[t] = true;
+            if(o_top) bear_osc[t] = true;
+            bear_ms[t]  = S;
+            bear_bpx[t] = MtfSafeExp(b_mid[t] + 2.0 * b_std[t]);
+           }
+        }
+     }
+
+   for(int t = 0; t < n; t++)
+     {
+      if(osc_cnt[t] > 0)
+         out_bars[t].osc_mean_raw = osc_sum[t] / (double)osc_cnt[t];
+      // Strict odd symmetry: simultaneous bull & bear -> 0
+      if(bull_any[t] && !bear_any[t])
+        {
+         out_bars[t].hbb_slam_dir   = 1;
+         out_bars[t].hbb_slam_scale = bull_ms[t];
+         out_bars[t].hbb_slam_osc   = bull_osc[t];
+         out_bars[t].hbb_band_px    = bull_bpx[t];
+        }
+      else if(bear_any[t] && !bull_any[t])
+        {
+         out_bars[t].hbb_slam_dir   = -1;
+         out_bars[t].hbb_slam_scale = bear_ms[t];
+         out_bars[t].hbb_slam_osc   = bear_osc[t];
+         out_bars[t].hbb_band_px    = bear_bpx[t];
+        }
+     }
+
+   // Latest bar 15-scale ZLEMA price & compact state for overlay rendering
+   int last_t = n - 1;
+   for(int k = 0; k < MTF_H4_ZLEMA_COUNT; k++)
+     {
+      double zv = z_flat[k * n + last_t];
+      if(MtfIsValid(zv))
+         out_latest_z_px[k] = MtfSafeExp(zv);
+      double v = vel_flat[k * n + last_t];
+      double a = acc_flat[k * n + last_t];
+      double r = rp_flat[k * n + last_t];
+      if(MtfIsValid(v))
+        {
+         if(v > 0.0)
+            out_latest_scale_dir[k] = (MtfIsValid(a) && a < -0.05 && MtfIsValid(r) && r >= 0.85) ? 2 : 1;
+         else if(v < 0.0)
+            out_latest_scale_dir[k] = (MtfIsValid(a) && a > 0.05 && MtfIsValid(r) && r <= -0.85) ? -2 : -1;
+        }
+     }
+   return true;
+  }
+
+//+------------------------------------------------------------------+
+//| CS-38 U2 / CS-39 M2 / CS-39 M3 Exit-Guard Helpers (Strict Dual)  |
+//+------------------------------------------------------------------+
+bool ShouldCs38U2SymAxisLock(const int trade_dir,
+                             const double unr_sigma,
+                             const double um_tide,
+                             const double um_sym_pos,
+                             const double unr_gate = 1.50,
+                             const double sym_thr = 0.85)
+  {
+   if(trade_dir == 0 || !MtfIsValid(unr_sigma) || !MtfIsValid(um_tide) || !MtfIsValid(um_sym_pos))
+      return false;
+   return (unr_sigma >= unr_gate && ((double)trade_dir * um_tide < 0.0) && MathAbs(um_sym_pos) >= sym_thr);
+  }
+
+bool ShouldCs39M2CascadeFrontLock(const int trade_dir,
+                                  const double unr_sigma,
+                                  const int bear_front_scale,
+                                  const int bull_front_scale,
+                                  const int front_thr = 377,
+                                  const double unr_gate = 1.50)
+  {
+   if(trade_dir == 0 || !MtfIsValid(unr_sigma) || unr_sigma < unr_gate)
+      return false;
+   int opp_front = (trade_dir > 0) ? bear_front_scale : bull_front_scale;
+   return (opp_front >= front_thr);
+  }
+
+bool ShouldCs39M3HbbSlamLock(const int trade_dir,
+                             const double unr_sigma,
+                             const int hbb_slam_dir,
+                             const double unr_gate = 1.50)
+  {
+   if(trade_dir == 0 || !MtfIsValid(unr_sigma) || unr_sigma < unr_gate)
+      return false;
+   return ((double)trade_dir * (double)hbb_slam_dir < 0.0);
+  }
+
+#endif // __MTF_AI_TRADE_CASCADE_HBB_FIELD_MQH__
+//+------------------------------------------------------------------+

@@ -4,9 +4,9 @@
 //|     Reach Cone + Wall Cross Marker + CS32_F6 / CS35_V4 / V1 HUD  |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "1.10"
-#property description "Phase 5.1 (CS-29..CS-35 + Tail/PIT Audit): Pure-ZLEMA 55/89/144/233 S/R lines, exact martingale RW_Price_Filter rails, Student-t (df=3.5) 80%/95%/99% Reach Cones & predicted parent-wall cross marker."
-#property description "HUD: ZLEMA Pair State, RW_Price_Room, sq_pct_144 Vol Regime, CS32_F6, CS35_V4, CS35_V1 & Tail-Risk/Skew-Flip (Regime prior + live causal skewness)."
+#property version   "1.20"
+#property description "Phase 5.6 (CS-29..CS-39): Pure-ZLEMA 55/89/144/233 S/R lines, RW_Price_Filter rails, Student-t (df=3.5) 80%/95%/99% Reach Cones, predicted wall cross marker & H4 ultra-macro 610..17711 lines."
+#property description "HUD: ZLEMA Pair State, RW_Price_Room, sq_pct_144, CS32_F6, CS35_V4, CS35_V1, Tail-Risk/Skew & CS-38/39 H4 Cascade/Osc/HBB summary."
 #property description "Strictly causal (closed bar t0 = rates_total - 2, non-repainting) & exact log-dual symmetric."
 #property indicator_chart_window
 #property indicator_buffers 4
@@ -41,7 +41,9 @@
 #property indicator_width4  2
 
 #include <MTF_AI_Trade/Core/SymbolUtils.mqh>
+#include <MTF_AI_Trade/Core/CausalSync.mqh>
 #include <MTF_AI_Trade/Features/ZlemaSrField.mqh>
+#include <MTF_AI_Trade/Features/MtfCascadeHbbField.mqh>
 
 input int    InpBrokerUtcOffsetHours = 0;      // Broker Server Time - UTC (hours)
 input int    InpSensorPeriod         = 8;      // Fast Low-Vol Lead Sensor ZLEMA Period (Z_8)
@@ -67,6 +69,10 @@ input double InpV4BoostMult          = 1.15;   // CS35_V4 Aligned Role Boost Mul
 input double InpV4DampMult           = 0.80;   // CS35_V4 Opposed Role Damp Multiplier
 input double InpV1LowVolSqThr        = 0.50;   // CS35_V1 Low-Vol RW-Wall Lock Threshold (sq_pct_144)
 input double InpV1UnrSigmaGate       = 1.50;   // CS35_V1 Unrealized Profit Gate (sigma_k units)
+input bool   InpShowH4UltraMacroLines = true;  // CS-38/39: Draw Right-Side H4 ZLEMA 610..17711 Lines
+input int    InpH4UltraMacroMaxBars  = 14000;  // CS-38/39: H4 History Bars for 610..17711
+input double InpH4HbbFlatThr         = 0.25;   // CS-39: Horizontal BB |slope_mid| Threshold
+input double InpH4HbbVelThr          = 1.25;   // CS-39: Slam Impact Velocity Threshold
 
 #define MTFSA_ZL_PREFIX "MTFSA_ZL_"
 
@@ -77,7 +83,52 @@ double BufZParent[];
 double BufZMacro[];
 
 //--- Closed-bar state cache to avoid recomputing objects/HUD on every intrabar tick
-datetime g_last_closed_bar_time = 0;
+datetime         g_last_closed_bar_time = 0;
+MqlRates         g_h4_um_rates[];
+SH4CascadeHbbBar g_h4_um_bars[];
+double           g_h4_um_z_px[];
+int              g_h4_um_dir[];
+datetime         g_last_h4_um_closed_time = 0;
+
+void DrawH4UltraMacroLines(const datetime t0_time, const int h_draw)
+  {
+   ObjectsDeleteAll(0, MTFSA_ZL_PREFIX + "UM_");
+   if(!InpShowH4UltraMacroLines || ArraySize(g_h4_um_z_px) < MTF_H4_ZLEMA_COUNT)
+      return;
+   int bar_sec = PeriodSeconds((ENUM_TIMEFRAMES)_Period);
+   if(bar_sec <= 0)
+      bar_sec = 3600;
+   datetime t_end = t0_time + (datetime)((long)MathMax(12, h_draw) * (long)bar_sec);
+   datetime t_beg = t0_time - (datetime)((long)MathMax(6, h_draw / 2) * (long)bar_sec);
+   for(int k = 7; k < MTF_H4_ZLEMA_COUNT; k++) // 610..17711
+     {
+      double px = g_h4_um_z_px[k];
+      if(!MtfIsValid(px))
+         continue;
+      int S = MTF_H4_ZLEMA_SCALES[k];
+      int sd = g_h4_um_dir[k];
+      color clr = (sd > 0) ? clrMediumSeaGreen : ((sd < 0) ? clrIndianRed : clrDimGray);
+      string lnm = MTFSA_ZL_PREFIX + StringFormat("UM_L_%d", S);
+      ObjectCreate(0, lnm, OBJ_TREND, 0, t_beg, px, t_end, px);
+      ObjectSetInteger(0, lnm, OBJPROP_RAY_RIGHT, false);
+      ObjectSetInteger(0, lnm, OBJPROP_RAY_LEFT, false);
+      ObjectSetInteger(0, lnm, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, lnm, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, lnm, OBJPROP_COLOR, clr);
+      ObjectSetInteger(0, lnm, OBJPROP_STYLE, (S >= 4181) ? STYLE_DASHDOT : STYLE_DOT);
+      ObjectSetInteger(0, lnm, OBJPROP_WIDTH, (S >= 6765) ? 2 : 1);
+
+      string tnm = MTFSA_ZL_PREFIX + StringFormat("UM_T_%d", S);
+      ObjectCreate(0, tnm, OBJ_TEXT, 0, t_end, px);
+      ObjectSetString(0, tnm, OBJPROP_TEXT, StringFormat(" H4 Z%d %s", S, (sd == 2) ? "!" : (sd == -2 ? "*" : (sd > 0 ? "^" : "v"))));
+      ObjectSetString(0, tnm, OBJPROP_FONT, "Consolas");
+      ObjectSetInteger(0, tnm, OBJPROP_FONTSIZE, 7);
+      ObjectSetInteger(0, tnm, OBJPROP_COLOR, clr);
+      ObjectSetInteger(0, tnm, OBJPROP_ANCHOR, ANCHOR_LEFT);
+      ObjectSetInteger(0, tnm, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, tnm, OBJPROP_HIDDEN, true);
+     }
+  }
 
 //+------------------------------------------------------------------+
 void ClearZlemaObjects()
@@ -401,6 +452,28 @@ int OnCalculate(const int rates_total,
    else
       ClearProjectionObjects();
 
+   // CS-38 / CS-39: Refresh cached H4 15-scale cascade + AFS/Stoch + HBB slam field
+   int h4_avail = Bars(_Symbol, PERIOD_H4);
+   if(h4_avail >= 30)
+     {
+      datetime latest_h4_closed = iTime(_Symbol, PERIOD_H4, 1);
+      if(ArraySize(g_h4_um_bars) == 0 || latest_h4_closed != g_last_h4_um_closed_time)
+        {
+         int req4 = MathMax(60, MathMin(InpH4UltraMacroMaxBars, h4_avail - 1));
+         MqlRates tmp4[];
+         int c4 = CopyRatesChronological(_Symbol, PERIOD_H4, 1, req4, tmp4);
+         if(c4 >= 30)
+           {
+            ArrayCopy(g_h4_um_rates, tmp4);
+            ArraySetAsSeries(g_h4_um_rates, false);
+            if(ComputeH4CascadeHbbSeries(g_h4_um_rates, InpH4HbbFlatThr, InpH4HbbVelThr,
+                                          g_h4_um_bars, g_h4_um_z_px, g_h4_um_dir))
+               g_last_h4_um_closed_time = latest_h4_closed;
+           }
+        }
+     }
+   DrawH4UltraMacroLines(time[t0], h_proj);
+
    // Vol regime sq_pct_144, CS32_F6, CS35_V4 & CS35_V1 live diagnostics
    if(InpShowHud)
      {
@@ -514,6 +587,24 @@ int OnCalculate(const int rates_total,
                                  dist_tag, r95, r99, skew_prior,
                                  MtfIsValid(live_skew) ? StringFormat("%+.2f", live_skew) : "n/a"),
                  clr7);
+
+      if(ArraySize(g_h4_um_bars) > 0)
+        {
+         int h4_i = FindLastClosedBarIndex(g_h4_um_rates, PERIOD_H4, time[t0]);
+         if(h4_i < 0)
+            h4_i = ArraySize(g_h4_um_bars) - 1;
+         SH4CascadeHbbBar bu = g_h4_um_bars[h4_i];
+         string h_tag = (bu.hbb_slam_dir == 1)  ? StringFormat("BULL(%d%s)", bu.hbb_slam_scale, bu.hbb_slam_osc ? "+O" : "") :
+                        (bu.hbb_slam_dir == -1) ? StringFormat("BEAR(%d%s)", bu.hbb_slam_scale, bu.hbb_slam_osc ? "+O" : "") :
+                        "NONE";
+         color clr8 = (bu.hbb_slam_dir != 0) ? clrAqua : ((bu.bear_front_scale >= 377) ? clrTomato : clrLightGray);
+         SetHudLine(8, StringFormat("CS38/39 H4: BearF=%d BullF=%d | Tide=%s | Osc=%s | HBB=%s",
+                                    bu.bear_front_scale, bu.bull_front_scale,
+                                    MtfIsValid(bu.um_tide) ? StringFormat("%+.2f", bu.um_tide) : "n/a",
+                                    MtfIsValid(bu.osc_mean_raw) ? StringFormat("%+.2f", bu.osc_mean_raw) : "n/a",
+                                    h_tag),
+                    clr8);
+        }
      }
 
    g_last_closed_bar_time = time[t0];

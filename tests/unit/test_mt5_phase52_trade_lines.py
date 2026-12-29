@@ -204,7 +204,7 @@ def test_phase52_static_mql5_contracts() -> None:
     assert '#property version   "3.00"' in (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ReversalTrail_Overlay.mq5").read_text(encoding="utf-8")
     assert '#property version   "3.10"' in (MQL5_ROOT / "Experts" / "MTF_AI_Trade" / "MTF_SA_VisualValidator_EA.mq5").read_text(encoding="utf-8")
     assert '#property version   "3.10"' in (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_RegimeSubwindow.mq5").read_text(encoding="utf-8")
-    assert '#property version   "1.10"' in (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ZlemaField_Overlay.mq5").read_text(encoding="utf-8")
+    assert '#property version   "1.20"' in (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ZlemaField_Overlay.mq5").read_text(encoding="utf-8")
 
 
 def test_phase52_priority_friction_and_confluence_even_symmetry() -> None:
