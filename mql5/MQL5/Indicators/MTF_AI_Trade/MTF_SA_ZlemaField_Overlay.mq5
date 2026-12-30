@@ -61,6 +61,7 @@ input int    InpMaxBarsToProcess     = 6000;   // Max Historical Bars to Compute
 input bool   InpShowForwardCone      = true;   // Draw RW_Price_Filter Rails & 80%/95%/99% Reach Cones
 input bool   InpShowWallCrossMarker  = true;   // Mark Predicted Parent-Wall Crossing Bar
 input bool   InpShowHud              = true;   // Show Top-Right Phase 5 Status HUD
+input bool   InpShowHudBackdrop      = true;   // Draw Dark Backdrop Behind Top-Right HUD
 input double InpF6ZInBbThr           = 0.50;   // CS32_F6 ZLEMA-in-BB Overextension Threshold
 input double InpF6DampMult           = 0.65;   // CS32_F6 Exhaustion Size Multiplier
 input double InpV4LowSqThr           = 0.30;   // CS35_V4 Low-Vol Regime Threshold (sq_pct_144)
@@ -90,24 +91,63 @@ double           g_h4_um_z_px[];
 int              g_h4_um_dir[];
 datetime         g_last_h4_um_closed_time = 0;
 
-void DrawH4UltraMacroLines(const datetime t0_time, const int h_draw)
+void DrawH4UltraMacroLines(const datetime t0_time, const int h_draw, const double cur_close)
   {
    ObjectsDeleteAll(0, MTFSA_ZL_PREFIX + "UM_");
-   if(!InpShowH4UltraMacroLines || ArraySize(g_h4_um_z_px) < MTF_H4_ZLEMA_COUNT)
+   if(!InpShowH4UltraMacroLines || ArraySize(g_h4_um_z_px) < MTF_H4_ZLEMA_COUNT || cur_close <= 0.0)
       return;
    int bar_sec = PeriodSeconds((ENUM_TIMEFRAMES)_Period);
    if(bar_sec <= 0)
       bar_sec = 3600;
    datetime t_end = t0_time + (datetime)((long)MathMax(12, h_draw) * (long)bar_sec);
    datetime t_beg = t0_time - (datetime)((long)MathMax(6, h_draw / 2) * (long)bar_sec);
-   for(int k = 7; k < MTF_H4_ZLEMA_COUNT; k++) // 610..17711
+
+   // Collect active scales 610..17711 and sort ascending by price for stagger layout
+   int    idx_s[8];
+   double px_s[8];
+   int    dir_s[8];
+   int    cnt = 0;
+   for(int k = 7; k < MTF_H4_ZLEMA_COUNT; k++)
      {
       double px = g_h4_um_z_px[k];
-      if(!MtfIsValid(px))
+      if(!MtfIsValid(px) || px <= 0.0)
          continue;
-      int S = MTF_H4_ZLEMA_SCALES[k];
-      int sd = g_h4_um_dir[k];
-      color clr = (sd > 0) ? clrMediumSeaGreen : ((sd < 0) ? clrIndianRed : clrDimGray);
+      idx_s[cnt] = MTF_H4_ZLEMA_SCALES[k];
+      px_s[cnt]  = px;
+      dir_s[cnt] = g_h4_um_dir[k];
+      cnt++;
+     }
+   for(int i = 1; i < cnt; i++)
+     {
+      int    ti = idx_s[i];
+      double tp = px_s[i];
+      int    td = dir_s[i];
+      int j = i - 1;
+      while(j >= 0 && px_s[j] > tp)
+        {
+         idx_s[j + 1] = idx_s[j];
+         px_s[j + 1]  = px_s[j];
+         dir_s[j + 1] = dir_s[j];
+         j--;
+        }
+      idx_s[j + 1] = ti;
+      px_s[j + 1]  = tp;
+      dir_s[j + 1] = td;
+     }
+
+   int    slot    = 0;
+   double prev_lp = -1e100;
+   for(int i = 0; i < cnt; i++)
+     {
+      int    S        = idx_s[i];
+      double px       = px_s[i];
+      int    sd       = dir_s[i];
+      double lp       = MathLog(px);
+      double dist_pct = (px - cur_close) / cur_close * 100.0;
+      string role     = (px <= cur_close) ? "SUP" : "RES";
+      string arrow    = (sd == 2) ? "!" : ((sd == -2) ? "*" : ((sd > 0) ? "^" : ((sd < 0) ? "v" : ".")));
+      color  clr      = (sd > 0) ? clrMediumSeaGreen : ((sd < 0) ? clrIndianRed : clrDimGray);
+
       string lnm = MTFSA_ZL_PREFIX + StringFormat("UM_L_%d", S);
       ObjectCreate(0, lnm, OBJ_TREND, 0, t_beg, px, t_end, px);
       ObjectSetInteger(0, lnm, OBJPROP_RAY_RIGHT, false);
@@ -118,9 +158,16 @@ void DrawH4UltraMacroLines(const datetime t0_time, const int h_draw)
       ObjectSetInteger(0, lnm, OBJPROP_STYLE, (S >= 4181) ? STYLE_DASHDOT : STYLE_DOT);
       ObjectSetInteger(0, lnm, OBJPROP_WIDTH, (S >= 6765) ? 2 : 1);
 
+      if(lp - prev_lp <= 0.006)
+         slot = (slot + 1) % 3;
+      else
+         slot = 0;
+      prev_lp = lp;
+      datetime t_lbl = t_end + (datetime)((long)(slot * 10) * (long)bar_sec);
+
       string tnm = MTFSA_ZL_PREFIX + StringFormat("UM_T_%d", S);
-      ObjectCreate(0, tnm, OBJ_TEXT, 0, t_end, px);
-      ObjectSetString(0, tnm, OBJPROP_TEXT, StringFormat(" H4 Z%d %s", S, (sd == 2) ? "!" : (sd == -2 ? "*" : (sd > 0 ? "^" : "v"))));
+      ObjectCreate(0, tnm, OBJ_TEXT, 0, t_lbl, px);
+      ObjectSetString(0, tnm, OBJPROP_TEXT, StringFormat(" H4 Z%d %s %s (%+.1f%%)", S, role, arrow, dist_pct));
       ObjectSetString(0, tnm, OBJPROP_FONT, "Consolas");
       ObjectSetInteger(0, tnm, OBJPROP_FONTSIZE, 7);
       ObjectSetInteger(0, tnm, OBJPROP_COLOR, clr);
@@ -141,6 +188,33 @@ void ClearProjectionObjects()
    ObjectsDeleteAll(0, MTFSA_ZL_PREFIX + "PRJ_");
   }
 
+void SetHudBackdrop(const int width, const int height)
+  {
+   string name = MTFSA_ZL_PREFIX + "HUD_BG";
+   if(!InpShowHudBackdrop)
+     {
+      if(ObjectFind(0, name) >= 0)
+         ObjectDelete(0, name);
+      return;
+     }
+   if(ObjectFind(0, name) < 0)
+     {
+      ObjectCreate(0, name, OBJ_RECTANGLE_LABEL, 0, 0, 0);
+      ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_RIGHT_UPPER);
+      ObjectSetInteger(0, name, OBJPROP_BORDER_TYPE, BORDER_FLAT);
+      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, name, OBJPROP_BACK, false);
+      ObjectSetInteger(0, name, OBJPROP_ZORDER, 0);
+     }
+   ObjectSetInteger(0, name, OBJPROP_XDISTANCE, 8);
+   ObjectSetInteger(0, name, OBJPROP_YDISTANCE, 12);
+   ObjectSetInteger(0, name, OBJPROP_XSIZE, width);
+   ObjectSetInteger(0, name, OBJPROP_YSIZE, height);
+   ObjectSetInteger(0, name, OBJPROP_BGCOLOR, C'14,18,26');
+   ObjectSetInteger(0, name, OBJPROP_COLOR, C'50,60,76');
+  }
+
 void SetHudLine(const int row, const string text, const color clr)
   {
    string name = MTFSA_ZL_PREFIX + StringFormat("HUD_%02d", row);
@@ -153,6 +227,7 @@ void SetHudLine(const int row, const string text, const color clr)
       ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 9);
       ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
       ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, name, OBJPROP_ZORDER, 1);
      }
    ObjectSetInteger(0, name, OBJPROP_XDISTANCE, 14);
    ObjectSetInteger(0, name, OBJPROP_YDISTANCE, 18 + row * 16);
@@ -472,11 +547,12 @@ int OnCalculate(const int rates_total,
            }
         }
      }
-   DrawH4UltraMacroLines(time[t0], h_proj);
+   DrawH4UltraMacroLines(time[t0], h_proj, close[t0]);
 
    // Vol regime sq_pct_144, CS32_F6, CS35_V4 & CS35_V1 live diagnostics
    if(InpShowHud)
      {
+      SetHudBackdrop(575, 186);
       double bb_mid_pa[], bb_std_pa[], sq_pct_pa[], stoch_d_pa[];
       CalcLogBbAndSqPctSeries(lc, InpParentPeriod, bb_mid_pa, bb_std_pa, sq_pct_pa, 2.0);
       CalcStochDCausalSeries(sub_rates, lc, InpParentPeriod, stoch_d_pa);
@@ -594,16 +670,51 @@ int OnCalculate(const int rates_total,
          if(h4_i < 0)
             h4_i = ArraySize(g_h4_um_bars) - 1;
          SH4CascadeHbbBar bu = g_h4_um_bars[h4_i];
+         string w_tag = (bu.bear_front_scale >= 377) ? StringFormat("DN->%d", bu.bear_front_scale) :
+                        (bu.bull_front_scale >= 377) ? StringFormat("UP->%d", bu.bull_front_scale) :
+                        StringFormat("d%d/u%d", bu.bear_front_scale, bu.bull_front_scale);
+         string t_lbl = !MtfIsValid(bu.um_tide) ? "N/A" : (bu.um_tide >= 0.25 ? "UP" : (bu.um_tide <= -0.25 ? "DN" : "FLAT"));
+         string o_lbl = !MtfIsValid(bu.osc_mean_raw) ? "N/A" : (bu.osc_mean_raw >= 0.25 ? "OB" : (bu.osc_mean_raw <= -0.25 ? "OS" : "MID"));
          string h_tag = (bu.hbb_slam_dir == 1)  ? StringFormat("BULL(%d%s)", bu.hbb_slam_scale, bu.hbb_slam_osc ? "+O" : "") :
                         (bu.hbb_slam_dir == -1) ? StringFormat("BEAR(%d%s)", bu.hbb_slam_scale, bu.hbb_slam_osc ? "+O" : "") :
                         "NONE";
          color clr8 = (bu.hbb_slam_dir != 0) ? clrAqua : ((bu.bear_front_scale >= 377) ? clrTomato : clrLightGray);
-         SetHudLine(8, StringFormat("CS38/39 H4: BearF=%d BullF=%d | Tide=%s | Osc=%s | HBB=%s",
-                                    bu.bear_front_scale, bu.bull_front_scale,
-                                    MtfIsValid(bu.um_tide) ? StringFormat("%+.2f", bu.um_tide) : "n/a",
-                                    MtfIsValid(bu.osc_mean_raw) ? StringFormat("%+.2f", bu.osc_mean_raw) : "n/a",
+         SetHudLine(8, StringFormat("H4(38/39): Wave=%s | Tide=%s(%s) | Osc=%s(%s) | HBB=%s",
+                                    w_tag,
+                                    MtfIsValid(bu.um_tide) ? StringFormat("%+.2f", bu.um_tide) : "n/a", t_lbl,
+                                    MtfIsValid(bu.osc_mean_raw) ? StringFormat("%+.2f", bu.osc_mean_raw) : "n/a", o_lbl,
                                     h_tag),
                     clr8);
+
+         // Nearest H4 ultra-macro SUP/RES line & synthesized live Action summary
+         string near_s = "n/a";
+         double best_ad = 1e100;
+         if(ArraySize(g_h4_um_z_px) >= MTF_H4_ZLEMA_COUNT && close[t0] > 0.0)
+           {
+            for(int k = 7; k < MTF_H4_ZLEMA_COUNT; k++)
+              {
+               double px = g_h4_um_z_px[k];
+               if(!MtfIsValid(px) || px <= 0.0)
+                  continue;
+               double dp = (px - close[t0]) / close[t0] * 100.0;
+               if(MathAbs(dp) < best_ad)
+                 {
+                  best_ad = MathAbs(dp);
+                  near_s = StringFormat("Z%d %s %+.1f%%", MTF_H4_ZLEMA_SCALES[k], (px <= close[t0]) ? "SUP" : "RES", dp);
+                 }
+              }
+           }
+         double net_l = v4_l * f6_l;
+         double net_s = v4_s * f6_s;
+         string bias_s = (net_l > net_s + 0.05) ? "LONG" : ((net_s > net_l + 0.05) ? "SHORT" : "NEUT");
+         string warn_s = (bu.hbb_slam_dir != 0) ? "HBB_SLAM" :
+                         (bu.bear_front_scale >= 377) ? "BEAR_WAVE" :
+                         (MtfIsValid(bu.osc_mean_raw) && bu.osc_mean_raw >= 0.25) ? "OVERBOUGHT" :
+                         (MtfIsValid(bu.osc_mean_raw) && bu.osc_mean_raw <= -0.25) ? "OVERSOLD" : "OK";
+         color clr9 = (warn_s == "HBB_SLAM") ? clrAqua : ((warn_s == "BEAR_WAVE" || warn_s == "OVERBOUGHT") ? clrOrangeRed : ((warn_s == "OVERSOLD") ? clrLime : clrWhite));
+         SetHudLine(9, StringFormat("Action: %s (L:x%.2f S:x%.2f) | Near:%s | %s",
+                                    bias_s, net_l, net_s, near_s, warn_s),
+                    clr9);
         }
      }
 

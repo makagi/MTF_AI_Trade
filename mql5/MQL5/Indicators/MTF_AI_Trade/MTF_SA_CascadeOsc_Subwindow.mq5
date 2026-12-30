@@ -66,6 +66,7 @@ input double InpHbbVelThr            = 1.25;  // Slam Impact Velocity Threshold
 input int    InpM2FrontScaleThr      = 377;   // CS-39 M2 Cascade Front Guard Scale
 input double InpU2SymThr             = 0.85;  // CS-38 U2 Symmetric Outer Rim Threshold
 input bool   InpShowHud              = true;  // Show Subwindow Cascade/Guard HUD
+input bool   InpShowHudBackdrop      = true;  // Draw Dark Backdrop Behind Subwindow HUD
 
 #define MTFSA_CO_PREFIX "MTFSA_CO_"
 
@@ -89,6 +90,42 @@ void ClearHudObjects()
    ObjectsDeleteAll(0, MTFSA_CO_PREFIX);
   }
 
+string ScaleDirGlyph(const int sd)
+  {
+   if(sd == 1)  return "^";
+   if(sd == 2)  return "!";
+   if(sd == -1) return "v";
+   if(sd == -2) return "*";
+   return ".";
+  }
+
+void SetSubHudBackdrop(const int sub_win, const int width, const int height)
+  {
+   string name = MTFSA_CO_PREFIX + "HUD_BG";
+   if(!InpShowHudBackdrop || sub_win < 0)
+     {
+      if(ObjectFind(0, name) >= 0)
+         ObjectDelete(0, name);
+      return;
+     }
+   if(ObjectFind(0, name) < 0)
+     {
+      ObjectCreate(0, name, OBJ_RECTANGLE_LABEL, sub_win, 0, 0);
+      ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+      ObjectSetInteger(0, name, OBJPROP_BORDER_TYPE, BORDER_FLAT);
+      ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+      ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, name, OBJPROP_BACK, false);
+      ObjectSetInteger(0, name, OBJPROP_ZORDER, 0);
+     }
+   ObjectSetInteger(0, name, OBJPROP_XDISTANCE, 6);
+   ObjectSetInteger(0, name, OBJPROP_YDISTANCE, 12);
+   ObjectSetInteger(0, name, OBJPROP_XSIZE, width);
+   ObjectSetInteger(0, name, OBJPROP_YSIZE, height);
+   ObjectSetInteger(0, name, OBJPROP_BGCOLOR, C'14,18,26');
+   ObjectSetInteger(0, name, OBJPROP_COLOR, C'50,60,76');
+  }
+
 void SetSubHudLine(const int sub_win, const int row, const string text, const color clr)
   {
    if(sub_win < 0)
@@ -103,8 +140,9 @@ void SetSubHudLine(const int sub_win, const int row, const string text, const co
       ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 8);
       ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
       ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+      ObjectSetInteger(0, name, OBJPROP_ZORDER, 1);
      }
-   ObjectSetInteger(0, name, OBJPROP_XDISTANCE, 10);
+   ObjectSetInteger(0, name, OBJPROP_XDISTANCE, 12);
    ObjectSetInteger(0, name, OBJPROP_YDISTANCE, 16 + row * 14);
    ObjectSetInteger(0, name, OBJPROP_COLOR, clr);
    ObjectSetString(0, name, OBJPROP_TEXT, text);
@@ -207,7 +245,12 @@ int OnCalculate(const int rates_total,
         }
      }
 
-   int prev_hbb_dir = 0;
+   int      prev_hbb_dir   = 0;
+   datetime last_hbb_time  = 0;
+   double   last_hbb_y     = 0.0;
+   int      last_hbb_dir   = 0;
+   int      last_hbb_scale = 0;
+   bool     last_hbb_osc   = false;
    for(int i = start_i; i <= t0; i++)
      {
       int h4i = FindLastClosedBarIndex(g_h4_rates, PERIOD_H4, time[i]);
@@ -241,6 +284,14 @@ int OnCalculate(const int rates_total,
       bool emit_arrow = (_Period >= PERIOD_H4) || (b.hbb_slam_dir != prev_hbb_dir);
       BufHbbBull[i] = (emit_arrow && b.hbb_slam_dir == 1)  ? (b.hbb_slam_osc ? -0.82 : -0.92) : EMPTY_VALUE;
       BufHbbBear[i] = (emit_arrow && b.hbb_slam_dir == -1) ? (b.hbb_slam_osc ?  0.82 :  0.92) : EMPTY_VALUE;
+      if(emit_arrow && b.hbb_slam_dir != 0)
+        {
+         last_hbb_time  = time[i];
+         last_hbb_y     = (b.hbb_slam_dir == 1) ? BufHbbBull[i] : BufHbbBear[i];
+         last_hbb_dir   = b.hbb_slam_dir;
+         last_hbb_scale = b.hbb_slam_scale;
+         last_hbb_osc   = b.hbb_slam_osc;
+        }
       prev_hbb_dir  = b.hbb_slam_dir;
      }
 
@@ -251,19 +302,51 @@ int OnCalculate(const int rates_total,
    BufHbbBull[rates_total - 1]    = EMPTY_VALUE;
    BufHbbBear[rates_total - 1]    = EMPTY_VALUE;
 
+   int sub_win = ChartWindowFind();
+   string last_tag_name = MTFSA_CO_PREFIX + "HBB_LAST";
+   if(sub_win >= 0 && last_hbb_dir != 0 && last_hbb_time > 0)
+     {
+      string hlbl = StringFormat("%s S%d%s",
+                                 (last_hbb_dir == 1) ? "HBB^" : "HBBv",
+                                 last_hbb_scale,
+                                 last_hbb_osc ? "+OSC" : "");
+      color hclr = (last_hbb_dir == 1) ? clrLime : clrTomato;
+      if(ObjectFind(0, last_tag_name) < 0)
+        {
+         ObjectCreate(0, last_tag_name, OBJ_TEXT, sub_win, last_hbb_time, last_hbb_y);
+         ObjectSetString(0, last_tag_name, OBJPROP_FONT, "Consolas");
+         ObjectSetInteger(0, last_tag_name, OBJPROP_FONTSIZE, 7);
+         ObjectSetInteger(0, last_tag_name, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, last_tag_name, OBJPROP_HIDDEN, true);
+         ObjectSetInteger(0, last_tag_name, OBJPROP_ZORDER, 1);
+        }
+      else
+         ObjectMove(0, last_tag_name, 0, last_hbb_time, last_hbb_y);
+      ObjectSetInteger(0, last_tag_name, OBJPROP_COLOR, hclr);
+      ObjectSetInteger(0, last_tag_name, OBJPROP_ANCHOR, (last_hbb_dir == 1) ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER);
+      ObjectSetString(0, last_tag_name, OBJPROP_TEXT, " " + hlbl);
+     }
+   else if(ObjectFind(0, last_tag_name) >= 0)
+      ObjectDelete(0, last_tag_name);
+
    if(InpShowHud)
      {
-      int sub_win = ChartWindowFind();
       int h4_now  = FindLastClosedBarIndex(g_h4_rates, PERIOD_H4, time[t0]);
       if(h4_now < 0)
          h4_now = n4 - 1;
       SH4CascadeHbbBar bn = g_h4_bars[h4_now];
 
-      string s_tide = MtfIsValid(bn.um_tide)    ? StringFormat("%+.2f", bn.um_tide)    : "n/a";
+      SetSubHudBackdrop(sub_win, 600, 82);
+
+      string s_tide = MtfIsValid(bn.um_tide) ? StringFormat("%+.2f", bn.um_tide) : "n/a";
+      string t_tag  = !MtfIsValid(bn.um_tide) ? "N/A" :
+                      (bn.um_tide >= 0.25 ? "UP" : (bn.um_tide <= -0.25 ? "DN" : "FLAT"));
       string s_sym  = MtfIsValid(bn.um_sym_pos) ? StringFormat("%+.2f", bn.um_sym_pos) : "n/a";
+      string ax_tag = !MtfIsValid(bn.um_sym_pos) ? "N/A" :
+                      (bn.um_sym_pos >= InpU2SymThr ? "TOP_RIM" : (bn.um_sym_pos <= -InpU2SymThr ? "BOT_RIM" : "MID"));
       SetSubHudLine(sub_win, 0,
-                    StringFormat("H4 Cascade: BearF=%d BullF=%d | UM_Tide=%s | SymPos=%s | nH4=%d",
-                                 bn.bear_front_scale, bn.bull_front_scale, s_tide, s_sym, n4),
+                    StringFormat("H4 Cascade Wave: DN->%d / UP->%d | MacroTide: %s(%s) | AxisPos: %s(%s)",
+                                 bn.bear_front_scale, bn.bull_front_scale, s_tide, t_tag, s_sym, ax_tag),
                     (bn.bear_front_scale >= InpM2FrontScaleThr) ? clrTomato :
                     ((bn.bull_front_scale >= InpM2FrontScaleThr) ? clrLimeGreen : clrSilver));
 
@@ -271,11 +354,11 @@ int OnCalculate(const int rates_total,
       color  o_clr = clrSilver;
       if(MtfIsValid(bn.osc_mean_raw))
         {
-         if(bn.osc_mean_raw >= 0.25)      { o_tag = "OVERBOUGHT"; o_clr = clrOrangeRed; }
-         else if(bn.osc_mean_raw <= -0.25){ o_tag = "OVERSOLD";   o_clr = clrLime; }
+         if(bn.osc_mean_raw >= 0.25)       { o_tag = "OVERBOUGHT"; o_clr = clrOrangeRed; }
+         else if(bn.osc_mean_raw <= -0.25) { o_tag = "OVERSOLD";   o_clr = clrLime; }
         }
-      string h_tag = (bn.hbb_slam_dir == 1)  ? StringFormat("BULL S=%d%s", bn.hbb_slam_scale, bn.hbb_slam_osc ? " +OSC" : "") :
-                     (bn.hbb_slam_dir == -1) ? StringFormat("BEAR S=%d%s", bn.hbb_slam_scale, bn.hbb_slam_osc ? " +OSC" : "") :
+      string h_tag = (bn.hbb_slam_dir == 1)  ? StringFormat("BULL S%d%s", bn.hbb_slam_scale, bn.hbb_slam_osc ? "+OSC" : "") :
+                     (bn.hbb_slam_dir == -1) ? StringFormat("BEAR S%d%s", bn.hbb_slam_scale, bn.hbb_slam_osc ? "+OSC" : "") :
                      "NONE";
       SetSubHudLine(sub_win, 1,
                     StringFormat("MTF Osc(55..1597): %s [%s] | HBB Slam: %s",
@@ -283,27 +366,36 @@ int OnCalculate(const int rates_total,
                                  o_tag, h_tag),
                     (bn.hbb_slam_dir != 0) ? clrAqua : o_clr);
 
-      // Compact 15-scale propagation strip (21..17711)
-      string strip = "Scales(21..17k): ";
-      for(int k = 0; k < MTF_H4_ZLEMA_COUNT; k++)
+      if(ArraySize(g_latest_scale_dir) >= MTF_H4_ZLEMA_COUNT)
         {
-         int sd = g_latest_scale_dir[k];
-         string ch = (sd == 1) ? "^" : (sd == 2) ? "!" : (sd == -1) ? "v" : (sd == -2) ? "*" : ".";
-         strip += ch;
-         if(k == 1 || k == 6 || k == 10)
-            strip += "|";
+         string row_sm = StringFormat("H4 Short/Mid: 55%s 89%s 144%s 233%s 377%s | 610%s 987%s 1597%s",
+                                      ScaleDirGlyph(g_latest_scale_dir[2]),
+                                      ScaleDirGlyph(g_latest_scale_dir[3]),
+                                      ScaleDirGlyph(g_latest_scale_dir[4]),
+                                      ScaleDirGlyph(g_latest_scale_dir[5]),
+                                      ScaleDirGlyph(g_latest_scale_dir[6]),
+                                      ScaleDirGlyph(g_latest_scale_dir[7]),
+                                      ScaleDirGlyph(g_latest_scale_dir[8]),
+                                      ScaleDirGlyph(g_latest_scale_dir[9]));
+         string row_um = StringFormat("H4 Macro/UM : 2584%s 4181%s 6765%s 10946%s 17711%s  (^Up vDn !Top *Bot)",
+                                      ScaleDirGlyph(g_latest_scale_dir[10]),
+                                      ScaleDirGlyph(g_latest_scale_dir[11]),
+                                      ScaleDirGlyph(g_latest_scale_dir[12]),
+                                      ScaleDirGlyph(g_latest_scale_dir[13]),
+                                      ScaleDirGlyph(g_latest_scale_dir[14]));
+         SetSubHudLine(sub_win, 2, row_sm, clrLightGray);
+         SetSubHudLine(sub_win, 3, row_um, clrLightGray);
         }
-      SetSubHudLine(sub_win, 2, strip + "  (^up vdn !top *bot)", clrLightGray);
 
-      string g_m2 = (bn.bear_front_scale >= InpM2FrontScaleThr) ? "LK_L" :
-                    (bn.bull_front_scale >= InpM2FrontScaleThr) ? "LK_S" : "OK";
-      string g_m3 = (bn.hbb_slam_dir == -1) ? "LK_L" : (bn.hbb_slam_dir == 1) ? "LK_S" : "OK";
+      string g_m2 = (bn.bear_front_scale >= InpM2FrontScaleThr) ? "LOCK_LONG" :
+                    (bn.bull_front_scale >= InpM2FrontScaleThr) ? "LOCK_SHORT" : "HOLD";
+      string g_m3 = (bn.hbb_slam_dir == -1) ? "LOCK_LONG" : (bn.hbb_slam_dir == 1) ? "LOCK_SHORT" : "HOLD";
       string g_u2 = (MtfIsValid(bn.um_tide) && MtfIsValid(bn.um_sym_pos) && MathAbs(bn.um_sym_pos) >= InpU2SymThr)
-                    ? ((bn.um_tide > 0.0) ? "LK_S" : "LK_L") : "OK";
-      SetSubHudLine(sub_win, 3,
-                    StringFormat("ExitGuards(@1.5s): M2[Front>=%d]=%s | M3[HBB]=%s | U2[Sym>=%.2f]=%s",
+                    ? ((bn.um_tide > 0.0) ? "LOCK_SHORT" : "LOCK_LONG") : "HOLD";
+      SetSubHudLine(sub_win, 4,
+                    StringFormat("ProfitLock(@+1.5s): M2[Wave>=%d]=%s | M3[HBB]=%s | U2[Rim>=%.2f]=%s",
                                  InpM2FrontScaleThr, g_m2, g_m3, InpU2SymThr, g_u2),
-                    (g_m2 != "OK" || g_m3 != "OK" || g_u2 != "OK") ? clrGold : clrSilver);
+                    (g_m2 != "HOLD" || g_m3 != "HOLD" || g_u2 != "HOLD") ? clrGold : clrSilver);
      }
 
    g_last_chart_closed_time = cur_closed;
