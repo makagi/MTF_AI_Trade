@@ -1,12 +1,12 @@
 //+------------------------------------------------------------------+
 //|                                    MTF_SA_RangeBands_Overlay.mq5 |
-//|   Phase 5.7: Multi-Perspective Time-Series Range Bands & Unified |
-//|   Range + State Matrix HUD (1H / 4H 55..1597 / 1D D55 / H4 Axis) |
+//|   Phase 5.9: Top-Down Parent -> Child Constrained Cascade Range  |
+//|   Bands, Nested Margin Boxes & State Matrix (L0..L4)             |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "1.00"
-#property description "Phase 5.7: Scrollable time-series upper/lower range bands (1H BB144, 4H BB144, 4H BB610 with flat-wall highlight + H4 Symmetric Axis range)."
-#property description "Unified Range & State Matrix HUD displaying ZLEMA 6-state, Lo..Up range, width%, position gauge, Stoch_d/AFS, 1D MacroBox & Wall/Rim side-by-side."
+#property version   "1.10"
+#property description "Phase 5.9: Parent->Child constrained time-series range bands (L0 H4 SymAxis -> L1 H4 610 -> L2 H4 144 -> L3 1H 144 -> L4 1m 233m)."
+#property description "Draws right-margin nested cascade boxes with binding EFF_CEIL/EFF_FLR owner lines and unified constrained cascade HUD."
 #property indicator_chart_window
 #property indicator_buffers 15
 #property indicator_plots   9
@@ -82,22 +82,28 @@
 #include <MTF_AI_Trade/Execution/DailyCoreSignals.mqh>
 #include <MTF_AI_Trade/Features/ZlemaSrField.mqh>
 #include <MTF_AI_Trade/Features/MtfCascadeHbbField.mqh>
+#include <MTF_AI_Trade/Features/Micro1mTiming.mqh>
 
-input int              InpBrokerUtcOffsetHours = 0;                 // Broker Server Time - UTC (hours)
-input bool             InpShow1HBb144          = true;              // Plot 1H BB(144) Upper/Lower (Aqua=Flat)
-input bool             InpShow4HBb144          = true;              // Plot 4H BB(144) Upper/Lower (Gold=Flat)
-input bool             InpShow4HBb610          = true;              // Plot 4H BB(610) Upper/Lower (Magenta=Flat)
-input bool             InpShowH4SymRange       = true;              // Plot H4 Symmetric Axis Range (Z_a +- |Z_a-Z_p|)
-input double           InpFlatSlopeThr         = 0.25;              // Horizontal BB Wall |slope_mid| Threshold
-input int              InpH4HistoryBars        = 14000;             // H4 History Bars to Load
-input int              InpH1HistoryBars        = 3000;              // H1 History Bars to Load
-input int              InpMaxBarsToProcess     = 4000;              // Max Chart Bars to Populate
-input bool             InpShowMatrixHud        = true;              // Show Unified Range & State Matrix HUD
-input bool             InpShowHudBackdrop      = true;              // Draw Dark Backdrop Behind HUD
-input ENUM_BASE_CORNER InpHudCorner            = CORNER_LEFT_LOWER; // HUD Corner (avoids ZlemaField/LiveEntries)
+input int              InpBrokerUtcOffsetHours   = 0;                 // Broker Server Time - UTC (hours)
+input bool             InpShow1HBb144            = true;              // Plot 1H BB(144) Upper/Lower (Aqua=Flat)
+input bool             InpShow4HBb144            = true;              // Plot 4H BB(144) Upper/Lower (Gold=Flat)
+input bool             InpShow4HBb610            = true;              // Plot 4H BB(610) Upper/Lower (Magenta=Flat)
+input bool             InpShowH4SymRange         = true;              // Plot H4 Symmetric Axis Range (Z_a +- |Z_a-Z_p|)
+input bool             InpClampBandsToParent     = true;              // Clamp Child Historical Bands Inside Parent Range
+input bool             InpShowNestedCascadeBoxes = true;              // Draw Right-Margin Nested Cascade Boxes (L0..L4)
+input int              InpCascadeBoxWidthBars    = 4;                 // Width (chart bars) per Cascade Tier Box
+input double           InpFlatSlopeThr           = 0.25;              // Horizontal BB Wall |slope_mid| Threshold
+input int              InpH4HistoryBars          = 14000;             // H4 History Bars to Load
+input int              InpH1HistoryBars          = 3000;              // H1 History Bars to Load
+input int              InpM1HistoryBars          = 1500;              // M1 History Bars for L4 (1m 233m) Child Tier
+input int              InpMaxBarsToProcess       = 4000;              // Max Chart Bars to Populate
+input bool             InpShowMatrixHud          = true;              // Show Unified Cascade Range & State Matrix HUD
+input bool             InpShowHudBackdrop        = true;              // Draw Dark Backdrop Behind HUD
+input ENUM_BASE_CORNER InpHudCorner              = CORNER_LEFT_LOWER; // HUD Corner (avoids ZlemaField/LiveEntries)
 
-#define MTFSA_RB_PREFIX "MTFSA_RB_"
-#define MTFSA_RB_ROWS   9  // Header + 8 rows
+#define MTFSA_RB_PREFIX     "MTFSA_RB_"
+#define MTFSA_RB_CAS_PREFIX "MTFSA_RB_CAS_"
+#define MTFSA_RB_ROWS       9  // Header + L0..L4 + EffCorr + 1D D55 + 4H 1597
 
 //--- Indicator buffers
 double Buf1HUp[],  Buf1HUpC[],  Buf1HLo[],  Buf1HLoC[];
@@ -123,6 +129,11 @@ datetime          g_last_h1_closed = 0;
 MqlRates          g_d1_rates[];
 SDailyCoreState   g_d1_core[];
 datetime          g_last_d1_closed = 0;
+
+MqlRates          g_m1_rates[];
+SMicro1mLiveBar   g_m1_bars[];
+double            g_m1_mid233[], g_m1_std233[], g_m1_slp233[];
+datetime          g_last_m1_closed = 0;
 
 datetime          g_last_chart_closed = 0;
 
@@ -225,6 +236,176 @@ string BuildMatrixRowText(const SMtfPerspStateRow &r)
                        r.label, st_tag, rng_s, w_pct, gauge, osc_s, r.wall_tag);
   }
 
+string CompactM1RetestTag(const string tag)
+  {
+   if(tag == "KNIFE_UP")    return "KNIF_U";
+   if(tag == "KNIFE_DN")    return "KNIF_D";
+   if(tag == "CHOP_WAIT")   return "CHOP_W";
+   if(tag == "ABSORB_BUY")  return "ABSORB";
+   if(tag == "REJECT_SELL") return "REJECT";
+   if(tag == "CLEAN_UP")    return "CLN_UP";
+   if(tag == "CLEAN_DN")    return "CLN_DN";
+   if(tag == "QUIET")       return "QUIET";
+   return "WARM";
+  }
+
+color CascadeTierRowColor(const SCascadeTierRange &t)
+  {
+   if(!t.valid)
+      return clrDimGray;
+   if(t.relation_tag == "BRK_UP!" || t.relation_tag == "CAPPED_UP")
+      return clrGold;
+   if(t.relation_tag == "BRK_DN!" || t.relation_tag == "FLOOR_DN")
+      return clrAqua;
+   if(t.relation_tag == "DRAG_PAR")
+      return clrOrange;
+   if(t.relation_tag == "COUNTER")
+      return clrKhaki;
+   if(t.relation_tag == "ALIGN_OPEN")
+      return (t.dir_sign >= 0) ? clrLimeGreen : clrLightSalmon;
+   return clrSilver;
+  }
+
+string BuildCascadeTierRowText(const SCascadeTierRange &t)
+  {
+   string rng_s = StringFormat("%s..%s", FormatPxCompact(t.eff_lo), FormatPxCompact(t.eff_hi));
+   string gauge = FormatRangeGauge(t.pos_in_parent);
+   string rm_s  = (MtfIsValid(t.up_room_pct) && MtfIsValid(t.dn_room_pct))
+                  ? StringFormat("+%4.1f /-%4.1f%%", t.up_room_pct, t.dn_room_pct)
+                  : "  n/a /  n/a ";
+   string rel_s = StringFormat("%-10s [C:%s F:%s]", t.relation_tag, t.cap_owner, t.flr_owner);
+   return StringFormat("%-8s | %-6s | %s | %-11s | %-14s | %s",
+                       t.label, t.state_tag, rng_s, gauge, rm_s, rel_s);
+  }
+
+void DrawCasRect(const string name,
+                 const datetime t1,
+                 const double p1,
+                 const datetime t2,
+                 const double p2,
+                 const color bg_clr,
+                 const color border_clr)
+  {
+   ObjectCreate(0, name, OBJ_RECTANGLE, 0, t1, p1, t2, p2);
+   ObjectSetInteger(0, name, OBJPROP_COLOR, border_clr);
+   ObjectSetInteger(0, name, OBJPROP_BGCOLOR, bg_clr);
+   ObjectSetInteger(0, name, OBJPROP_FILL, true);
+   ObjectSetInteger(0, name, OBJPROP_BACK, true);
+   ObjectSetInteger(0, name, OBJPROP_WIDTH, 1);
+   ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+  }
+
+void DrawCasSeg(const string name,
+                const datetime t1,
+                const double p1,
+                const datetime t2,
+                const double p2,
+                const color clr,
+                const int width,
+                const ENUM_LINE_STYLE style)
+  {
+   ObjectCreate(0, name, OBJ_TREND, 0, t1, p1, t2, p2);
+   ObjectSetInteger(0, name, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, name, OBJPROP_WIDTH, width);
+   ObjectSetInteger(0, name, OBJPROP_STYLE, style);
+   ObjectSetInteger(0, name, OBJPROP_RAY_RIGHT, false);
+   ObjectSetInteger(0, name, OBJPROP_RAY_LEFT, false);
+   ObjectSetInteger(0, name, OBJPROP_BACK, false);
+   ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+  }
+
+void DrawCasText(const string name,
+                 const datetime t,
+                 const double px,
+                 const string text,
+                 const color clr,
+                 const ENUM_ANCHOR_POINT anchor,
+                 const int font_size = 7)
+  {
+   ObjectCreate(0, name, OBJ_TEXT, 0, t, px);
+   ObjectSetString(0, name, OBJPROP_FONT, "Consolas");
+   ObjectSetInteger(0, name, OBJPROP_FONTSIZE, font_size);
+   ObjectSetInteger(0, name, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, name, OBJPROP_ANCHOR, anchor);
+   ObjectSetString(0, name, OBJPROP_TEXT, text);
+   ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, name, OBJPROP_HIDDEN, true);
+  }
+
+void DrawNestedCascadeBoxes(const datetime t0_time,
+                            const double cur_px,
+                            const SCascadeTierRange &tiers[])
+  {
+   ObjectsDeleteAll(0, MTFSA_RB_CAS_PREFIX);
+   if(!InpShowNestedCascadeBoxes)
+      return;
+   int n_tiers = ArraySize(tiers);
+   if(n_tiers <= 0)
+      return;
+
+   long sec     = MathMax((long)60, (long)PeriodSeconds(_Period));
+   int w_bars   = MathMax(2, InpCascadeBoxWidthBars);
+   datetime t_base = t0_time + (datetime)(3 * sec);
+   datetime t_end  = t_base + (datetime)(n_tiers * w_bars * sec);
+
+   color bg_clrs[5] = {C'40,46,56', C'58,34,78', C'78,60,24', C'24,58,84', C'22,72,48'};
+   color bd_clrs[5] = {clrSlateGray, clrMediumPurple, clrGoldenrod, clrSteelBlue, clrMediumSeaGreen};
+
+   int best_k = -1;
+   int fallback_k = -1;
+   for(int k = 0; k < n_tiers && k < 5; k++)
+     {
+      if(!tiers[k].valid || !MtfIsValid(tiers[k].eff_lo) || !MtfIsValid(tiers[k].eff_hi) ||
+         tiers[k].eff_hi <= tiers[k].eff_lo)
+         continue;
+      fallback_k = k;
+      if(tiers[k].relation_tag != "BRK_UP!" && tiers[k].relation_tag != "BRK_DN!")
+         best_k = k;
+
+      datetime t1    = t_base + (datetime)(k * w_bars * sec);
+      datetime t2    = t1 + (datetime)(w_bars * sec);
+      datetime t_mid = t1 + (datetime)((w_bars * sec) / 2);
+
+      string pfx = MTFSA_RB_CAS_PREFIX + StringFormat("T%d_", k);
+      DrawCasRect(pfx + "BOX", t1, tiers[k].eff_lo, t2, tiers[k].eff_hi, bg_clrs[k], bd_clrs[k]);
+
+      if(tiers[k].cap_by_parent)
+         DrawCasSeg(pfx + "CAP", t1, tiers[k].eff_hi, t2, tiers[k].eff_hi, clrGold, 2, STYLE_SOLID);
+      if(tiers[k].flr_by_parent)
+         DrawCasSeg(pfx + "FLR", t1, tiers[k].eff_lo, t2, tiers[k].eff_lo, clrAqua, 2, STYLE_SOLID);
+
+      DrawCasText(pfx + "LBL", t_mid, tiers[k].eff_hi, tiers[k].tier_id, clrWhite, ANCHOR_LOWER, 7);
+      DrawCasText(pfx + "STT", t_mid, tiers[k].eff_lo, tiers[k].state_tag, clrSilver, ANCHOR_UPPER, 7);
+     }
+
+   if(MtfIsValid(cur_px) && cur_px > 0.0)
+      DrawCasSeg(MTFSA_RB_CAS_PREFIX + "CUR_PX", t_base, cur_px, t_end, cur_px, clrWhite, 1, STYLE_DOT);
+
+   int ek = (best_k >= 0) ? best_k : fallback_k;
+   if(ek >= 0)
+     {
+      datetime tr_l = t0_time - (datetime)(8 * sec);
+      datetime tr_r = t_end + (datetime)(2 * sec);
+      color ceil_clr = tiers[ek].cap_by_parent ? clrGold : clrTomato;
+      color flr_clr  = tiers[ek].flr_by_parent ? clrAqua : clrLimeGreen;
+
+      DrawCasSeg(MTFSA_RB_CAS_PREFIX + "EFF_CEIL", tr_l, tiers[ek].eff_hi, tr_r, tiers[ek].eff_hi, ceil_clr, 1, STYLE_DASH);
+      DrawCasSeg(MTFSA_RB_CAS_PREFIX + "EFF_FLR",  tr_l, tiers[ek].eff_lo, tr_r, tiers[ek].eff_lo, flr_clr,  1, STYLE_DASH);
+
+      string ceil_txt = MtfIsValid(tiers[ek].up_room_pct)
+                        ? StringFormat("EFF_CEIL +%.1f%% [%s]", tiers[ek].up_room_pct, tiers[ek].cap_owner)
+                        : StringFormat("EFF_CEIL [%s]", tiers[ek].cap_owner);
+      string flr_txt  = MtfIsValid(tiers[ek].dn_room_pct)
+                        ? StringFormat("EFF_FLR  -%.1f%% [%s]", tiers[ek].dn_room_pct, tiers[ek].flr_owner)
+                        : StringFormat("EFF_FLR [%s]", tiers[ek].flr_owner);
+
+      DrawCasText(MTFSA_RB_CAS_PREFIX + "EFF_CEIL_T", tr_r, tiers[ek].eff_hi, ceil_txt, ceil_clr, ANCHOR_LEFT, 8);
+      DrawCasText(MTFSA_RB_CAS_PREFIX + "EFF_FLR_T",  tr_r, tiers[ek].eff_lo, flr_txt,  flr_clr,  ANCHOR_LEFT, 8);
+     }
+  }
+
 //+------------------------------------------------------------------+
 int OnInit()
   {
@@ -257,7 +438,7 @@ int OnInit()
       PlotIndexSetDouble(p, PLOT_EMPTY_VALUE, EMPTY_VALUE);
 
    ResetZlemaPairSnapshot(g_h1_pair144);
-   IndicatorSetString(INDICATOR_SHORTNAME, "MTF_SA RangeBands v1.00 (Phase 5.7)");
+   IndicatorSetString(INDICATOR_SHORTNAME, "MTF_SA RangeBands v1.10 (Phase 5.9 Cascade)");
    return(INIT_SUCCEEDED);
   }
 
@@ -367,6 +548,38 @@ int OnCalculate(const int rates_total,
         }
      }
 
+   // Refresh 1m Microstructure & BB(233) for L4 child tier
+   int m1_avail = Bars(_Symbol, PERIOD_M1);
+   if(m1_avail >= 250)
+     {
+      datetime m1_last = iTime(_Symbol, PERIOD_M1, 1);
+      if(ArraySize(g_m1_bars) == 0 || m1_last != g_last_m1_closed)
+        {
+         int req_m1 = MathMax(300, MathMin(InpM1HistoryBars, m1_avail - 1));
+         MqlRates tmpm[];
+         int cm = CopyRatesChronological(_Symbol, PERIOD_M1, 1, req_m1, tmpm);
+         if(cm >= 250)
+           {
+            ArrayCopy(g_m1_rates, tmpm);
+            ArraySetAsSeries(g_m1_rates, false);
+            ComputeMicro1mLiveSeries(g_m1_rates, 0.0005, 8.0, g_m1_bars);
+            double lcm[], lhm[], llm[], trm[];
+            ArrayResize(lcm, cm); ArrayResize(lhm, cm); ArrayResize(llm, cm); ArrayResize(trm, cm);
+            for(int i = 0; i < cm; i++)
+              {
+               lcm[i] = MtfSafeLog(g_m1_rates[i].close);
+               lhm[i] = MtfSafeLog(g_m1_rates[i].high);
+               llm[i] = MtfSafeLog(g_m1_rates[i].low);
+               if(i == 0) trm[0] = MathMax(0.0, lhm[0] - llm[0]);
+               else trm[i] = MathMax(lhm[i] - llm[i], MathMax(MathAbs(lhm[i] - lcm[i - 1]), MathAbs(llm[i] - lcm[i - 1])));
+              }
+            CalcO1LogBbSeries(lcm, trm, 233, g_m1_mid233, g_m1_std233, g_m1_slp233);
+            g_last_m1_closed = m1_last;
+            any_htf_updated = true;
+           }
+        }
+     }
+
    if(!any_htf_updated && prev_calculated > 0 && cur_closed == g_last_chart_closed)
       return(rates_total);
 
@@ -384,59 +597,100 @@ int OnCalculate(const int rates_total,
 
    int n1 = ArraySize(g_h1_mid144);
    int n4 = ArraySize(g_h4_bands);
+   int nm = ArraySize(g_m1_bars);
    for(int i = start_i; i <= t0; i++)
      {
-      // 1H BB144
-      if(InpShow1HBb144 && n1 > 0)
-        {
-         int h1i = FindLastClosedBarIndex(g_h1_rates, PERIOD_H1, time[i]);
-         if(h1i >= 0 && h1i < n1 && MtfIsValid(g_h1_mid144[h1i]) && MtfIsValid(g_h1_std144[h1i]))
-           {
-            bool fl1 = MtfIsValid(g_h1_slp144[h1i]) && (MathAbs(g_h1_slp144[h1i]) <= InpFlatSlopeThr);
-            Buf1HUp[i]  = MtfSafeExp(g_h1_mid144[h1i] + 2.0 * g_h1_std144[h1i]);
-            Buf1HLo[i]  = MtfSafeExp(g_h1_mid144[h1i] - 2.0 * g_h1_std144[h1i]);
-            Buf1HUpC[i] = fl1 ? 1.0 : 0.0;
-            Buf1HLoC[i] = fl1 ? 1.0 : 0.0;
-           }
-         else { Buf1HUp[i] = EMPTY_VALUE; Buf1HLo[i] = EMPTY_VALUE; }
-        }
-      else { Buf1HUp[i] = EMPTY_VALUE; Buf1HLo[i] = EMPTY_VALUE; }
+      double l0_lo = EMPTY_VALUE, l0_hi = EMPTY_VALUE, l0_mid = EMPTY_VALUE;
+      double l1_lo = EMPTY_VALUE, l1_hi = EMPTY_VALUE; bool l1_flat = false;
+      double l2_lo = EMPTY_VALUE, l2_hi = EMPTY_VALUE; bool l2_flat = false;
+      double l3_lo = EMPTY_VALUE, l3_hi = EMPTY_VALUE; bool l3_flat = false;
 
-      // 4H BB144 / BB610 / SymAxis
+      // Raw L0..L2 from H4
       int h4i = (n4 > 0) ? FindLastClosedBarIndex(g_h4_rates, PERIOD_H4, time[i]) : -1;
       if(h4i >= 0 && h4i < n4 && g_h4_bands[h4i].valid)
         {
          SH4RangeBandPoint bp = g_h4_bands[h4i];
-         if(InpShow4HBb144 && MtfIsValid(bp.bb144_up))
+         if(MtfIsValid(bp.sym_up) && MtfIsValid(bp.sym_lo))
            {
-            Buf4H1Up[i]  = bp.bb144_up;  Buf4H1Lo[i]  = bp.bb144_lo;
-            Buf4H1UpC[i] = bp.bb144_flat ? 1.0 : 0.0;
-            Buf4H1LoC[i] = bp.bb144_flat ? 1.0 : 0.0;
+            l0_lo  = bp.sym_lo;
+            l0_hi  = bp.sym_up;
+            l0_mid = bp.sym_mid;
            }
-         else { Buf4H1Up[i] = EMPTY_VALUE; Buf4H1Lo[i] = EMPTY_VALUE; }
-
-         if(InpShow4HBb610 && MtfIsValid(bp.bb610_up))
+         if(MtfIsValid(bp.bb610_up) && MtfIsValid(bp.bb610_lo))
            {
-            Buf4H6Up[i]  = bp.bb610_up;  Buf4H6Lo[i]  = bp.bb610_lo;
-            Buf4H6UpC[i] = bp.bb610_flat ? 1.0 : 0.0;
-            Buf4H6LoC[i] = bp.bb610_flat ? 1.0 : 0.0;
+            l1_lo   = bp.bb610_lo;
+            l1_hi   = bp.bb610_up;
+            l1_flat = bp.bb610_flat;
            }
-         else { Buf4H6Up[i] = EMPTY_VALUE; Buf4H6Lo[i] = EMPTY_VALUE; }
-
-         if(InpShowH4SymRange && MtfIsValid(bp.sym_up))
+         if(MtfIsValid(bp.bb144_up) && MtfIsValid(bp.bb144_lo))
            {
-            BufSymUp[i]  = bp.sym_up;
-            BufSymLo[i]  = bp.sym_lo;
-            BufSymMid[i] = bp.sym_mid;
+            l2_lo   = bp.bb144_lo;
+            l2_hi   = bp.bb144_up;
+            l2_flat = bp.bb144_flat;
            }
-         else { BufSymUp[i] = EMPTY_VALUE; BufSymLo[i] = EMPTY_VALUE; BufSymMid[i] = EMPTY_VALUE; }
         }
-      else
+
+      // Raw L3 from 1H BB(144)
+      if(n1 > 0)
         {
-         Buf4H1Up[i] = EMPTY_VALUE; Buf4H1Lo[i] = EMPTY_VALUE;
-         Buf4H6Up[i] = EMPTY_VALUE; Buf4H6Lo[i] = EMPTY_VALUE;
-         BufSymUp[i] = EMPTY_VALUE; BufSymLo[i] = EMPTY_VALUE; BufSymMid[i] = EMPTY_VALUE;
+         int h1i = FindLastClosedBarIndex(g_h1_rates, PERIOD_H1, time[i]);
+         if(h1i >= 0 && h1i < n1 && MtfIsValid(g_h1_mid144[h1i]) && MtfIsValid(g_h1_std144[h1i]))
+           {
+            l3_lo   = MtfSafeExp(g_h1_mid144[h1i] - 2.0 * g_h1_std144[h1i]);
+            l3_hi   = MtfSafeExp(g_h1_mid144[h1i] + 2.0 * g_h1_std144[h1i]);
+            l3_flat = MtfIsValid(g_h1_slp144[h1i]) && (MathAbs(g_h1_slp144[h1i]) <= InpFlatSlopeThr);
+           }
         }
+
+      // Top-down parent clamping (L0 -> L1 -> L2 -> L3)
+      double l1e_lo = l1_lo, l1e_hi = l1_hi;
+      double l2e_lo = l2_lo, l2e_hi = l2_hi;
+      double l3e_lo = l3_lo, l3e_hi = l3_hi;
+      if(InpClampBandsToParent)
+        {
+         if(MtfIsValid(l0_lo) && MtfIsValid(l0_hi))
+            ClampChildRangeToParent(l1_lo, l1_hi, l0_lo, l0_hi, l1e_lo, l1e_hi);
+         double p2_lo = (MtfIsValid(l1e_lo) && MtfIsValid(l1e_hi)) ? l1e_lo : l0_lo;
+         double p2_hi = (MtfIsValid(l1e_lo) && MtfIsValid(l1e_hi)) ? l1e_hi : l0_hi;
+         if(MtfIsValid(p2_lo) && MtfIsValid(p2_hi))
+            ClampChildRangeToParent(l2_lo, l2_hi, p2_lo, p2_hi, l2e_lo, l2e_hi);
+         double p3_lo = (MtfIsValid(l2e_lo) && MtfIsValid(l2e_hi)) ? l2e_lo : p2_lo;
+         double p3_hi = (MtfIsValid(l2e_lo) && MtfIsValid(l2e_hi)) ? l2e_hi : p2_hi;
+         if(MtfIsValid(p3_lo) && MtfIsValid(p3_hi))
+            ClampChildRangeToParent(l3_lo, l3_hi, p3_lo, p3_hi, l3e_lo, l3e_hi);
+        }
+
+      if(InpShowH4SymRange && MtfIsValid(l0_hi) && MtfIsValid(l0_lo))
+        {
+         BufSymUp[i]  = l0_hi;
+         BufSymLo[i]  = l0_lo;
+         BufSymMid[i] = l0_mid;
+        }
+      else { BufSymUp[i] = EMPTY_VALUE; BufSymLo[i] = EMPTY_VALUE; BufSymMid[i] = EMPTY_VALUE; }
+
+      if(InpShow4HBb610 && MtfIsValid(l1e_hi) && MtfIsValid(l1e_lo))
+        {
+         Buf4H6Up[i]  = l1e_hi;  Buf4H6Lo[i]  = l1e_lo;
+         Buf4H6UpC[i] = l1_flat ? 1.0 : 0.0;
+         Buf4H6LoC[i] = l1_flat ? 1.0 : 0.0;
+        }
+      else { Buf4H6Up[i] = EMPTY_VALUE; Buf4H6Lo[i] = EMPTY_VALUE; }
+
+      if(InpShow4HBb144 && MtfIsValid(l2e_hi) && MtfIsValid(l2e_lo))
+        {
+         Buf4H1Up[i]  = l2e_hi;  Buf4H1Lo[i]  = l2e_lo;
+         Buf4H1UpC[i] = l2_flat ? 1.0 : 0.0;
+         Buf4H1LoC[i] = l2_flat ? 1.0 : 0.0;
+        }
+      else { Buf4H1Up[i] = EMPTY_VALUE; Buf4H1Lo[i] = EMPTY_VALUE; }
+
+      if(InpShow1HBb144 && MtfIsValid(l3e_hi) && MtfIsValid(l3e_lo))
+        {
+         Buf1HUp[i]  = l3e_hi;  Buf1HLo[i]  = l3e_lo;
+         Buf1HUpC[i] = l3_flat ? 1.0 : 0.0;
+         Buf1HLoC[i] = l3_flat ? 1.0 : 0.0;
+        }
+      else { Buf1HUp[i] = EMPTY_VALUE; Buf1HLo[i] = EMPTY_VALUE; }
      }
 
    int f_i = rates_total - 1;
@@ -445,43 +699,163 @@ int OnCalculate(const int rates_total,
    Buf4H6Up[f_i] = EMPTY_VALUE; Buf4H6Lo[f_i] = EMPTY_VALUE;
    BufSymUp[f_i] = EMPTY_VALUE; BufSymLo[f_i] = EMPTY_VALUE; BufSymMid[f_i] = EMPTY_VALUE;
 
-   // Unified Range & State Matrix HUD
+   // Build live 5-tier Parent -> Child constrained cascade (L0 -> L1 -> L2 -> L3 -> L4)
+   double cur_px = close[t0];
+   SMtfPerspStateRow r1h;
+   ResetMtfPerspStateRow(r1h);
+   r1h.label = "1H  144";
+   if(n1 > 0)
+     {
+      int i1 = FindLastClosedBarIndex(g_h1_rates, PERIOD_H1, time[t0]);
+      if(i1 < 0) i1 = n1 - 1;
+      r1h.pair_state_id = g_h1_pair144.state_id;
+      r1h.order_sign    = g_h1_pair144.order_sign;
+      if(MtfIsValid(g_h1_mid144[i1]) && MtfIsValid(g_h1_std144[i1]) && g_h1_std144[i1] > MTF_EPS)
+        {
+         double lcur = MtfSafeLog(cur_px);
+         r1h.lo_px    = MtfSafeExp(g_h1_mid144[i1] - 2.0 * g_h1_std144[i1]);
+         r1h.up_px    = MtfSafeExp(g_h1_mid144[i1] + 2.0 * g_h1_std144[i1]);
+         r1h.pos_norm = (lcur - g_h1_mid144[i1]) / (2.0 * g_h1_std144[i1]);
+         r1h.bb_slope = g_h1_slp144[i1];
+         r1h.bb_flat  = MtfIsValid(g_h1_slp144[i1]) && (MathAbs(g_h1_slp144[i1]) <= InpFlatSlopeThr);
+        }
+      r1h.stoch_d  = g_h1_st144[i1];
+      r1h.afs      = g_h1_afs144[i1];
+      r1h.wall_tag = r1h.bb_flat ? "FLAT_BB" :
+                     ((MtfIsValid(r1h.pos_norm) && r1h.pos_norm >= 0.90) ? "TOP_RIM!" :
+                     ((MtfIsValid(r1h.pos_norm) && r1h.pos_norm <= -0.90) ? "BOT_RIM*" : "-"));
+      r1h.valid    = MtfIsValid(r1h.lo_px);
+     }
+
+   SCascadeTierRange tiers[5];
+   for(int k = 0; k < 5; k++)
+      ResetCascadeTierRange(tiers[k]);
+
+   // L0: H4 SymAxis (fallback H4 BB610)
+   double l0_raw_lo = EMPTY_VALUE, l0_raw_hi = EMPTY_VALUE;
+   string l0_state = "WARM";
+   int    l0_dir   = 0;
+   if(n4 > 0 && ArraySize(g_h4_casc) > 0)
+     {
+      int h4_now = FindLastClosedBarIndex(g_h4_rates, PERIOD_H4, time[t0]);
+      if(h4_now < 0) h4_now = n4 - 1;
+      SH4RangeBandPoint bn = g_h4_bands[h4_now];
+      SH4CascadeHbbBar  bc = g_h4_casc[h4_now];
+      if(MtfIsValid(bn.sym_lo) && MtfIsValid(bn.sym_up) && bn.sym_up > bn.sym_lo)
+        {
+         l0_raw_lo = bn.sym_lo;
+         l0_raw_hi = bn.sym_up;
+        }
+      else if(MtfIsValid(bn.bb610_lo) && MtfIsValid(bn.bb610_up) && bn.bb610_up > bn.bb610_lo)
+        {
+         l0_raw_lo = bn.bb610_lo;
+         l0_raw_hi = bn.bb610_up;
+        }
+      if(MtfIsValid(bc.um_tide))
+        {
+         if(bc.um_tide >= 0.15)       { l0_state = "UM_UP";  l0_dir = 1;  }
+         else if(bc.um_tide <= -0.15) { l0_state = "UM_DN";  l0_dir = -1; }
+         else                         { l0_state = "UM_FLT"; l0_dir = 0;  }
+        }
+     }
+   BuildRootCascadeTier("L0", "L0 Axis", l0_state, l0_raw_lo, l0_raw_hi, cur_px, l0_dir, false, tiers[0]);
+
+   // L1: H4 610 (g_h4_rows[3])
+   if(ArraySize(g_h4_rows) >= 4)
+     {
+      SMtfPerspStateRow r610 = g_h4_rows[3];
+      string st1 = CompactZlemaStateTag(r610.pair_state_id, r610.order_sign);
+      int    d1  = (r610.z_dir != 0) ? r610.z_dir : r610.order_sign;
+      ApplyParentCascadeConstraint(tiers[0], "L1", "L1 4H610", st1, r610.lo_px, r610.up_px, cur_px, d1, r610.bb_flat, tiers[1]);
+     }
+   else
+      ApplyParentCascadeConstraint(tiers[0], "L1", "L1 4H610", "WARM", EMPTY_VALUE, EMPTY_VALUE, cur_px, 0, false, tiers[1]);
+
+   // L2: H4 144 (g_h4_rows[1])
+   if(ArraySize(g_h4_rows) >= 2)
+     {
+      SMtfPerspStateRow r144 = g_h4_rows[1];
+      string st2 = CompactZlemaStateTag(r144.pair_state_id, r144.order_sign);
+      int    d2  = (r144.z_dir != 0) ? r144.z_dir : r144.order_sign;
+      ApplyParentCascadeConstraint(tiers[1], "L2", "L2 4H144", st2, r144.lo_px, r144.up_px, cur_px, d2, r144.bb_flat, tiers[2]);
+     }
+   else
+      ApplyParentCascadeConstraint(tiers[1], "L2", "L2 4H144", "WARM", EMPTY_VALUE, EMPTY_VALUE, cur_px, 0, false, tiers[2]);
+
+   // L3: 1H 144
+   string st3 = CompactZlemaStateTag(r1h.pair_state_id, r1h.order_sign);
+   ApplyParentCascadeConstraint(tiers[2], "L3", "L3 1H144", st3, r1h.lo_px, r1h.up_px, cur_px, r1h.order_sign, r1h.bb_flat, tiers[3]);
+
+   // L4: 1m BB(233) + Micro1mTiming state (strictly causal & odd-symmetric)
+   double m1_lo = EMPTY_VALUE, m1_hi = EMPTY_VALUE;
+   bool   m1_flat = false;
+   string m1_state = "WARM";
+   int    m1_dir   = 0;
+   double m1_eff60 = EMPTY_VALUE, m1_wick3 = EMPTY_VALUE;
+   if(nm > 0 && ArraySize(g_m1_mid233) == nm)
+     {
+      int im = FindLastClosedBarIndex(g_m1_rates, PERIOD_M1, time[t0]);
+      if(im < 0) im = nm - 1;
+      SMicro1mLiveBar mb = g_m1_bars[im];
+      m1_eff60 = mb.eff60;
+      m1_wick3 = mb.net_wick3;
+      m1_state = CompactM1RetestTag(ClassifyM1RetestTag(mb.eff15_signed, mb.eff60, mb.net_wick3));
+      if(mb.micro_bull_front > mb.micro_bear_front)
+         m1_dir = 1;
+      else if(mb.micro_bear_front > mb.micro_bull_front)
+         m1_dir = -1;
+      else if(MtfIsValid(mb.eff15_signed))
+         m1_dir = (mb.eff15_signed >= 0.08) ? 1 : ((mb.eff15_signed <= -0.08) ? -1 : 0);
+
+      if(MtfIsValid(g_m1_mid233[im]) && MtfIsValid(g_m1_std233[im]) && g_m1_std233[im] > MTF_EPS)
+        {
+         m1_lo   = MtfSafeExp(g_m1_mid233[im] - 2.0 * g_m1_std233[im]);
+         m1_hi   = MtfSafeExp(g_m1_mid233[im] + 2.0 * g_m1_std233[im]);
+         m1_flat = MtfIsValid(g_m1_slp233[im]) && (MathAbs(g_m1_slp233[im]) <= InpFlatSlopeThr);
+        }
+     }
+   ApplyParentCascadeConstraint(tiers[3], "L4", "L4 1m233", m1_state, m1_lo, m1_hi, cur_px, m1_dir, m1_flat, tiers[4]);
+
+   // Right-margin nested cascade boxes & effective corridor lines
+   DrawNestedCascadeBoxes(time[t0], cur_px, tiers);
+
+   // Unified Constrained Cascade Range & State Matrix HUD
    if(InpShowMatrixHud)
      {
-      SetRbBackdrop(735, 140);
-      SetRbHudLine(0, "Persp  | State  | Range (Lo .. Up)   | Width  | Pos Gauge   | Osc / Ctx     | Wall/Rim", clrAqua);
+      SetRbBackdrop(780, 140);
+      SetRbHudLine(0, "Tier     | State  | Eff Range (Lo..Up) | inParent    | Room (+Up/-Dn) | Rel / Cap-Flr", clrAqua);
 
-      // Row 1: 1H 144
-      SMtfPerspStateRow r1h;
-      ResetMtfPerspStateRow(r1h);
-      r1h.label = "1H  144";
-      if(n1 > 0)
+      int best_k = -1, fallback_k = -1;
+      for(int k = 0; k < 5; k++)
         {
-         int i1 = FindLastClosedBarIndex(g_h1_rates, PERIOD_H1, time[t0]);
-         if(i1 < 0) i1 = n1 - 1;
-         r1h.pair_state_id = g_h1_pair144.state_id;
-         r1h.order_sign    = g_h1_pair144.order_sign;
-         if(MtfIsValid(g_h1_mid144[i1]) && MtfIsValid(g_h1_std144[i1]) && g_h1_std144[i1] > MTF_EPS)
+         SetRbHudLine(1 + k, BuildCascadeTierRowText(tiers[k]), CascadeTierRowColor(tiers[k]));
+         if(tiers[k].valid && MtfIsValid(tiers[k].eff_lo) && MtfIsValid(tiers[k].eff_hi) && tiers[k].eff_hi > tiers[k].eff_lo)
            {
-            double lcur = MtfSafeLog(close[t0]);
-            r1h.lo_px    = MtfSafeExp(g_h1_mid144[i1] - 2.0 * g_h1_std144[i1]);
-            r1h.up_px    = MtfSafeExp(g_h1_mid144[i1] + 2.0 * g_h1_std144[i1]);
-            r1h.pos_norm = (lcur - g_h1_mid144[i1]) / (2.0 * g_h1_std144[i1]);
-            r1h.bb_slope = g_h1_slp144[i1];
-            r1h.bb_flat  = MtfIsValid(g_h1_slp144[i1]) && (MathAbs(g_h1_slp144[i1]) <= InpFlatSlopeThr);
+            fallback_k = k;
+            if(tiers[k].relation_tag != "BRK_UP!" && tiers[k].relation_tag != "BRK_DN!")
+               best_k = k;
            }
-         r1h.stoch_d  = g_h1_st144[i1];
-         r1h.afs      = g_h1_afs144[i1];
-         r1h.wall_tag = r1h.bb_flat ? "FLAT_BB" :
-                        ((MtfIsValid(r1h.pos_norm) && r1h.pos_norm >= 0.90) ? "TOP_RIM!" :
-                        ((MtfIsValid(r1h.pos_norm) && r1h.pos_norm <= -0.90) ? "BOT_RIM*" : "-"));
-         r1h.valid    = MtfIsValid(r1h.lo_px);
         }
-      SetRbHudLine(1, BuildMatrixRowText(r1h), StateRowColor(r1h));
 
-      // Rows 2..6: H4 55, 144, 377, 610, 1597
-      for(int r = 0; r < 5 && r < ArraySize(g_h4_rows); r++)
-         SetRbHudLine(2 + r, BuildMatrixRowText(g_h4_rows[r]), StateRowColor(g_h4_rows[r]));
+      // Row 6: Effective tightest corridor summary + 1m Eff60/W3
+      int ek = (best_k >= 0) ? best_k : fallback_k;
+      if(ek >= 0)
+        {
+         string m1_stat = StringFormat("1m E60:%s W3:%s",
+                                       MtfIsValid(m1_eff60) ? StringFormat("%.2f", m1_eff60) : "n/a",
+                                       MtfIsValid(m1_wick3) ? StringFormat("%+.2f", m1_wick3) : "n/a");
+         string eff_rm  = (MtfIsValid(tiers[ek].up_room_pct) && MtfIsValid(tiers[ek].dn_room_pct))
+                          ? StringFormat("C+%.1f%%[%s] F-%.1f%%[%s]",
+                                         tiers[ek].up_room_pct, tiers[ek].cap_owner,
+                                         tiers[ek].dn_room_pct, tiers[ek].flr_owner)
+                          : StringFormat("C[%s] F[%s]", tiers[ek].cap_owner, tiers[ek].flr_owner);
+         SetRbHudLine(6, StringFormat("EFF CORR | %-6s | %s..%s | %-28s | %s",
+                                      tiers[ek].tier_id, FormatPxCompact(tiers[ek].eff_lo), FormatPxCompact(tiers[ek].eff_hi),
+                                      eff_rm, m1_stat),
+                      clrWhite);
+        }
+      else
+         SetRbHudLine(6, "EFF CORR | WARM   | warming...", clrDimGray);
 
       // Row 7: 1D Donch55 MacroBox
       int nd = ArraySize(g_d1_core);
@@ -493,37 +867,24 @@ int OnCalculate(const int rates_total,
          double d_lo = MtfSafeExp(dc.donch_lo55);
          double d_hi = MtfSafeExp(dc.donch_hi55);
          double d_pos = (MtfIsValid(dc.donch_lo55) && MtfIsValid(dc.donch_hi55) && dc.donch_hi55 > dc.donch_lo55)
-                        ? (2.0 * (MtfSafeLog(close[t0]) - dc.donch_lo55) / (dc.donch_hi55 - dc.donch_lo55) - 1.0)
+                        ? (2.0 * (MtfSafeLog(cur_px) - dc.donch_lo55) / (dc.donch_hi55 - dc.donch_lo55) - 1.0)
                         : EMPTY_VALUE;
          string d_st = (dc.pos_a3 > 0) ? "BULL  " : ((dc.pos_a3 < 0) ? "BEAR  " : "FLAT  ");
          string d_w  = (MtfIsValid(d_lo) && MtfIsValid(d_hi) && d_lo > 0.0) ? StringFormat("%5.1f%%", (d_hi - d_lo) / d_lo * 100.0) : "  n/a";
          string d_wt = (dc.sf_macro_chop_z >= 0.5) ? "CHOP_BOX" : "TREND";
-         SetRbHudLine(7, StringFormat("1D  D55 | %s | %s..%s | %s | %-11s | ChopZ %+.2f    | %s",
-                                      d_st, FormatPxCompact(d_lo), FormatPxCompact(d_hi), d_w,
-                                      FormatRangeGauge(d_pos), dc.sf_macro_chop_z, d_wt),
+         SetRbHudLine(7, StringFormat("1D  D55  | %s | %s..%s | %-11s | W%s CZ%+.2f | %s",
+                                      d_st, FormatPxCompact(d_lo), FormatPxCompact(d_hi),
+                                      FormatRangeGauge(d_pos), d_w, dc.sf_macro_chop_z, d_wt),
                       (dc.pos_a3 > 0) ? clrLimeGreen : ((dc.pos_a3 < 0) ? clrTomato : clrSilver));
         }
       else
-         SetRbHudLine(7, "1D  D55 | WARM   | warming...", clrDimGray);
+         SetRbHudLine(7, "1D  D55  | WARM   | warming...", clrDimGray);
 
-      // Row 8: H4 Symmetric Axis Range
-      if(n4 > 0 && ArraySize(g_h4_casc) > 0)
-        {
-         int h4_now = FindLastClosedBarIndex(g_h4_rates, PERIOD_H4, time[t0]);
-         if(h4_now < 0) h4_now = n4 - 1;
-         SH4RangeBandPoint bn = g_h4_bands[h4_now];
-         SH4CascadeHbbBar  bc = g_h4_casc[h4_now];
-         string a_st  = (bn.sym_pair_a > 0) ? StringFormat("%d/%d", bn.sym_pair_a / 100, bn.sym_pair_b / 100) : "WARM";
-         double a_pos = bc.um_sym_pos;
-         string a_w   = (MtfIsValid(bn.sym_lo) && MtfIsValid(bn.sym_up) && bn.sym_lo > 0.0) ? StringFormat("%5.1f%%", (bn.sym_up - bn.sym_lo) / bn.sym_lo * 100.0) : "  n/a";
-         string a_wt  = !MtfIsValid(a_pos) ? "-" : ((a_pos >= 0.85) ? "TOP_RIM!" : ((a_pos <= -0.85) ? "BOT_RIM*" : "MID"));
-         SetRbHudLine(8, StringFormat("H4 Axis | %-6s | %s..%s | %s | %-11s | Tide %+.2f     | %s",
-                                      a_st, FormatPxCompact(bn.sym_lo), FormatPxCompact(bn.sym_up), a_w,
-                                      FormatRangeGauge(a_pos), MtfIsValid(bc.um_tide) ? bc.um_tide : 0.0, a_wt),
-                      (a_wt == "TOP_RIM!") ? clrTomato : ((a_wt == "BOT_RIM*") ? clrLimeGreen : clrAqua));
-        }
+      // Row 8: 4H 1597 Ultra-Macro BB/ZLEMA reference
+      if(ArraySize(g_h4_rows) >= 5)
+         SetRbHudLine(8, BuildMatrixRowText(g_h4_rows[4]), StateRowColor(g_h4_rows[4]));
       else
-         SetRbHudLine(8, "H4 Axis | WARM   | warming...", clrDimGray);
+         SetRbHudLine(8, "4H 1597  | WARM   | warming...", clrDimGray);
      }
 
    g_last_chart_closed = cur_closed;
