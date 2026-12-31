@@ -7,6 +7,7 @@
 
 #include <MTF_AI_Trade/Core/SymbolUtils.mqh>
 #include <MTF_AI_Trade/Execution/TrailRetraceState.mqh>
+#include <MTF_AI_Trade/Features/ZlemaSrField.mqh>
 
 struct SMicro1mFeatures
   {
@@ -271,6 +272,204 @@ bool CheckAndMarkDeclustered(SDeclusterTracker &trk, const int dir, const dateti
       return true;
      }
    return false;
+  }
+
+//+------------------------------------------------------------------+
+//| Phase 5.8 (K-124/K-166/K-196/K-221): Live 1m Microstructure Field|
+//| Strictly causal & exact log-dual symmetric                       |
+//+------------------------------------------------------------------+
+#define MTF_M1_MICRO_COUNT 5
+const int MTF_M1_MICRO_SCALES[MTF_M1_MICRO_COUNT] = {13, 34, 89, 233, 610};
+
+struct SMicro1mLiveBar
+  {
+   double eff60;
+   double eff15_signed;
+   double vel13_signed;
+   double decel_signed;
+   double net_wick3;
+   double m1_vol_60m;
+   bool   friction_ok_60m;
+   int    micro_dir[MTF_M1_MICRO_COUNT];
+   int    micro_bull_front;
+   int    micro_bear_front;
+   bool   valid;
+  };
+
+void ResetMicro1mLiveBar(SMicro1mLiveBar &out)
+  {
+   out.eff60            = EMPTY_VALUE;
+   out.eff15_signed     = EMPTY_VALUE;
+   out.vel13_signed     = EMPTY_VALUE;
+   out.decel_signed     = EMPTY_VALUE;
+   out.net_wick3        = EMPTY_VALUE;
+   out.m1_vol_60m       = EMPTY_VALUE;
+   out.friction_ok_60m  = false;
+   for(int k = 0; k < MTF_M1_MICRO_COUNT; k++)
+      out.micro_dir[k] = 0;
+   out.micro_bull_front = 0;
+   out.micro_bear_front = 0;
+   out.valid            = false;
+  }
+
+double CalcCs22M1ChopMult(const double eff60,
+                          const double chop_thr = 0.15,
+                          const double damp = 0.65)
+  {
+   if(!MtfIsValid(eff60))
+      return 1.0;
+   return (eff60 < chop_thr) ? damp : 1.0;
+  }
+
+string ClassifyM1RetestTag(const double eff15_signed,
+                           const double eff60,
+                           const double net_wick3,
+                           const double chop_thr = 0.15,
+                           const double knife_thr = 0.15)
+  {
+   if(!MtfIsValid(eff15_signed))
+      return "WARM";
+   if(eff15_signed >= knife_thr)
+      return "KNIFE_UP";
+   if(eff15_signed <= -knife_thr)
+      return "KNIFE_DN";
+   if(MtfIsValid(eff60) && eff60 < chop_thr)
+      return "CHOP_WAIT";
+   if(MtfIsValid(net_wick3))
+     {
+      if(net_wick3 >= 0.35 && eff15_signed <= 0.05)
+         return "ABSORB_BUY";
+      if(net_wick3 <= -0.35 && eff15_signed >= -0.05)
+         return "REJECT_SELL";
+     }
+   if(eff15_signed >= 0.08)
+      return "CLEAN_UP";
+   if(eff15_signed <= -0.08)
+      return "CLEAN_DN";
+   return "QUIET";
+  }
+
+bool ComputeMicro1mLiveSeries(const MqlRates &m1_rates[],
+                              const double rt_fee,
+                              const double fric_mult,
+                              SMicro1mLiveBar &out[])
+  {
+   int n = ArraySize(m1_rates);
+   ArrayResize(out, n);
+   ArraySetAsSeries(out, false);
+   for(int i = 0; i < n; i++)
+      ResetMicro1mLiveBar(out[i]);
+   if(n < 25)
+      return false;
+
+   double lc[], lh[], ll[], lo[], tr[], abs_r[];
+   ArrayResize(lc, n); ArrayResize(lh, n); ArrayResize(ll, n);
+   ArrayResize(lo, n); ArrayResize(tr, n); ArrayResize(abs_r, n);
+   for(int i = 0; i < n; i++)
+     {
+      lc[i] = MtfSafeLog(m1_rates[i].close);
+      lh[i] = MtfSafeLog(m1_rates[i].high);
+      ll[i] = MtfSafeLog(m1_rates[i].low);
+      lo[i] = MtfSafeLog(m1_rates[i].open);
+      if(i == 0)
+        {
+         tr[0]    = (MtfIsValid(lh[0]) && MtfIsValid(ll[0])) ? MathMax(0.0, lh[0] - ll[0]) : EMPTY_VALUE;
+         abs_r[0] = 0.0;
+        }
+      else if(MtfIsValid(lh[i]) && MtfIsValid(ll[i]) && MtfIsValid(lc[i]) && MtfIsValid(lc[i - 1]))
+        {
+         tr[i]    = MathMax(lh[i] - ll[i], MathMax(MathAbs(lh[i] - lc[i - 1]), MathAbs(ll[i] - lc[i - 1])));
+         abs_r[i] = MathAbs(lc[i] - lc[i - 1]);
+        }
+      else
+        {
+         tr[i]    = EMPTY_VALUE;
+         abs_r[i] = EMPTY_VALUE;
+        }
+     }
+
+   // O(N) rolling sums for ATR20, path_15, path_60
+   double sum_tr20 = 0.0, sum_p15 = 0.0, sum_p60 = 0.0;
+   int bad_tr20 = 0, bad_p15 = 0, bad_p60 = 0;
+   double sqrt5 = MathSqrt(5.0), sqrt13 = MathSqrt(13.0), sqrt60 = MathSqrt(60.0);
+   double fric_floor = fric_mult * rt_fee;
+
+   for(int i = 0; i < n; i++)
+     {
+      if(MtfIsValid(tr[i])) sum_tr20 += tr[i]; else bad_tr20++;
+      if(i >= 20) { if(MtfIsValid(tr[i - 20])) sum_tr20 -= tr[i - 20]; else bad_tr20--; }
+
+      if(i >= 1)
+        {
+         if(MtfIsValid(abs_r[i])) { sum_p15 += abs_r[i]; sum_p60 += abs_r[i]; }
+         else { bad_p15++; bad_p60++; }
+        }
+      if(i >= 16) { if(MtfIsValid(abs_r[i - 15])) sum_p15 -= abs_r[i - 15]; else bad_p15--; }
+      if(i >= 61) { if(MtfIsValid(abs_r[i - 60])) sum_p60 -= abs_r[i - 60]; else bad_p60--; }
+
+      if(i >= 15 && bad_p15 == 0 && MtfIsValid(lc[i]) && MtfIsValid(lc[i - 15]))
+         out[i].eff15_signed = MtfClip((lc[i] - lc[i - 15]) / (sum_p15 + 1e-12), -1.0, 1.0);
+      if(i >= 60 && bad_p60 == 0 && MtfIsValid(lc[i]) && MtfIsValid(lc[i - 60]))
+         out[i].eff60 = MtfClip(MathAbs(lc[i] - lc[i - 60]) / (sum_p60 + 1e-12), 0.0, 1.0);
+
+      if(i >= 19 && bad_tr20 == 0)
+        {
+         double atr20 = MathMax(sum_tr20 / 20.0, MTF_EPS);
+         out[i].m1_vol_60m      = sqrt60 * atr20;
+         out[i].friction_ok_60m = (out[i].m1_vol_60m >= fric_floor);
+         if(i >= 13 && MtfIsValid(lc[i]) && MtfIsValid(lc[i - 5]) && MtfIsValid(lc[i - 13]))
+           {
+            double v5  = (lc[i] - lc[i - 5])  / (sqrt5  * atr20);
+            double v13 = (lc[i] - lc[i - 13]) / (sqrt13 * atr20);
+            out[i].vel13_signed = v13;
+            out[i].decel_signed = v5 - v13;
+           }
+        }
+
+      if(i >= 2 && MtfIsValid(lc[i]) && MtfIsValid(lo[i - 2]))
+        {
+         double hi3 = MathMax(lh[i], MathMax(lh[i - 1], lh[i - 2]));
+         double lo3 = MathMin(ll[i], MathMin(ll[i - 1], ll[i - 2]));
+         double rng = MathMax(hi3 - lo3, MTF_EPS);
+         double wb  = (MathMin(lo[i - 2], lc[i]) - lo3) / rng;
+         double wr  = (hi3 - MathMax(lo[i - 2], lc[i])) / rng;
+         out[i].net_wick3 = MtfClip(wb - wr, -1.0, 1.0);
+        }
+
+      out[i].valid = (MtfIsValid(out[i].eff15_signed) || MtfIsValid(out[i].net_wick3));
+     }
+
+   // 5-scale 1m ZLEMA micro-cascade (13m, 34m, 89m, 233m, 610m)
+   double z_tmp[];
+   for(int k = 0; k < MTF_M1_MICRO_COUNT; k++)
+     {
+      int S = MTF_M1_MICRO_SCALES[k];
+      if(n < S + 5)
+         continue;
+      CalcZlemaLogSeries(lc, S, z_tmp, false);
+      int d_k = MathMax(1, (int)MathRound((double)S / 10.0));
+      for(int t = d_k; t < n; t++)
+        {
+         if(MtfIsValid(z_tmp[t]) && MtfIsValid(z_tmp[t - d_k]))
+           {
+            double diff = z_tmp[t] - z_tmp[t - d_k];
+            out[t].micro_dir[k] = (diff > 1e-12) ? 1 : ((diff < -1e-12) ? -1 : 0);
+           }
+        }
+     }
+   for(int t = 0; t < n; t++)
+     {
+      bool a_up = true, a_dn = true;
+      int bf = 0, uf = 0;
+      for(int k = 0; k < MTF_M1_MICRO_COUNT; k++)
+        {
+         if(a_up && out[t].micro_dir[k] > 0) uf = MTF_M1_MICRO_SCALES[k]; else a_up = false;
+         if(a_dn && out[t].micro_dir[k] < 0) bf = MTF_M1_MICRO_SCALES[k]; else a_dn = false;
+        }
+      out[t].micro_bull_front = uf;
+      out[t].micro_bear_front = bf;
+     }
+   return true;
   }
 
 #endif // __MTF_AI_TRADE_MICRO_1M_TIMING_MQH__

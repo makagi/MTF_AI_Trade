@@ -28,7 +28,7 @@ mql5/
     │   ├── Execution/DailyCoreSignals.mqh # 1D C1_MC/S1_MC MacroBox コア (ZERO SA_1DShield)
     │   ├── Execution/MtfEntrySignals.mqh  # [Phase 5.3] 方式B ライブ多視点エントリー判定 & V4*F6 倍率
     │   └── Execution/ParentTideExitEngine.mqh # CS-14 動的 1D 親波役割分離エグジット (P1_LS10_Curv / P2_NoLS_CurvWith)
-    ├── Indicators/MTF_AI_Trade/           # チャート可視化インジケーター (.mq5) [Overlay v3.00 / RegimeSubwindow v3.10 / ZlemaField v1.20 / CascadeOsc v1.00 / RangeBands v1.00 / TradeLines v1.00 / LiveEntries v1.20 / EntryReview v1.30]
+    ├── Indicators/MTF_AI_Trade/           # チャート可視化インジケーター (.mq5) [Overlay v3.00 / RegimeSubwindow v3.10 / ZlemaField v1.20 / CascadeOsc v1.00 / RangeBands v1.00 / Micro1m v1.00 / TradeLines v1.00 / LiveEntries v1.20 / EntryReview v1.30]
     ├── Experts/MTF_AI_Trade/              # 検証・戦略 EA (.mq5) [VisualValidator EA v3.10, DryRunLock=true]
     ├── Scripts/MTF_AI_Trade/              # Python パリティ検証用 CSV 出力スクリプト (.mq5) [v3.00 32列 / Pre-Holdout封印]
     └── Files/MTF_AI_Trade/                # 学習済み重みJSON・パリティ検証 CSV 入出力領域
@@ -104,6 +104,11 @@ MT5 MetaEditor CLI から直接構文・コンパイル検証を行えます（�
 # Phase 5.7: Multi-Perspective Time-Series Range Bands & Unified State Matrix Overlay
 & "C:\Program Files\MetaTrader 5\metaeditor64.exe" `
   /compile:"$env:APPDATA\MetaQuotes\Terminal\<TERMINAL_ID>\MQL5\Indicators\MTF_AI_Trade\MTF_SA_RangeBands_Overlay.mq5" `
+  /log
+
+# Phase 5.8: 1m Microstructure & Execution Timing Subwindow
+& "C:\Program Files\MetaTrader 5\metaeditor64.exe" `
+  /compile:"$env:APPDATA\MetaQuotes\Terminal\<TERMINAL_ID>\MQL5\Indicators\MTF_AI_Trade\MTF_SA_Micro1m_Subwindow.mq5" `
   /log
 
 # 方式A 復習CSV出力（< 2026-04-01 厳格封印, .gitignore 対象）
