@@ -956,5 +956,227 @@ bool ComputeH4RangeBandsAndStates(const MqlRates &h4_rates[],
    return true;
   }
 
+//+------------------------------------------------------------------+
+//| Phase 5.9: Top-Down Parent -> Child Constrained Cascade Ranges   |
+//| Strictly causal & exact log-dual symmetric (L0 -> L1 -> ... L4)  |
+//+------------------------------------------------------------------+
+struct SCascadeTierRange
+  {
+   string tier_id;
+   string label;
+   string state_tag;
+   double raw_lo;
+   double raw_hi;
+   double eff_lo;
+   double eff_hi;
+   double pos_in_parent;
+   double pos_cur_in_eff;
+   double up_room_pct;
+   double dn_room_pct;
+   bool   cap_by_parent;
+   bool   flr_by_parent;
+   string cap_owner;
+   string flr_owner;
+   string relation_tag;
+   bool   is_flat_wall;
+   int    dir_sign;
+   bool   valid;
+  };
+
+void ResetCascadeTierRange(SCascadeTierRange &out)
+  {
+   out.tier_id        = "";
+   out.label          = "";
+   out.state_tag      = "WARM";
+   out.raw_lo         = EMPTY_VALUE;
+   out.raw_hi         = EMPTY_VALUE;
+   out.eff_lo         = EMPTY_VALUE;
+   out.eff_hi         = EMPTY_VALUE;
+   out.pos_in_parent  = EMPTY_VALUE;
+   out.pos_cur_in_eff = EMPTY_VALUE;
+   out.up_room_pct    = EMPTY_VALUE;
+   out.dn_room_pct    = EMPTY_VALUE;
+   out.cap_by_parent  = false;
+   out.flr_by_parent  = false;
+   out.cap_owner      = "-";
+   out.flr_owner      = "-";
+   out.relation_tag   = "WARM";
+   out.is_flat_wall   = false;
+   out.dir_sign       = 0;
+   out.valid          = false;
+  }
+
+void ClampChildRangeToParent(const double raw_lo,
+                             const double raw_hi,
+                             const double p_lo,
+                             const double p_hi,
+                             double &out_lo,
+                             double &out_hi)
+  {
+   if(!MtfIsValid(raw_lo) || !MtfIsValid(raw_hi) || raw_lo <= 0.0 || raw_hi <= raw_lo)
+     {
+      out_lo = raw_lo;
+      out_hi = raw_hi;
+      return;
+     }
+   if(MtfIsValid(p_lo) && MtfIsValid(p_hi) && p_lo > 0.0 && p_hi > p_lo &&
+      raw_lo < p_hi && raw_hi > p_lo)
+     {
+      out_lo = MathMax(raw_lo, p_lo);
+      out_hi = MathMin(raw_hi, p_hi);
+      return;
+     }
+   out_lo = raw_lo;
+   out_hi = raw_hi;
+  }
+
+void BuildRootCascadeTier(const string tier_id,
+                          const string label,
+                          const string state_tag,
+                          const double raw_lo,
+                          const double raw_hi,
+                          const double cur_px,
+                          const int dir_sign,
+                          const bool is_flat_wall,
+                          SCascadeTierRange &out)
+  {
+   ResetCascadeTierRange(out);
+   out.tier_id      = tier_id;
+   out.label        = label;
+   out.state_tag    = state_tag;
+   out.raw_lo       = raw_lo;
+   out.raw_hi       = raw_hi;
+   out.is_flat_wall = is_flat_wall;
+   out.dir_sign     = dir_sign;
+
+   if(!MtfIsValid(raw_lo) || !MtfIsValid(raw_hi) || raw_lo <= 0.0 || raw_hi <= raw_lo)
+      return;
+
+   out.eff_lo       = raw_lo;
+   out.eff_hi       = raw_hi;
+   out.cap_owner    = tier_id;
+   out.flr_owner    = tier_id;
+   out.relation_tag = "ROOT";
+
+   if(MtfIsValid(cur_px) && cur_px > 0.0)
+     {
+      double l_cur = MtfSafeLog(cur_px);
+      double l_lo  = MtfSafeLog(out.eff_lo);
+      double l_hi  = MtfSafeLog(out.eff_hi);
+      out.pos_cur_in_eff = 2.0 * (l_cur - l_lo) / MathMax(l_hi - l_lo, MTF_EPS) - 1.0;
+      out.pos_in_parent  = out.pos_cur_in_eff;
+      out.up_room_pct    = (out.eff_hi - cur_px) / cur_px * 100.0;
+      out.dn_room_pct    = (cur_px - out.eff_lo) / cur_px * 100.0;
+     }
+   out.valid = true;
+  }
+
+void ApplyParentCascadeConstraint(const SCascadeTierRange &parent,
+                                  const string tier_id,
+                                  const string label,
+                                  const string state_tag,
+                                  const double raw_lo,
+                                  const double raw_hi,
+                                  const double cur_px,
+                                  const int dir_sign,
+                                  const bool is_flat_wall,
+                                  SCascadeTierRange &out)
+  {
+   if(!parent.valid)
+     {
+      BuildRootCascadeTier(tier_id, label, state_tag, raw_lo, raw_hi, cur_px, dir_sign, is_flat_wall, out);
+      if(out.valid)
+         out.relation_tag = "NO_PAR";
+      return;
+     }
+
+   ResetCascadeTierRange(out);
+   out.tier_id      = tier_id;
+   out.label        = label;
+   out.state_tag    = state_tag;
+   out.raw_lo       = raw_lo;
+   out.raw_hi       = raw_hi;
+   out.is_flat_wall = is_flat_wall;
+   out.dir_sign     = dir_sign;
+
+   if(!MtfIsValid(raw_lo) || !MtfIsValid(raw_hi) || raw_lo <= 0.0 || raw_hi <= raw_lo)
+     {
+      out.eff_lo       = parent.eff_lo;
+      out.eff_hi       = parent.eff_hi;
+      out.cap_owner    = parent.cap_owner;
+      out.flr_owner    = parent.flr_owner;
+      out.relation_tag = "WARM";
+      out.valid        = false;
+      return;
+     }
+
+   double l_plo  = MtfSafeLog(parent.eff_lo);
+   double l_phi  = MtfSafeLog(parent.eff_hi);
+   double p_span = MathMax(l_phi - l_plo, MTF_EPS);
+   double l_rlo  = MtfSafeLog(raw_lo);
+   double l_rhi  = MtfSafeLog(raw_hi);
+   double l_rmid = 0.5 * (l_rlo + l_rhi);
+   out.pos_in_parent = 2.0 * (l_rmid - l_plo) / p_span - 1.0;
+
+   double pos_cur_in_parent = 0.0;
+   bool cur_ok = (MtfIsValid(cur_px) && cur_px > 0.0);
+   if(cur_ok)
+     {
+      double l_cur = MtfSafeLog(cur_px);
+      pos_cur_in_parent = 2.0 * (l_cur - l_plo) / p_span - 1.0;
+     }
+
+   if(raw_lo >= parent.eff_hi)
+     {
+      out.eff_lo       = raw_lo;
+      out.eff_hi       = raw_hi;
+      out.cap_owner    = tier_id;
+      out.flr_owner    = tier_id;
+      out.relation_tag = "BRK_UP!";
+     }
+   else if(raw_hi <= parent.eff_lo)
+     {
+      out.eff_lo       = raw_lo;
+      out.eff_hi       = raw_hi;
+      out.cap_owner    = tier_id;
+      out.flr_owner    = tier_id;
+      out.relation_tag = "BRK_DN!";
+     }
+   else
+     {
+      out.cap_by_parent = (raw_hi > parent.eff_hi);
+      out.flr_by_parent = (raw_lo < parent.eff_lo);
+      out.eff_hi        = out.cap_by_parent ? parent.eff_hi : raw_hi;
+      out.eff_lo        = out.flr_by_parent ? parent.eff_lo : raw_lo;
+      out.cap_owner     = out.cap_by_parent ? parent.cap_owner : tier_id;
+      out.flr_owner     = out.flr_by_parent ? parent.flr_owner : tier_id;
+
+      if(dir_sign > 0 && (out.cap_by_parent || (cur_ok && pos_cur_in_parent >= 0.70)))
+         out.relation_tag = "CAPPED_UP";
+      else if(dir_sign < 0 && (out.flr_by_parent || (cur_ok && pos_cur_in_parent <= -0.70)))
+         out.relation_tag = "FLOOR_DN";
+      else if(cur_ok && ((dir_sign < 0 && parent.dir_sign > 0 && pos_cur_in_parent >= 0.50) ||
+                         (dir_sign > 0 && parent.dir_sign < 0 && pos_cur_in_parent <= -0.50)))
+         out.relation_tag = "DRAG_PAR";
+      else if(dir_sign * parent.dir_sign < 0)
+         out.relation_tag = "COUNTER";
+      else if(dir_sign * parent.dir_sign > 0)
+         out.relation_tag = "ALIGN_OPEN";
+      else
+         out.relation_tag = "INSIDE";
+     }
+
+   if(cur_ok && MtfIsValid(out.eff_lo) && MtfIsValid(out.eff_hi) && out.eff_lo > 0.0 && out.eff_hi > out.eff_lo)
+     {
+      double l_cur = MtfSafeLog(cur_px);
+      double l_elo = MtfSafeLog(out.eff_lo);
+      double l_ehi = MtfSafeLog(out.eff_hi);
+      out.pos_cur_in_eff = 2.0 * (l_cur - l_elo) / MathMax(l_ehi - l_elo, MTF_EPS) - 1.0;
+      out.up_room_pct    = (out.eff_hi - cur_px) / cur_px * 100.0;
+      out.dn_room_pct    = (cur_px - out.eff_lo) / cur_px * 100.0;
+     }
+   out.valid = true;
+  }
+
 #endif // __MTF_AI_TRADE_CASCADE_HBB_FIELD_MQH__
 //+------------------------------------------------------------------+
