@@ -696,5 +696,265 @@ bool ShouldCs39M3HbbSlamLock(const int trade_dir,
    return ((double)trade_dir * (double)hbb_slam_dir < 0.0);
   }
 
+//+------------------------------------------------------------------+
+//| Phase 5.7: Multi-Perspective Time-Series Range Bands & States    |
+//+------------------------------------------------------------------+
+struct SH4RangeBandPoint
+  {
+   double bb144_up;
+   double bb144_lo;
+   bool   bb144_flat;
+   double bb610_up;
+   double bb610_lo;
+   bool   bb610_flat;
+   double sym_mid;
+   double sym_up;
+   double sym_lo;
+   int    sym_pair_a;
+   int    sym_pair_b;
+   bool   valid;
+  };
+
+struct SMtfPerspStateRow
+  {
+   string label;
+   int    pair_state_id;
+   int    order_sign;
+   int    z_dir;
+   double lo_px;
+   double up_px;
+   double pos_norm;
+   double bb_slope;
+   bool   bb_flat;
+   double stoch_d;
+   double afs;
+   string wall_tag;
+   bool   valid;
+  };
+
+void ResetH4RangeBandPoint(SH4RangeBandPoint &out)
+  {
+   out.bb144_up   = EMPTY_VALUE;
+   out.bb144_lo   = EMPTY_VALUE;
+   out.bb144_flat = false;
+   out.bb610_up   = EMPTY_VALUE;
+   out.bb610_lo   = EMPTY_VALUE;
+   out.bb610_flat = false;
+   out.sym_mid    = EMPTY_VALUE;
+   out.sym_up     = EMPTY_VALUE;
+   out.sym_lo     = EMPTY_VALUE;
+   out.sym_pair_a = 0;
+   out.sym_pair_b = 0;
+   out.valid      = false;
+  }
+
+void ResetMtfPerspStateRow(SMtfPerspStateRow &out)
+  {
+   out.label         = "";
+   out.pair_state_id = (int)ZLEMA_STATE_INVALID;
+   out.order_sign    = 0;
+   out.z_dir         = 0;
+   out.lo_px         = EMPTY_VALUE;
+   out.up_px         = EMPTY_VALUE;
+   out.pos_norm      = EMPTY_VALUE;
+   out.bb_slope      = EMPTY_VALUE;
+   out.bb_flat       = false;
+   out.stoch_d       = EMPTY_VALUE;
+   out.afs           = EMPTY_VALUE;
+   out.wall_tag      = "-";
+   out.valid         = false;
+  }
+
+string CompactZlemaStateTag(const int state_id, const int order_sign)
+  {
+   switch(state_id)
+     {
+      case ZLEMA_STATE_PARALLEL_TREND:         return (order_sign >= 0) ? "PAR_UP" : "PAR_DN";
+      case ZLEMA_STATE_DIVERGING_TREND:        return (order_sign >= 0) ? "DIV_UP" : "DIV_DN";
+      case ZLEMA_STATE_CONVERGING_PULLBACK:    return (order_sign >= 0) ? "PB_UP"  : "PB_DN";
+      case ZLEMA_STATE_COUNTER_CROSS_APPROACH: return "X_APPR";
+      case ZLEMA_STATE_COUNTER_DIVERGING:      return "X_DIV";
+      case ZLEMA_STATE_OSCILLATING_CHOP:       return "CHOP";
+      default:                                 return "WARM";
+     }
+  }
+
+string FormatRangeGauge(const double pos_norm)
+  {
+   if(!MtfIsValid(pos_norm))
+      return "[----?----]";
+   if(pos_norm < -1.0)
+      return "<[----|----]";
+   if(pos_norm > 1.0)
+      return "[----|----]>";
+   int idx = (int)MathRound((pos_norm + 1.0) * 4.0); // 0..8
+   if(idx < 0) idx = 0;
+   if(idx > 8) idx = 8;
+   string g = "[";
+   for(int i = 0; i <= 8; i++)
+     {
+      if(i == idx)
+         g += "#";
+      else if(i == 4)
+         g += "|";
+      else
+         g += "-";
+     }
+   g += "]";
+   return g;
+  }
+
+//+------------------------------------------------------------------+
+//| Build H4 time-series BB144/BB610/SymAxis bands + 5-persp states  |
+//| Perspectives: H4 (55, 144, 377, 610, 1597) paired with next Fib  |
+//+------------------------------------------------------------------+
+bool ComputeH4RangeBandsAndStates(const MqlRates &h4_rates[],
+                                  const double flat_thr,
+                                  SH4RangeBandPoint &out_bands[],
+                                  SMtfPerspStateRow &out_rows[])
+  {
+   int n = ArraySize(h4_rates);
+   ArrayResize(out_bands, n);
+   ArraySetAsSeries(out_bands, false);
+   for(int i = 0; i < n; i++)
+      ResetH4RangeBandPoint(out_bands[i]);
+
+   int persp_c[5] = {55, 144, 377, 610, 1597};
+   int persp_p[5] = {89, 233, 610, 987, 2584};
+   ArrayResize(out_rows, 5);
+   ArraySetAsSeries(out_rows, false);
+   for(int r = 0; r < 5; r++)
+     {
+      ResetMtfPerspStateRow(out_rows[r]);
+      out_rows[r].label = StringFormat("4H %4d", persp_c[r]);
+     }
+   if(n < 30)
+      return false;
+
+   double lc[], lh[], ll[], tr_log[], atr21[];
+   ArrayResize(lc, n);
+   ArrayResize(lh, n);
+   ArrayResize(ll, n);
+   ArrayResize(tr_log, n);
+   for(int i = 0; i < n; i++)
+     {
+      lc[i] = MtfSafeLog(h4_rates[i].close);
+      lh[i] = MtfSafeLog(h4_rates[i].high);
+      ll[i] = MtfSafeLog(h4_rates[i].low);
+      if(i == 0)
+         tr_log[0] = (MtfIsValid(lh[0]) && MtfIsValid(ll[0])) ? MathMax(0.0, lh[0] - ll[0]) : EMPTY_VALUE;
+      else if(MtfIsValid(lh[i]) && MtfIsValid(ll[i]) && MtfIsValid(lc[i - 1]))
+         tr_log[i] = MathMax(lh[i] - ll[i], MathMax(MathAbs(lh[i] - lc[i - 1]), MathAbs(ll[i] - lc[i - 1])));
+      else
+         tr_log[i] = EMPTY_VALUE;
+     }
+   CalcCausalSmaExact(tr_log, 21, atr21);
+
+   // 1. Time-series BB144 & BB610
+   double m144[], s144[], slp144[], m610[], s610[], slp610[];
+   CalcO1LogBbSeries(lc, tr_log, 144, m144, s144, slp144);
+   CalcO1LogBbSeries(lc, tr_log, 610, m610, s610, slp610);
+
+   // 2. Time-series H4 Symmetric Axis Range for pairs (987,1597)..(4181,6765)
+   int ax_a[4] = {987, 1597, 2584, 4181};
+   int ax_b[4] = {1597, 2584, 4181, 6765};
+   double z_ax_a[], z_ax_b[];
+   ArrayResize(z_ax_a, 4 * n);
+   ArrayResize(z_ax_b, 4 * n);
+   double z_tmp[];
+   for(int j = 0; j < 4; j++)
+     {
+      CalcZlemaLogSeries(lc, ax_a[j], z_tmp, false);
+      for(int t = 0; t < n; t++) z_ax_a[j * n + t] = z_tmp[t];
+      CalcZlemaLogSeries(lc, ax_b[j], z_tmp, false);
+      for(int t = 0; t < n; t++) z_ax_b[j * n + t] = z_tmp[t];
+     }
+
+   for(int t = 0; t < n; t++)
+     {
+      if(MtfIsValid(m144[t]) && MtfIsValid(s144[t]))
+        {
+         out_bands[t].bb144_up   = MtfSafeExp(m144[t] + 2.0 * s144[t]);
+         out_bands[t].bb144_lo   = MtfSafeExp(m144[t] - 2.0 * s144[t]);
+         out_bands[t].bb144_flat = MtfIsValid(slp144[t]) && (MathAbs(slp144[t]) <= flat_thr);
+        }
+      if(MtfIsValid(m610[t]) && MtfIsValid(s610[t]))
+        {
+         out_bands[t].bb610_up   = MtfSafeExp(m610[t] + 2.0 * s610[t]);
+         out_bands[t].bb610_lo   = MtfSafeExp(m610[t] - 2.0 * s610[t]);
+         out_bands[t].bb610_flat = MtfIsValid(slp610[t]) && (MathAbs(slp610[t]) <= flat_thr);
+        }
+      if(MtfIsValid(atr21[t]) && atr21[t] > MTF_EPS)
+        {
+         for(int j = 3; j >= 0; j--)
+           {
+            double za = z_ax_a[j * n + t];
+            double zb = z_ax_b[j * n + t];
+            if(MtfIsValid(za) && MtfIsValid(zb))
+              {
+               double hw = MathAbs(za - zb);
+               if(hw >= atr21[t])
+                 {
+                  out_bands[t].sym_mid    = MtfSafeExp(za);
+                  out_bands[t].sym_up     = MtfSafeExp(za + hw);
+                  out_bands[t].sym_lo     = MtfSafeExp(za - hw);
+                  out_bands[t].sym_pair_a = ax_a[j];
+                  out_bands[t].sym_pair_b = ax_b[j];
+                  break;
+                 }
+              }
+           }
+        }
+      out_bands[t].valid = true;
+     }
+
+   // 3. Latest closed-bar state rows across 5 key H4 perspectives
+   int last_t = n - 1;
+   double z0[], atr0[], sig0[], v0[], a0[], d0[];
+   double z1[], atr1[], sig1[], v1[], a1[], d1[];
+   double bm[], bs[], bsl[], std_arr[], stsl_arr[], afs_arr[], afsc_arr[];
+   for(int r = 0; r < 5; r++)
+     {
+      int sc = persp_c[r];
+      int sp = persp_p[r];
+      CalcZlemaScaleSeries(lc, tr_log, sc, z0, atr0, sig0, v0, a0, d0);
+      CalcZlemaScaleSeries(lc, tr_log, sp, z1, atr1, sig1, v1, a1, d1);
+      SZlemaPairSnapshot ps;
+      CalcZlemaPairStateAtBar(lc, z0, sig0, v0, z1, v1, sc, last_t, ps);
+
+      CalcO1LogBbSeries(lc, tr_log, sc, bm, bs, bsl);
+      CalcAfsAndStochDCausalSeries(lh, ll, lc, sc, std_arr, stsl_arr, afs_arr, afsc_arr);
+
+      out_rows[r].pair_state_id = ps.state_id;
+      out_rows[r].order_sign    = ps.order_sign;
+      out_rows[r].z_dir         = MtfIsValid(v0[last_t]) ? ((v0[last_t] > 0.0) ? 1 : ((v0[last_t] < 0.0) ? -1 : 0)) : 0;
+      if(MtfIsValid(bm[last_t]) && MtfIsValid(bs[last_t]) && bs[last_t] > MTF_EPS)
+        {
+         out_rows[r].lo_px    = MtfSafeExp(bm[last_t] - 2.0 * bs[last_t]);
+         out_rows[r].up_px    = MtfSafeExp(bm[last_t] + 2.0 * bs[last_t]);
+         out_rows[r].pos_norm = (lc[last_t] - bm[last_t]) / (2.0 * bs[last_t]);
+         out_rows[r].bb_slope = bsl[last_t];
+         out_rows[r].bb_flat  = MtfIsValid(bsl[last_t]) && (MathAbs(bsl[last_t]) <= flat_thr);
+        }
+      out_rows[r].stoch_d = std_arr[last_t];
+      out_rows[r].afs     = afs_arr[last_t];
+
+      string wt = "-";
+      if(out_rows[r].bb_flat)
+         wt = "FLAT_BB";
+      else if(MtfIsValid(out_rows[r].pos_norm) && out_rows[r].pos_norm >= 0.90)
+         wt = "TOP_RIM!";
+      else if(MtfIsValid(out_rows[r].pos_norm) && out_rows[r].pos_norm <= -0.90)
+         wt = "BOT_RIM*";
+      else if(MtfIsValid(std_arr[last_t]) && std_arr[last_t] >= 0.30)
+         wt = "OB";
+      else if(MtfIsValid(std_arr[last_t]) && std_arr[last_t] <= -0.30)
+         wt = "OS";
+      out_rows[r].wall_tag = wt;
+      out_rows[r].valid    = (MtfIsValid(out_rows[r].lo_px) || ps.valid);
+     }
+   return true;
+  }
+
 #endif // __MTF_AI_TRADE_CASCADE_HBB_FIELD_MQH__
 //+------------------------------------------------------------------+

@@ -198,9 +198,12 @@ def verify_static_parity_contracts() -> list[str]:
         "ShouldCs38U2SymAxisLock(",
         "ShouldCs39M2CascadeFrontLock(",
         "ShouldCs39M3HbbSlamLock(",
+        "ComputeH4RangeBandsAndStates(",
+        "CompactZlemaStateTag(",
+        "FormatRangeGauge(",
     ):
         assert sym in ch_h_txt, f"Missing {sym} in MtfCascadeHbbField.mqh"
-    checks.append("PASS static: Phase 5.6 MtfCascadeHbbField.mqh H4 cascade, AFS/Stoch, HBB slam & guards")
+    checks.append("PASS static: Phase 5.6-5.7 MtfCascadeHbbField.mqh cascade, HBB slam, range bands & state tags")
 
     co_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_CascadeOsc_Subwindow.mq5").read_text(encoding="utf-8")
     assert '#property version   "1.00"' in co_txt
@@ -211,6 +214,15 @@ def verify_static_parity_contracts() -> list[str]:
     assert "ObjectsDeleteAll(0, MTFSA_CO_PREFIX);" in co_txt
     assert "ComputeH4CascadeHbbSeries(" in co_txt
     checks.append("PASS static: Phase 5.6 MTF_SA_CascadeOsc_Subwindow.mq5 v1.00 non-repainting CS-38/39 subwindow")
+
+    rb_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_RangeBands_Overlay.mq5").read_text(encoding="utf-8")
+    assert '#property version   "1.00"' in rb_txt
+    assert "#property indicator_buffers 15" in rb_txt
+    assert "#property indicator_plots   9" in rb_txt
+    assert "int t0 = rates_total - 2;" in rb_txt
+    assert "ObjectsDeleteAll(0, MTFSA_RB_PREFIX);" in rb_txt
+    assert "ComputeH4RangeBandsAndStates(" in rb_txt
+    checks.append("PASS static: Phase 5.7 MTF_SA_RangeBands_Overlay.mq5 v1.00 range bands & state matrix")
 
     tl_h_txt = (MQL5_ROOT / "Include" / "MTF_AI_Trade" / "Features" / "MtfTradeLevels.mqh").read_text(encoding="utf-8")
     for sym in (
