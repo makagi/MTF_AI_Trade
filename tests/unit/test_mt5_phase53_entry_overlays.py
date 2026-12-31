@@ -124,7 +124,7 @@ def test_phase53_static_mql5_contracts() -> None:
 
     # Ensure Phase 4C / 5.1 / 5.2 files untouched
     assert '#property version   "3.00"' in (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ReversalTrail_Overlay.mq5").read_text(encoding="utf-8")
-    assert '#property version   "1.10"' in (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ZlemaField_Overlay.mq5").read_text(encoding="utf-8")
+    assert '#property version   "1.20"' in (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ZlemaField_Overlay.mq5").read_text(encoding="utf-8")
     assert '#property version   "1.00"' in (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_TradeLines_Overlay.mq5").read_text(encoding="utf-8")
 
 

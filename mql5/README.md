@@ -20,6 +20,7 @@ mql5/
     │   ├── Features/MtfBbField.mqh        # Fibonacci最大17711 & EXT_1H_SCALES(5..1597) ComputeCustomScales対応
     │   ├── Features/ScaleFreeContext.mqh  # 1H CliffDensity, OppWall, 1D MacroChop sf_macro_chop_z, 親波同期
     │   ├── Features/ZlemaSrField.mqh      # [Phase 5.1] Pure-ZLEMA 18スケール / RW_Price_Filter / Student-t(df=3.5) 80/95/99% Cone / F6 / V4 / V1 / Skew
+    │   ├── Features/MtfCascadeHbbField.mqh # [Phase 5.6] H4 15階層 ZLEMA 反転伝播フロント / AFS+Stoch_d / 水平BB激突 / U2・M2・M3 ガード
     │   ├── Features/MtfTradeLevels.mqh    # [Phase 5.2] 1D/4H/1H 多視点売買・撤退・警戒ライン統合 / 8x摩擦ゲート / コンフルエンス
     │   ├── Models/LinearScoreLoader.mqh   # CSV/JSON 推論 + PredictZ (Zスコア正規化)
     │   ├── Models/FourLayerScorer.mqh     # 4H FS5 / 1H Blend / 1M 19f スコア推論ビルダー
@@ -27,7 +28,7 @@ mql5/
     │   ├── Execution/DailyCoreSignals.mqh # 1D C1_MC/S1_MC MacroBox コア (ZERO SA_1DShield)
     │   ├── Execution/MtfEntrySignals.mqh  # [Phase 5.3] 方式B ライブ多視点エントリー判定 & V4*F6 倍率
     │   └── Execution/ParentTideExitEngine.mqh # CS-14 動的 1D 親波役割分離エグジット (P1_LS10_Curv / P2_NoLS_CurvWith)
-    ├── Indicators/MTF_AI_Trade/           # チャート可視化インジケーター (.mq5) [Overlay v3.00 / RegimeSubwindow v3.10 / ZlemaField v1.10 / TradeLines v1.00 / LiveEntries v1.00 / EntryReview v1.00]
+    ├── Indicators/MTF_AI_Trade/           # チャート可視化インジケーター (.mq5) [Overlay v3.00 / RegimeSubwindow v3.10 / ZlemaField v1.20 / CascadeOsc v1.00 / TradeLines v1.00 / LiveEntries v1.20 / EntryReview v1.30]
     ├── Experts/MTF_AI_Trade/              # 検証・戦略 EA (.mq5) [VisualValidator EA v3.10, DryRunLock=true]
     ├── Scripts/MTF_AI_Trade/              # Python パリティ検証用 CSV 出力スクリプト (.mq5) [v3.00 32列 / Pre-Holdout封印]
     └── Files/MTF_AI_Trade/                # 学習済み重みJSON・パリティ検証 CSV 入出力領域
@@ -93,6 +94,11 @@ MT5 MetaEditor CLI から直接構文・コンパイル検証を行えます（�
   /log
 & "C:\Program Files\MetaTrader 5\metaeditor64.exe" `
   /compile:"$env:APPDATA\MetaQuotes\Terminal\<TERMINAL_ID>\MQL5\Indicators\MTF_AI_Trade\MTF_SA_EntryReview_Overlay.mq5" `
+  /log
+
+# Phase 5.6: H4 Cascade Front, MTF AFS/Stoch_d Exhaustion & Horizontal BB Slam Subwindow
+& "C:\Program Files\MetaTrader 5\metaeditor64.exe" `
+  /compile:"$env:APPDATA\MetaQuotes\Terminal\<TERMINAL_ID>\MQL5\Indicators\MTF_AI_Trade\MTF_SA_CascadeOsc_Subwindow.mq5" `
   /log
 
 # 方式A 復習CSV出力（< 2026-04-01 厳格封印, .gitignore 対象）

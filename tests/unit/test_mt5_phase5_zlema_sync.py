@@ -137,7 +137,7 @@ def test_phase5_static_mql5_contracts() -> None:
     ):
         assert fn in h_txt, f"Missing {fn}"
 
-    assert '#property version   "1.10"' in i_txt
+    assert '#property version   "1.20"' in i_txt
     assert "int t0 = rates_total - 2;" in i_txt
     assert "ObjectsDeleteAll(0, MTFSA_ZL_PREFIX);" in i_txt
     assert "BufZFast[rates_total - 1]   = EMPTY_VALUE;" in i_txt
