@@ -224,6 +224,21 @@ def verify_static_parity_contracts() -> list[str]:
     assert "ComputeH4RangeBandsAndStates(" in rb_txt
     checks.append("PASS static: Phase 5.7 MTF_SA_RangeBands_Overlay.mq5 v1.00 range bands & state matrix")
 
+    m1_h_txt = (MQL5_ROOT / "Include" / "MTF_AI_Trade" / "Features" / "Micro1mTiming.mqh").read_text(encoding="utf-8")
+    for sym in ("ComputeMicro1mLiveSeries(", "CalcCs22M1ChopMult(", "ClassifyM1RetestTag("):
+        assert sym in m1_h_txt, f"Missing {sym} in Micro1mTiming.mqh"
+    checks.append("PASS static: Phase 5.8 Micro1mTiming.mqh live 1m Eff60/Eff15/Wick3/MicroWave APIs")
+
+    m1_i_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_Micro1m_Subwindow.mq5").read_text(encoding="utf-8")
+    assert '#property version   "1.00"' in m1_i_txt
+    assert "#property indicator_separate_window" in m1_i_txt
+    assert "#property indicator_buffers 7" in m1_i_txt
+    assert "#property indicator_plots   5" in m1_i_txt
+    assert "int t0 = rates_total - 2;" in m1_i_txt
+    assert "ObjectsDeleteAll(0, MTFSA_M1_PREFIX);" in m1_i_txt
+    assert "ComputeMicro1mLiveSeries(" in m1_i_txt
+    checks.append("PASS static: Phase 5.8 MTF_SA_Micro1m_Subwindow.mq5 v1.00 non-repainting 1m subwindow")
+
     tl_h_txt = (MQL5_ROOT / "Include" / "MTF_AI_Trade" / "Features" / "MtfTradeLevels.mqh").read_text(encoding="utf-8")
     for sym in (
         "IsScaleFrictionViable(",
