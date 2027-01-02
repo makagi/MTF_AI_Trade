@@ -812,5 +812,251 @@ string CalcVolRegimeSkewTag(const double sq144,
    return "MILD_DOWN(-0.20)";
   }
 
+//+------------------------------------------------------------------+
+//| Phase 5.10: Pure-ZLEMA (k, k+1, k+2) Triad Cascade Lookahead     |
+//| Parity: src/zlema_sr_field.py:compute_zlema_cascade_state (CS-30)|
+//| Strictly causal & exact log-dual symmetric                       |
+//+------------------------------------------------------------------+
+struct SZlemaTriadForecast
+  {
+   int                p0;
+   int                p1;
+   int                p2;
+   SZlemaPairSnapshot pair_01;
+   SZlemaPairSnapshot pair_12;
+   int                co_aligned;
+   int                up_brk_level;
+   bool               up_ignition;
+   bool               collapse_trap;
+   int                two_hop_stage;
+   double             room_01;
+   double             room_12;
+   int                cross_tau_01;
+   int                cross_tau_12;
+   double             cross_px_01;
+   double             cross_px_12;
+   double             sym_target_px;
+   double             sym_pos;
+   int                forecast_dir;
+   string             outlook_tag;
+   bool               valid;
+  };
+
+void ResetZlemaTriadForecast(SZlemaTriadForecast &out)
+  {
+   out.p0            = 0;
+   out.p1            = 0;
+   out.p2            = 0;
+   ResetZlemaPairSnapshot(out.pair_01);
+   ResetZlemaPairSnapshot(out.pair_12);
+   out.co_aligned    = 0;
+   out.up_brk_level  = -1;
+   out.up_ignition   = false;
+   out.collapse_trap = false;
+   out.two_hop_stage = -1;
+   out.room_01       = EMPTY_VALUE;
+   out.room_12       = EMPTY_VALUE;
+   out.cross_tau_01  = -1;
+   out.cross_tau_12  = -1;
+   out.cross_px_01   = EMPTY_VALUE;
+   out.cross_px_12   = EMPTY_VALUE;
+   out.sym_target_px = EMPTY_VALUE;
+   out.sym_pos       = EMPTY_VALUE;
+   out.forecast_dir  = 0;
+   out.outlook_tag   = "WARM";
+   out.valid         = false;
+  }
+
+string CompactZlemaPairTag(const int state_id, const int order_sign)
+  {
+   string sgn = (order_sign > 0) ? "+" : ((order_sign < 0) ? "-" : "0");
+   switch(state_id)
+     {
+      case ZLEMA_STATE_PARALLEL_TREND:         return "PAR" + sgn;
+      case ZLEMA_STATE_DIVERGING_TREND:        return "DIV" + sgn;
+      case ZLEMA_STATE_CONVERGING_PULLBACK:    return "PB"  + sgn;
+      case ZLEMA_STATE_COUNTER_CROSS_APPROACH: return "XA"  + sgn;
+      case ZLEMA_STATE_COUNTER_DIVERGING:      return "XD"  + sgn;
+      case ZLEMA_STATE_OSCILLATING_CHOP:       return "CHP";
+      default:                                 return "WRM";
+     }
+  }
+
+bool CalcZlemaTriadForecast(const double &lc[],
+                            const double &z0[],
+                            const double &sig0[],
+                            const double &v0[],
+                            const double &z1[],
+                            const double &sig1[],
+                            const double &v1[],
+                            const double &z2[],
+                            const double &v2[],
+                            const int p0,
+                            const int p1,
+                            const int p2,
+                            const int t_idx,
+                            const int h_proj,
+                            const double room_frac,
+                            SZlemaTriadForecast &out,
+                            double &out_rwp0[],
+                            double &out_rwp1[],
+                            double &out_rwp2[])
+  {
+   ResetZlemaTriadForecast(out);
+   out.p0 = p0;
+   out.p1 = p1;
+   out.p2 = p2;
+
+   int n = ArraySize(lc);
+   if(t_idx < 0 || t_idx >= n || h_proj < 1)
+      return false;
+
+   bool ok01 = CalcZlemaPairStateAtBar(lc, z0, sig0, v0, z1, v1, p0, t_idx, out.pair_01);
+   bool ok12 = CalcZlemaPairStateAtBar(lc, z1, sig1, v1, z2, v2, p1, t_idx, out.pair_12);
+   if(!ok01 || !ok12 || !out.pair_01.valid || !out.pair_12.valid)
+      return false;
+
+   int sk = out.pair_01.state_id;
+   int sp = out.pair_12.state_id;
+   int ok_s = out.pair_01.order_sign;
+   int op_s = out.pair_12.order_sign;
+   int prod = ok_s * op_s;
+   out.co_aligned = (prod > 0) ? 1 : ((prod < 0) ? -1 : 0);
+
+   // Exact parity with src/zlema_sr_field.py:compute_zlema_cascade_state
+   if(out.co_aligned == 1)
+     {
+      if(sk == ZLEMA_STATE_PARALLEL_TREND || sk == ZLEMA_STATE_DIVERGING_TREND)
+         out.up_brk_level = 0;
+      else if(sk == ZLEMA_STATE_CONVERGING_PULLBACK || sk == ZLEMA_STATE_OSCILLATING_CHOP)
+         out.up_brk_level = 1;
+      else if(sk == ZLEMA_STATE_COUNTER_CROSS_APPROACH || sk == ZLEMA_STATE_COUNTER_DIVERGING)
+         out.up_brk_level = 2;
+     }
+   else if(out.co_aligned == -1)
+     {
+      if(sk == ZLEMA_STATE_PARALLEL_TREND || sk == ZLEMA_STATE_DIVERGING_TREND ||
+         sk == ZLEMA_STATE_OSCILLATING_CHOP)
+         out.up_brk_level = 2;
+      else if(sk == ZLEMA_STATE_CONVERGING_PULLBACK ||
+              sk == ZLEMA_STATE_COUNTER_CROSS_APPROACH ||
+              sk == ZLEMA_STATE_COUNTER_DIVERGING)
+         out.up_brk_level = 3;
+     }
+   else
+     {
+      out.up_brk_level = 1;
+     }
+
+   out.up_ignition = (sk == ZLEMA_STATE_DIVERGING_TREND && out.co_aligned == 1 &&
+                      (sp == ZLEMA_STATE_CONVERGING_PULLBACK ||
+                       sp == ZLEMA_STATE_COUNTER_CROSS_APPROACH ||
+                       sp == ZLEMA_STATE_OSCILLATING_CHOP));
+
+   out.collapse_trap = ((sk == ZLEMA_STATE_COUNTER_CROSS_APPROACH && sp == ZLEMA_STATE_CONVERGING_PULLBACK) ||
+                        (sk == ZLEMA_STATE_COUNTER_DIVERGING &&
+                         (sp == ZLEMA_STATE_COUNTER_CROSS_APPROACH || sp == ZLEMA_STATE_COUNTER_DIVERGING)) ||
+                        (sk == ZLEMA_STATE_OSCILLATING_CHOP && sp == ZLEMA_STATE_COUNTER_DIVERGING) ||
+                        (sk == ZLEMA_STATE_COUNTER_CROSS_APPROACH && sp == ZLEMA_STATE_COUNTER_CROSS_APPROACH));
+
+   if((sk == ZLEMA_STATE_PARALLEL_TREND || sk == ZLEMA_STATE_DIVERGING_TREND) &&
+      (sp == ZLEMA_STATE_PARALLEL_TREND || sp == ZLEMA_STATE_DIVERGING_TREND))
+      out.two_hop_stage = 0;
+   else if((sk == ZLEMA_STATE_COUNTER_CROSS_APPROACH || sk == ZLEMA_STATE_COUNTER_DIVERGING) &&
+           (sp == ZLEMA_STATE_PARALLEL_TREND || sp == ZLEMA_STATE_DIVERGING_TREND))
+      out.two_hop_stage = 1;
+   else if((sk == ZLEMA_STATE_CONVERGING_PULLBACK ||
+            sk == ZLEMA_STATE_COUNTER_CROSS_APPROACH ||
+            sk == ZLEMA_STATE_COUNTER_DIVERGING) &&
+           sp == ZLEMA_STATE_CONVERGING_PULLBACK)
+      out.two_hop_stage = 2;
+   else if((sk == ZLEMA_STATE_COUNTER_CROSS_APPROACH || sk == ZLEMA_STATE_COUNTER_DIVERGING) &&
+           (sp == ZLEMA_STATE_COUNTER_CROSS_APPROACH || sp == ZLEMA_STATE_COUNTER_DIVERGING))
+      out.two_hop_stage = 3;
+
+   // 3-line RW_Price_Filter forward projection: (k, k+1) and (k+1, k+2)
+   double rwp1_tmp[];
+   SRwPriceRoomResult rm01, rm12;
+   bool has_rm01 = CalcRwPriceParentRoom(lc, z0, z1, sig0[t_idx], ok_s, t_idx, p0, p1, h_proj, room_frac, rm01, out_rwp0, rwp1_tmp);
+   bool has_rm12 = CalcRwPriceParentRoom(lc, z1, z2, sig1[t_idx], op_s, t_idx, p1, p2, h_proj, room_frac, rm12, out_rwp1, out_rwp2);
+   if(!has_rm12)
+     {
+      CalcRwPriceFilterZlema(lc, z1, t_idx, p1, h_proj, out_rwp1);
+      CalcRwPriceFilterZlema(lc, z2, t_idx, p2, h_proj, out_rwp2);
+     }
+   if(!has_rm01)
+      CalcRwPriceFilterZlema(lc, z0, t_idx, p0, h_proj, out_rwp0);
+
+   if(has_rm01 && rm01.valid)
+     {
+      out.room_01      = rm01.rw_parent_room;
+      out.cross_tau_01 = rm01.rw_wall_cross_tau;
+      if(out.cross_tau_01 >= 1 && out.cross_tau_01 < ArraySize(out_rwp0) && out.cross_tau_01 < ArraySize(out_rwp1))
+         out.cross_px_01 = MtfSafeExp(0.5 * (out_rwp0[out.cross_tau_01] + out_rwp1[out.cross_tau_01]));
+     }
+   if(has_rm12 && rm12.valid)
+     {
+      out.room_12      = rm12.rw_parent_room;
+      out.cross_tau_12 = rm12.rw_wall_cross_tau;
+      if(out.cross_tau_12 >= 1 && out.cross_tau_12 < ArraySize(out_rwp1) && out.cross_tau_12 < ArraySize(out_rwp2))
+         out.cross_px_12 = MtfSafeExp(0.5 * (out_rwp1[out.cross_tau_12] + out_rwp2[out.cross_tau_12]));
+     }
+
+   // Exact log-dual symmetric mirror of Z_{k+2} across middle axis Z_{k+1}
+   if(MtfIsValid(z1[t_idx]) && MtfIsValid(z2[t_idx]))
+     {
+      out.sym_target_px = MtfSafeExp(2.0 * z1[t_idx] - z2[t_idx]);
+      double sp12 = MathAbs(z1[t_idx] - z2[t_idx]);
+      if(sp12 > MTF_EPS && MtfIsValid(lc[t_idx]))
+         out.sym_pos = MtfClip((lc[t_idx] - z1[t_idx]) / sp12, -3.0, 3.0);
+     }
+
+   // Synthesized forward outlook tag (strictly log-dual symmetric)
+   if(out.two_hop_stage == 3)
+     {
+      out.outlook_tag  = "DOMINO_BRK";
+      out.forecast_dir = -op_s;
+     }
+   else if(out.collapse_trap)
+     {
+      out.outlook_tag  = "SNAP_TRAP!";
+      out.forecast_dir = -op_s;
+     }
+   else if(out.up_ignition)
+     {
+      out.outlook_tag  = (op_s > 0) ? "IGNITE_UP" : "IGNITE_DN";
+      out.forecast_dir = op_s;
+     }
+   else if(out.cross_tau_01 >= 1 && out.cross_tau_12 >= 1)
+     {
+      out.outlook_tag  = "X_COUNTDN";
+      out.forecast_dir = -op_s;
+     }
+   else if(out.up_brk_level >= 2)
+     {
+      out.outlook_tag  = "EROSION_1H";
+      out.forecast_dir = -op_s;
+     }
+   else if(out.co_aligned == 1 && sk == ZLEMA_STATE_CONVERGING_PULLBACK &&
+           (sp == ZLEMA_STATE_PARALLEL_TREND || sp == ZLEMA_STATE_DIVERGING_TREND))
+     {
+      out.outlook_tag  = (op_s > 0) ? "SPRING_UP" : "SPRING_DN";
+      out.forecast_dir = op_s;
+     }
+   else if(out.co_aligned == 1 && out.two_hop_stage == 0)
+     {
+      out.outlook_tag  = (op_s > 0) ? "THRUST_UP" : "THRUST_DN";
+      out.forecast_dir = op_s;
+     }
+   else
+     {
+      out.outlook_tag  = "CHOP_WAIT";
+      out.forecast_dir = 0;
+     }
+
+   out.valid = true;
+   return true;
+  }
+
 #endif // __MTF_AI_TRADE_ZLEMA_SR_FIELD_MQH__
 //+------------------------------------------------------------------+

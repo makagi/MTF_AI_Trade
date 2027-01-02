@@ -19,7 +19,7 @@ mql5/
     ├── Include/MTF_AI_Trade/              # 拡張可能コアライブラリ (.mqh) [Phase 1 / Phase 4–5.3]
     │   ├── Features/MtfBbField.mqh        # Fibonacci最大17711 & EXT_1H_SCALES(5..1597) ComputeCustomScales対応
     │   ├── Features/ScaleFreeContext.mqh  # 1H CliffDensity, OppWall, 1D MacroChop sf_macro_chop_z, 親波同期
-    │   ├── Features/ZlemaSrField.mqh      # [Phase 5.1] Pure-ZLEMA 18スケール / RW_Price_Filter / Student-t(df=3.5) 80/95/99% Cone / F6 / V4 / V1 / Skew
+    │   ├── Features/ZlemaSrField.mqh      # [Phase 5.1–5.10] Pure-ZLEMA 18スケール / (k,k+1,k+2) トリプレット先読み / RW_Price_Filter / Student-t Cone / F6 / V4 / V1 / Skew
     │   ├── Features/MtfCascadeHbbField.mqh # [Phase 5.6–5.9] H4 15階層 ZLEMA 反転伝播フロント / AFS+Stoch_d / 水平BB激突 / 親子制約カスケード(L0..L4)
     │   ├── Features/MtfTradeLevels.mqh    # [Phase 5.2] 1D/4H/1H 多視点売買・撤退・警戒ライン統合 / 8x摩擦ゲート / コンフルエンス
     │   ├── Models/LinearScoreLoader.mqh   # CSV/JSON 推論 + PredictZ (Zスコア正規化)
@@ -28,7 +28,7 @@ mql5/
     │   ├── Execution/DailyCoreSignals.mqh # 1D C1_MC/S1_MC MacroBox コア (ZERO SA_1DShield)
     │   ├── Execution/MtfEntrySignals.mqh  # [Phase 5.3] 方式B ライブ多視点エントリー判定 & V4*F6 倍率
     │   └── Execution/ParentTideExitEngine.mqh # CS-14 動的 1D 親波役割分離エグジット (P1_LS10_Curv / P2_NoLS_CurvWith)
-    ├── Indicators/MTF_AI_Trade/           # チャート可視化インジケーター (.mq5) [Overlay v3.00 / RegimeSubwindow v3.10 / ZlemaField v1.20 / CascadeOsc v1.00 / RangeBands v1.10 / Micro1m v1.00 / TradeLines v1.00 / LiveEntries v1.20 / EntryReview v1.30]
+    ├── Indicators/MTF_AI_Trade/           # チャート可視化インジケーター (.mq5) [Overlay v3.00 / RegimeSubwindow v3.10 / ZlemaField v1.30 / CascadeOsc v1.00 / RangeBands v1.10 / Micro1m v1.00 / TradeLines v1.00 / LiveEntries v1.20 / EntryReview v1.30]
     ├── Experts/MTF_AI_Trade/              # 検証・戦略 EA (.mq5) [VisualValidator EA v3.10, DryRunLock=true]
     ├── Scripts/MTF_AI_Trade/              # Python パリティ検証用 CSV 出力スクリプト (.mq5) [v3.00 32列 / Pre-Holdout封印]
     └── Files/MTF_AI_Trade/                # 学習済み重みJSON・パリティ検証 CSV 入出力領域
@@ -78,7 +78,7 @@ MT5 MetaEditor CLI から直接構文・コンパイル検証を行えます（�
   /compile:"$env:APPDATA\MetaQuotes\Terminal\<TERMINAL_ID>\MQL5\Indicators\MTF_AI_Trade\MTF_SA_ReversalTrail_Overlay.mq5" `
   /log
 
-# Phase 5: Pure-ZLEMA / RW_Price_Filter Reach Cone / CS32_F6 / CS35_V4 & V1
+# Phase 5.10: Pure-ZLEMA / (k,k+1,k+2) Triad Cascade Lookahead / 3-Rail RW Projection / CS32_F6 / CS35_V4 & V1
 & "C:\Program Files\MetaTrader 5\metaeditor64.exe" `
   /compile:"$env:APPDATA\MetaQuotes\Terminal\<TERMINAL_ID>\MQL5\Indicators\MTF_AI_Trade\MTF_SA_ZlemaField_Overlay.mq5" `
   /log
