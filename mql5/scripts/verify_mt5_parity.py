@@ -166,12 +166,14 @@ def verify_static_parity_contracts() -> list[str]:
         "CalcReachConeHalfWidth(",
         "CalcRollingLogReturnSkewness(",
         "CalcVolRegimeSkewTag(",
+        "CompactZlemaPairTag(",
+        "CalcZlemaTriadForecast(",
     ):
         assert sym in zl_h_txt, f"Missing {sym} in ZlemaSrField.mqh"
-    checks.append("PASS static: Phase 5.1 ZlemaSrField.mqh 18-scale ladder, CS-29..CS-35 & Student-t tail APIs")
+    checks.append("PASS static: Phase 5.1-5.10 ZlemaSrField.mqh 18-scale ladder, CS-29..CS-35, Student-t & Triad Lookahead APIs")
 
     zl_i_txt = (MQL5_ROOT / "Indicators" / "MTF_AI_Trade" / "MTF_SA_ZlemaField_Overlay.mq5").read_text(encoding="utf-8")
-    assert '#property version   "1.20"' in zl_i_txt
+    assert '#property version   "1.30"' in zl_i_txt
     assert "#property indicator_buffers 4" in zl_i_txt
     assert "#property indicator_plots   4" in zl_i_txt
     assert "int t0 = rates_total - 2;" in zl_i_txt
@@ -186,9 +188,11 @@ def verify_static_parity_contracts() -> list[str]:
         "CalcVolRegimeSkewTag(",
         "ComputeH4CascadeHbbSeries(",
         "DrawH4UltraMacroLines(",
+        "CalcZlemaTriadForecast(",
+        "DrawTriadForwardOverlay(",
     ):
         assert sym in zl_i_txt, f"Missing {sym} in MTF_SA_ZlemaField_Overlay.mq5"
-    checks.append("PASS static: Phase 5.6 MTF_SA_ZlemaField_Overlay.mq5 v1.20 + H4 610..17711 lines & CS38/39 HUD")
+    checks.append("PASS static: Phase 5.10 MTF_SA_ZlemaField_Overlay.mq5 v1.30 3-rail (k,k+1,k+2) triad lookahead & HUD")
 
     ch_h_txt = (MQL5_ROOT / "Include" / "MTF_AI_Trade" / "Features" / "MtfCascadeHbbField.mqh").read_text(encoding="utf-8")
     for sym in (

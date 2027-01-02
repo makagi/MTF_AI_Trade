@@ -1,12 +1,12 @@
 //+------------------------------------------------------------------+
 //|                                   MTF_SA_ZlemaField_Overlay.mq5  |
-//|     Phase 5 Overlay: Pure-ZLEMA 55/89/144/233 + RW_Price_Filter  |
-//|     Reach Cone + Wall Cross Marker + CS32_F6 / CS35_V4 / V1 HUD  |
+//|   Phase 5.10 Overlay: Pure-ZLEMA 55/89/144/233 + (k,k+1,k+2)    |
+//|   Triad Cascade Lookahead, 3-Rail RW Projection & X1->X2 Markers |
 //+------------------------------------------------------------------+
 #property copyright "MTF_AI_Trade"
-#property version   "1.20"
-#property description "Phase 5.6 (CS-29..CS-39): Pure-ZLEMA 55/89/144/233 S/R lines, RW_Price_Filter rails, Student-t (df=3.5) 80%/95%/99% Reach Cones, predicted wall cross marker & H4 ultra-macro 610..17711 lines."
-#property description "HUD: ZLEMA Pair State, RW_Price_Room, sq_pct_144, CS32_F6, CS35_V4, CS35_V1, Tail-Risk/Skew & CS-38/39 H4 Cascade/Osc/HBB summary."
+#property version   "1.30"
+#property description "Phase 5.10 (CS-29..CS-39): Pure-ZLEMA 55/89/144/233 S/R lines, 3-rail (k,k+1,k+2) RW_Price_Filter projection, X1->X2 sequential cross markers, SymTgt mirror line & Student-t Reach Cones."
+#property description "HUD: ZLEMA Pair State, 4-Triad Cascade Lookahead Strip (55/89/144..233/377/610), RW_Price_Room, CS32_F6, CS35_V4/V1 & CS-38/39 H4 summary."
 #property description "Strictly causal (closed bar t0 = rates_total - 2, non-repainting) & exact log-dual symmetric."
 #property indicator_chart_window
 #property indicator_buffers 4
@@ -74,6 +74,8 @@ input bool   InpShowH4UltraMacroLines = true;  // CS-38/39: Draw Right-Side H4 Z
 input int    InpH4UltraMacroMaxBars  = 14000;  // CS-38/39: H4 History Bars for 610..17711
 input double InpH4HbbFlatThr         = 0.25;   // CS-39: Horizontal BB |slope_mid| Threshold
 input double InpH4HbbVelThr          = 1.25;   // CS-39: Slam Impact Velocity Threshold
+input bool   InpShowTriadForecast    = true;   // Phase 5.10: Project 3-Rail Triad (k,k+1,k+2), X1->X2 & SymTgt
+input bool   InpShowTriadLadderHud   = true;   // Phase 5.10: Show 4-Triad Lookahead Strip in HUD
 
 #define MTFSA_ZL_PREFIX "MTFSA_ZL_"
 
@@ -291,12 +293,12 @@ void DrawForwardConeAndCross(const datetime t0_time,
       DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_RC_%02d", seg_idx),
                    ts1, MtfSafeExp(rwp_child[tau]),
                    ts2, MtfSafeExp(rwp_child[tau_next]),
-                   clrGold, STYLE_DASH, 1);
+                   clrDeepSkyBlue, STYLE_DASH, 1);
 
       DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_RP_%02d", seg_idx),
                    ts1, MtfSafeExp(rwp_parent[tau]),
                    ts2, MtfSafeExp(rwp_parent[tau_next]),
-                   clrDeepSkyBlue, STYLE_DASH, 1);
+                   clrOrangeRed, STYLE_DASH, 1);
 
       if(MtfIsValid(sig_child) && sig_child > MTF_EPS && InpConeQ80Mult > 0.0)
         {
@@ -342,7 +344,7 @@ void DrawForwardConeAndCross(const datetime t0_time,
       seg_idx++;
      }
 
-   if(InpShowWallCrossMarker && room.valid && room.rw_wall_cross_tau >= 1 && room.rw_wall_cross_tau <= h_draw)
+   if(InpShowWallCrossMarker && !InpShowTriadForecast && room.valid && room.rw_wall_cross_tau >= 1 && room.rw_wall_cross_tau <= h_draw)
      {
       int ct = room.rw_wall_cross_tau;
       datetime tc = t0_time + (datetime)((long)ct * (long)bar_sec);
@@ -372,6 +374,154 @@ void DrawForwardConeAndCross(const datetime t0_time,
            }
         }
      }
+  }
+
+void DrawTriadForwardOverlay(const datetime t0_time,
+                             const int h_draw,
+                             const double cur_close,
+                             const SZlemaTriadForecast &tr,
+                             const double &rwp0[])
+  {
+   ObjectsDeleteAll(0, MTFSA_ZL_PREFIX + "PRJ_TR_");
+   if(!InpShowTriadForecast || !InpShowForwardCone || !tr.valid || h_draw < 2)
+      return;
+
+   int bar_sec = PeriodSeconds((ENUM_TIMEFRAMES)_Period);
+   if(bar_sec <= 0)
+      bar_sec = 3600;
+
+   // 1. Third forward rail: Z_k (Gold dash, matching Plot 2 Z_Child)
+   int n0 = ArraySize(rwp0);
+   if(n0 > h_draw)
+     {
+      int step = MathMax(1, h_draw / 12);
+      int seg_idx = 0;
+      for(int tau = 0; tau < h_draw; tau += step)
+        {
+         int tau_next = MathMin(h_draw, tau + step);
+         datetime ts1 = t0_time + (datetime)((long)tau * (long)bar_sec);
+         datetime ts2 = t0_time + (datetime)((long)tau_next * (long)bar_sec);
+         DrawTrendSeg(MTFSA_ZL_PREFIX + StringFormat("PRJ_TR_R0_%02d", seg_idx),
+                      ts1, MtfSafeExp(rwp0[tau]),
+                      ts2, MtfSafeExp(rwp0[tau_next]),
+                      clrGold, STYLE_DASH, 1);
+         seg_idx++;
+        }
+     }
+
+   // 2. Sequential crossing timeline markers: X1 (k x k+1) & X2 (k+1 x k+2)
+   if(InpShowWallCrossMarker)
+     {
+      if(tr.cross_tau_01 >= 1 && tr.cross_tau_01 <= h_draw)
+        {
+         datetime tc1 = t0_time + (datetime)((long)tr.cross_tau_01 * (long)bar_sec);
+         string vn1 = MTFSA_ZL_PREFIX + "PRJ_TR_X1L";
+         if(ObjectCreate(0, vn1, OBJ_VLINE, 0, tc1, 0))
+           {
+            ObjectSetInteger(0, vn1, OBJPROP_COLOR, clrGold);
+            ObjectSetInteger(0, vn1, OBJPROP_STYLE, STYLE_DOT);
+            ObjectSetInteger(0, vn1, OBJPROP_WIDTH, 1);
+            ObjectSetInteger(0, vn1, OBJPROP_SELECTABLE, false);
+            ObjectSetInteger(0, vn1, OBJPROP_HIDDEN, true);
+           }
+         if(MtfIsValid(tr.cross_px_01) && tr.cross_px_01 > 0.0)
+           {
+            string tn1 = MTFSA_ZL_PREFIX + "PRJ_TR_X1T";
+            if(ObjectCreate(0, tn1, OBJ_TEXT, 0, tc1, tr.cross_px_01))
+              {
+               ObjectSetString(0, tn1, OBJPROP_TEXT, StringFormat(" X1(%d/%d) +%db", tr.p0, tr.p1, tr.cross_tau_01));
+               ObjectSetString(0, tn1, OBJPROP_FONT, "Consolas");
+               ObjectSetInteger(0, tn1, OBJPROP_FONTSIZE, 8);
+               ObjectSetInteger(0, tn1, OBJPROP_COLOR, clrGold);
+               ObjectSetInteger(0, tn1, OBJPROP_ANCHOR, ANCHOR_LEFT_LOWER);
+               ObjectSetInteger(0, tn1, OBJPROP_SELECTABLE, false);
+               ObjectSetInteger(0, tn1, OBJPROP_HIDDEN, true);
+              }
+           }
+        }
+
+      if(tr.cross_tau_12 >= 1 && tr.cross_tau_12 <= h_draw)
+        {
+         datetime tc2 = t0_time + (datetime)((long)tr.cross_tau_12 * (long)bar_sec);
+         string vn2 = MTFSA_ZL_PREFIX + "PRJ_TR_X2L";
+         if(ObjectCreate(0, vn2, OBJ_VLINE, 0, tc2, 0))
+           {
+            ObjectSetInteger(0, vn2, OBJPROP_COLOR, clrTomato);
+            ObjectSetInteger(0, vn2, OBJPROP_STYLE, STYLE_DOT);
+            ObjectSetInteger(0, vn2, OBJPROP_WIDTH, 1);
+            ObjectSetInteger(0, vn2, OBJPROP_SELECTABLE, false);
+            ObjectSetInteger(0, vn2, OBJPROP_HIDDEN, true);
+           }
+         if(MtfIsValid(tr.cross_px_12) && tr.cross_px_12 > 0.0)
+           {
+            string tn2 = MTFSA_ZL_PREFIX + "PRJ_TR_X2T";
+            if(ObjectCreate(0, tn2, OBJ_TEXT, 0, tc2, tr.cross_px_12))
+              {
+               ObjectSetString(0, tn2, OBJPROP_TEXT, StringFormat(" X2(%d/%d) +%db", tr.p1, tr.p2, tr.cross_tau_12));
+               ObjectSetString(0, tn2, OBJPROP_FONT, "Consolas");
+               ObjectSetInteger(0, tn2, OBJPROP_FONTSIZE, 8);
+               ObjectSetInteger(0, tn2, OBJPROP_COLOR, clrTomato);
+               ObjectSetInteger(0, tn2, OBJPROP_ANCHOR, ANCHOR_LEFT_UPPER);
+               ObjectSetInteger(0, tn2, OBJPROP_SELECTABLE, false);
+               ObjectSetInteger(0, tn2, OBJPROP_HIDDEN, true);
+              }
+           }
+        }
+     }
+
+   // 3. Exact symmetric axis mirror target: exp(2*z_{k+1} - z_{k+2})
+   if(MtfIsValid(tr.sym_target_px) && tr.sym_target_px > 0.0 && cur_close > 0.0)
+     {
+      datetime t_end = t0_time + (datetime)((long)h_draw * (long)bar_sec);
+      DrawTrendSeg(MTFSA_ZL_PREFIX + "PRJ_TR_SYM_L", t0_time, tr.sym_target_px, t_end, tr.sym_target_px,
+                   clrViolet, STYLE_DASHDOT, 1);
+      double dp = (tr.sym_target_px - cur_close) / cur_close * 100.0;
+      string sn = MTFSA_ZL_PREFIX + "PRJ_TR_SYM_T";
+      if(ObjectCreate(0, sn, OBJ_TEXT, 0, t_end, tr.sym_target_px))
+        {
+         ObjectSetString(0, sn, OBJPROP_TEXT, StringFormat(" SymTgt(%d/%d) %+.1f%%", tr.p1, tr.p2, dp));
+         ObjectSetString(0, sn, OBJPROP_FONT, "Consolas");
+         ObjectSetInteger(0, sn, OBJPROP_FONTSIZE, 8);
+         ObjectSetInteger(0, sn, OBJPROP_COLOR, clrViolet);
+         ObjectSetInteger(0, sn, OBJPROP_ANCHOR, ANCHOR_LEFT);
+         ObjectSetInteger(0, sn, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, sn, OBJPROP_HIDDEN, true);
+        }
+     }
+  }
+
+color TriadOutlookColor(const SZlemaTriadForecast &tr)
+  {
+   if(!tr.valid)
+      return clrDimGray;
+   if(tr.outlook_tag == "DOMINO_BRK" || tr.outlook_tag == "SNAP_TRAP!")
+      return clrTomato;
+   if(tr.outlook_tag == "IGNITE_UP" || tr.outlook_tag == "IGNITE_DN")
+      return clrAqua;
+   if(tr.outlook_tag == "X_COUNTDN" || tr.outlook_tag == "EROSION_1H")
+      return clrOrange;
+   if(tr.outlook_tag == "THRUST_UP" || tr.outlook_tag == "SPRING_UP")
+      return clrLimeGreen;
+   if(tr.outlook_tag == "THRUST_DN" || tr.outlook_tag == "SPRING_DN")
+      return clrLightSalmon;
+   return clrSilver;
+  }
+
+string FormatTriadHudRow(const SZlemaTriadForecast &tr, const double cur_close)
+  {
+   string k_lbl = StringFormat("%3d/%3d/%3d", tr.p0, tr.p1, tr.p2);
+   if(!tr.valid)
+      return StringFormat("%-11s | WARM        | WARM       | -/- |  -- -> --  |   n/a", k_lbl);
+   string p01 = CompactZlemaPairTag(tr.pair_01.state_id, tr.pair_01.order_sign);
+   string p12 = CompactZlemaPairTag(tr.pair_12.state_id, tr.pair_12.order_sign);
+   string b2h = StringFormat("%d/%s", tr.up_brk_level, (tr.two_hop_stage >= 0) ? IntegerToString(tr.two_hop_stage) : "-");
+   string x1s = (tr.cross_tau_01 >= 1) ? StringFormat("+%2db", tr.cross_tau_01) : "  --";
+   string x2s = (tr.cross_tau_12 >= 1) ? StringFormat("+%2db", tr.cross_tau_12) : "  --";
+   string sym_s = (MtfIsValid(tr.sym_target_px) && tr.sym_target_px > 0.0 && cur_close > 0.0)
+                  ? StringFormat("%+5.1f%%", (tr.sym_target_px - cur_close) / cur_close * 100.0)
+                  : "  n/a";
+   return StringFormat("%-11s | %-4s x %-4s | %-10s | %3s | %4s->%4s | %6s",
+                       k_lbl, p01, p12, tr.outlook_tag, b2h, x1s, x2s, sym_s);
   }
 
 //+------------------------------------------------------------------+
@@ -522,8 +672,20 @@ int OnCalculate(const int rates_total,
    bool has_room = CalcRwPriceParentRoom(lc, z_pa, z_ma, sig_pa[t0_rel], pair_pm.order_sign,
                                          t0_rel, InpParentPeriod, InpMacroPeriod,
                                          h_proj, InpRoomHorizonFrac, room_pm, rwp_child, rwp_parent);
+
+   // Phase 5.10: Focal (k, k+1, k+2) Triad Cascade Lookahead & 3-Rail Projection
+   SZlemaTriadForecast triad_focal;
+   double tr_rwp0[], tr_rwp1[], tr_rwp2[];
+   CalcZlemaTriadForecast(lc, z_ch, sig_ch, vel_ch, z_pa, sig_pa, vel_pa, z_ma, vel_ma,
+                          InpChildPeriod, InpParentPeriod, InpMacroPeriod,
+                          t0_rel, h_proj, InpRoomHorizonFrac,
+                          triad_focal, tr_rwp0, tr_rwp1, tr_rwp2);
+
    if(has_room)
+     {
       DrawForwardConeAndCross(time[t0], h_proj, sig_pa[t0_rel], rwp_child, rwp_parent, room_pm);
+      DrawTriadForwardOverlay(time[t0], h_proj, close[t0], triad_focal, tr_rwp0);
+     }
    else
       ClearProjectionObjects();
 
@@ -552,7 +714,7 @@ int OnCalculate(const int rates_total,
    // Vol regime sq_pct_144, CS32_F6, CS35_V4 & CS35_V1 live diagnostics
    if(InpShowHud)
      {
-      SetHudBackdrop(575, 186);
+      SetHudBackdrop(InpShowTriadLadderHud ? 655 : 575, InpShowTriadLadderHud ? 268 : 186);
       double bb_mid_pa[], bb_std_pa[], sq_pct_pa[], stoch_d_pa[];
       CalcLogBbAndSqPctSeries(lc, InpParentPeriod, bb_mid_pa, bb_std_pa, sq_pct_pa, 2.0);
       CalcStochDCausalSeries(sub_rates, lc, InpParentPeriod, stoch_d_pa);
@@ -715,6 +877,55 @@ int OnCalculate(const int rates_total,
          SetHudLine(9, StringFormat("Action: %s (L:x%.2f S:x%.2f) | Near:%s | %s",
                                     bias_s, net_l, net_s, near_s, warn_s),
                     clr9);
+        }
+
+      // Phase 5.10: 4-Triad (k, k+1, k+2) Scale-Relative Lookahead Strip
+      if(InpShowTriadLadderHud)
+        {
+         SZlemaTriadForecast tr_fast, tr_par, tr_mac;
+         ResetZlemaTriadForecast(tr_fast);
+         ResetZlemaTriadForecast(tr_par);
+         ResetZlemaTriadForecast(tr_mac);
+         tr_fast.p0 = InpFastPeriod;   tr_fast.p1 = InpChildPeriod;  tr_fast.p2 = InpParentPeriod;
+         tr_par.p0  = InpParentPeriod; tr_par.p1  = InpMacroPeriod;  tr_par.p2  = 377;
+         tr_mac.p0  = InpMacroPeriod;  tr_mac.p1  = 377;             tr_mac.p2  = 610;
+
+         double dr0[], dr1[], dr2[];
+         CalcZlemaTriadForecast(lc, z_fast, sig_fast, vel_fast, z_ch, sig_ch, vel_ch, z_pa, vel_pa,
+                                InpFastPeriod, InpChildPeriod, InpParentPeriod,
+                                t0_rel, h_proj, InpRoomHorizonFrac, tr_fast, dr0, dr1, dr2);
+
+         if(n_win >= 580)
+           {
+            double z377[], atr377[], sig377[], vel377[], acc377[], dist377[];
+            CalcZlemaScaleSeries(lc, tr_log, 377, z377, atr377, sig377, vel377, acc377, dist377);
+            CalcZlemaTriadForecast(lc, z_pa, sig_pa, vel_pa, z_ma, sig_ma, vel_ma, z377, vel377,
+                                   InpParentPeriod, InpMacroPeriod, 377,
+                                   t0_rel, h_proj, InpRoomHorizonFrac, tr_par, dr0, dr1, dr2);
+            if(n_win >= 940)
+              {
+               double z610[], atr610[], sig610[], vel610[], acc610[], dist610[];
+               CalcZlemaScaleSeries(lc, tr_log, 610, z610, atr610, sig610, vel610, acc610, dist610);
+               CalcZlemaTriadForecast(lc, z_ma, sig_ma, vel_ma, z377, sig377, vel377, z610, vel610,
+                                      InpMacroPeriod, 377, 610,
+                                      t0_rel, h_proj, InpRoomHorizonFrac, tr_mac, dr0, dr1, dr2);
+              }
+           }
+
+         SetHudLine(10, "Triad(k/k+1/k+2) | P01  x P12  | Outlook    | B/2H | X1->X2     | SymTgt", clrAqua);
+         SetHudLine(11, FormatTriadHudRow(tr_fast,     close[t0]), TriadOutlookColor(tr_fast));
+         SetHudLine(12, FormatTriadHudRow(triad_focal, close[t0]), TriadOutlookColor(triad_focal));
+         SetHudLine(13, FormatTriadHudRow(tr_par,      close[t0]), TriadOutlookColor(tr_par));
+         SetHudLine(14, FormatTriadHudRow(tr_mac,      close[t0]), TriadOutlookColor(tr_mac));
+        }
+      else
+        {
+         for(int r = 10; r <= 14; r++)
+           {
+            string nm = MTFSA_ZL_PREFIX + StringFormat("HUD_%02d", r);
+            if(ObjectFind(0, nm) >= 0)
+               ObjectDelete(0, nm);
+           }
         }
      }
 
